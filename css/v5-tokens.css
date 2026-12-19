@@ -1,0 +1,119 @@
+/* ==========================================================================
+   V5 Design Tokens — Obsidian Atelier × Dark CHROMA Exhibition
+   Deep obsidian voids, liquid mercury chrome, museum-grade editorial serif
+   ========================================================================== */
+
+:root {
+  /* Surfaces */
+  --obsidian-void: #060608;
+  --obsidian-base: #09090c;
+  --obsidian-elevated: #0f1015;
+  --obsidian-card: rgba(16, 17, 23, 0.72);
+  --obsidian-card-hover: rgba(24, 26, 35, 0.86);
+  --obsidian-glass: rgba(11, 12, 16, 0.78);
+
+  /* Ink & Contrast */
+  --ink-primary: #f4f5f7;
+  --ink-secondary: #a1a6b3;
+  --ink-muted: #686e7d;
+  --ink-ghost: rgba(244, 245, 247, 0.06);
+
+  /* Section Accent & Metallic Gradients */
+  --section-accent: #cbd5e1;
+  --accent-grad: linear-gradient(125deg, #ffffff 18%, var(--section-accent) 100%);
+  --accent-line: linear-gradient(90deg, #ffffff 0%, var(--section-accent) 55%, rgba(255, 255, 255, 0.08) 100%);
+
+  /* Chrome & Hairline Borders */
+  --chrome-hairline: rgba(255, 255, 255, 0.09);
+  --chrome-hairline-strong: rgba(255, 255, 255, 0.22);
+  --chrome-sheen: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    #cfd4df 24%,
+    #7e8596 48%,
+    #e8ecf5 72%,
+    #8c93a6 100%
+  );
+  --chrome-subtle-prism: linear-gradient(
+    120deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(186, 230, 253, 0.16) 38%,
+    rgba(221, 214, 254, 0.14) 68%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+
+  /* Typography — Sculptural Modern Display + Clean Geometric Sans */
+  --font-serif: 'Syne', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'Space Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Motion */
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 180ms;
+  --t-med: 380ms;
+  --t-slow: 640ms;
+
+  /* Layout */
+  --hud-pad: clamp(16px, 2.4vw, 32px);
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-pill: 999px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: var(--obsidian-void);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow: hidden;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+::selection {
+  background: rgba(232, 236, 245, 0.22);
+  color: #ffffff;
+}
+
+/* Subtle film grain over the studio */
+.atelier-grain {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0.032;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.4) 0.5px, transparent 0.5px);
+  background-size: 3px 3px;
+}
+
+/* Utility chrome text */
+.text-chrome {
+  background: var(--chrome-sheen);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}

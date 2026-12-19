@@ -3,650 +3,157 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ricksmer Cabatingan — Portfolio</title>
+  <title>Ricksmer Cabatingan — Obsidian Atelier</title>
   <meta name="description" content="Portfolio of Ricksmer Cabatingan — BSIT 3rd Year, National DOST Scholar, and Chief Creatives Officer at GDGoC CIT-U." />
 
-  <!-- Google Fonts -->
+  <!-- Updated Typography: Syne + DM Sans + Space Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700;800&family=Unbounded:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Space+Mono:wght@400;700&family=Syne:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
-  <!-- Modular Stylesheets -->
-  <link rel="stylesheet" href="css/main.css?v=23" />
-  <link rel="stylesheet" href="css/components/header.css?v=23" />
-  <link rel="stylesheet" href="css/components/refractors.css?v=23" />
+  <!-- V5 Obsidian Atelier × Dark CHROMA Styles -->
+  <link rel="stylesheet" href="css/v5-tokens.css?v=14" />
+  <link rel="stylesheet" href="css/components/atelier.css?v=14" />
+  <link rel="stylesheet" href="css/components/chroma-panels.css?v=14" />
+  <link rel="stylesheet" href="css/components/admin.css?v=14" />
 
-  <!-- Pinned CDN Libraries (GSAP, ScrollTrigger, Lenis) -->
+  <!-- Pinned GSAP & Three.js -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
 </head>
 <body>
 
-  <!-- SVG Subtle Film-Grain Filter -->
-  <svg class="grain-overlay" aria-hidden="true">
-    <filter id="noiseFilter">
-      <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0" />
-    </filter>
-    <rect width="100%" height="100%" filter="url(#noiseFilter)" />
-  </svg>
+  <!-- Subtle Studio Film Grain -->
+  <div class="atelier-grain" aria-hidden="true"></div>
 
-  <!-- Atmospheric Blueprint Grid -->
-  <div class="bg-grid" aria-hidden="true"></div>
-
-  <!-- Slower, Thinner Chromatic Sweep (Item #7) -->
-  <div class="chromatic-sweep" aria-hidden="true"></div>
-
-  <!-- Persistent 3D WebGL Torus & Big Chrome Centerpiece (Items #5, #7, #8, #11) -->
-  <div id="canvas-container" aria-label="Interactive 3D Glass & Chrome Centerpiece">
-    <div class="canvas-fallback" aria-hidden="true"></div>
-  </div>
-
-  <!-- Cinematic Dark Scrim Overlay between 3D Canvas and Page Content -->
-  <div class="canvas-scrim" aria-hidden="true"></div>
-
-  <!-- Inverted / Negative Color Custom Cursor (Item #3) -->
-  <div class="cursor-ring" aria-hidden="true"></div>
-  <div class="cursor-dot" aria-hidden="true"></div>
-
-  <!-- Top Navigation Header Island Capsule -->
-  <header class="top-nav-island" aria-label="Main Navigation">
-    <div class="nav-brand-block">
-      <a href="#intro" class="nav-brand-monogram" data-cursor="link">
-        RC <span class="nav-brand-badge">'26</span>
-      </a>
-      <div class="nav-clock-wrap" title="Philippine Standard Time">
-        <span class="nav-live-dot" aria-hidden="true"></span>
-        <span class="nav-clock-time" id="nav-live-time">CEBU --:--:-- PHT</span>
+  <!-- Landing / Asset Load Screen -->
+  <section class="atelier-landing" id="atelier-landing" aria-label="Welcome">
+    <div class="landing-inner">
+      <div class="landing-status" id="landing-status">PREPARING ATELIER&hellip;</div>
+      <h1 class="landing-headline text-chrome">Get to know Ricksmer?</h1>
+      <div class="landing-actions" id="landing-actions">
+        <button type="button" class="landing-yes-btn" id="landing-yes-btn">Yes</button>
+        <button type="button" class="landing-summary-btn" id="landing-summary-btn">Summary</button>
       </div>
     </div>
+  </section>
 
-    <ul class="nav-tabs-list" role="tablist">
-      <li><button class="nav-tab-btn is-active" data-target="intro" data-cursor="link"><span class="tab-num">01</span> INTRO</button></li>
-      <li><button class="nav-tab-btn" data-target="about" data-cursor="link"><span class="tab-num">02</span> ABOUT</button></li>
-      <li><button class="nav-tab-btn" data-target="projects" data-cursor="link"><span class="tab-num">03</span> WORK</button></li>
-      <li><button class="nav-tab-btn" data-target="achievements" data-cursor="link"><span class="tab-num">04</span> AWARDS</button></li>
-      <li><button class="nav-tab-btn" data-target="experience" data-cursor="link"><span class="tab-num">05</span> EXP</button></li>
-      <li><button class="nav-tab-btn" data-target="stack" data-cursor="link"><span class="tab-num">06</span> STACK</button></li>
-      <li><button class="nav-tab-btn" data-target="more" data-cursor="link"><span class="tab-num">07</span> MORE</button></li>
-    </ul>
-
-    <a href="#about" class="nav-cta-btn" data-cursor="hello">
-      SAY HI ↗
-    </a>
-  </header>
-
-  <!-- Left Timeline Spine Navigation (7 Defined Sections) -->
-  <nav class="timeline-spine" aria-label="Timeline Navigation">
-    <div class="spine-line" aria-hidden="true"></div>
-    <ul class="spine-list">
-      <li class="spine-item is-active" data-target="intro">
-        <span class="spine-dot"></span>
-        <span class="spine-label">01 — INTRO</span>
-      </li>
-      <li class="spine-item" data-target="about">
-        <span class="spine-dot"></span>
-        <span class="spine-label">02 — ABOUT</span>
-      </li>
-      <li class="spine-item" data-target="projects">
-        <span class="spine-dot"></span>
-        <span class="spine-label">03 — PROJECTS</span>
-      </li>
-      <li class="spine-item" data-target="achievements">
-        <span class="spine-dot"></span>
-        <span class="spine-label">04 — ACHIEVEMENTS</span>
-      </li>
-      <li class="spine-item" data-target="experience">
-        <span class="spine-dot"></span>
-        <span class="spine-label">05 — EXPERIENCE</span>
-      </li>
-      <li class="spine-item" data-target="stack">
-        <span class="spine-dot"></span>
-        <span class="spine-label">06 — STACK</span>
-      </li>
-      <li class="spine-item" data-target="more">
-        <span class="spine-dot"></span>
-        <span class="spine-label">07 — MORE</span>
-      </li>
-    </ul>
-  </nav>
-
-  <!-- Main Site Sections (Expanded to Full-Width Balance, Item #1) -->
-  <main class="site-content">
-
-    <!-- 01: INTRO (Item #9: Matches Spine) -->
-    <section id="intro">
-      <!-- Background Ghost Outline Typography (Poster #4 "ABSTRACT") -->
-      <div class="ghost-outline-type" aria-hidden="true">ABSTRACT<br />SHAPING</div>
-
-      <!-- Vertical Editorial Marginalia (Poster #4 "SHAPING" & Poster #7) -->
-      <div class="vertical-marginalia" aria-hidden="true">SHAPING // SOFTWARE // 2026</div>
-
-      <div class="hero-content-block hud-frame">
-        <div class="hud-bracket hud-bracket-tl" aria-hidden="true"></div>
-        <div class="hud-bracket hud-bracket-tr" aria-hidden="true"></div>
-        <div class="hud-bracket hud-bracket-bl" aria-hidden="true"></div>
-        <div class="hud-bracket hud-bracket-br" aria-hidden="true"></div>
-
-        <div class="editorial-stamp" style="margin-bottom: 16px;">
-          <div class="hud-serial-badge">
-            <div class="hud-barcode" aria-hidden="true">
-              <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-            </div>
-            <span>SN: RC-052-2026</span>
-          </div>
-          <span class="stamp-meta">01/7 // REFRACTIONS &amp;! PRISM</span>
-          <span class="stamp-pill">CRYSTAL CLEAR</span>
-        </div>
-        <div class="hero-kicker">// SOFTWARE ENGINEERING STUDENT — CEBU CITY, PH</div>
-        <h1 class="hero-name chrome-display-title">
-          <span class="chrome-line"><span class="chrome-liquid-text">Ricksmer</span></span>
-          <span class="chrome-line"><span class="chrome-liquid-text">Cabatingan</span></span>
-          <!-- Twinkling 4-point sparkle stars on headline peaks -->
-          <svg class="hud-sparkle" style="top: -12px; right: 24%;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 0L14 9L23 12L14 15L12 24L10 15L1 12L10 9Z"/>
-          </svg>
-          <svg class="hud-sparkle delay-2" style="bottom: 14px; left: 42%;" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 0L14 9L23 12L14 15L12 24L10 9Z"/>
-          </svg>
-        </h1>
-        <p class="hero-subline">
-          BS Information Technology, 3rd Year at Cebu Institute of Technology – University. National DOST Scholar building software and leading creative direction.
-        </p>
-        <div class="hero-meta">
-          <div>ROLE: <span>Chief Creatives Officer, GDGoC CIT-U</span></div>
-          <div>BASED: <span>Cebu City, Philippines</span></div>
-          <div class="hud-crosshair">10°18'N 123°53'E</div>
-        </div>
-        <div class="admin-trigger-wrap">
-          <button class="admin-auth-trigger" id="admin-auth-trigger" aria-label="Editor Access" title="Authenticate to Edit Portfolio">
-            <span class="auth-dot"></span>
-          </button>
-        </div>
-        <div class="scroll-cue">
-          <i></i> SCROLL TO EXPLORE
-        </div>
-      </div>
-    </section>
-
-    <!-- Subtle Section Divider (Item #10) -->
-    <div class="section-divider"></div>
-
-    <!-- 02: ABOUT (Item #9: Matches Spine) -->
-    <section id="about">
-      <!-- Transient Optical Glass Refractor (Momentary Pass across Header on Scroll) -->
-      <div class="transient-refractor" id="refractor-about" aria-hidden="true">
-        <div class="refractor-facet"></div>
-        <div class="refractor-glow"></div>
-      </div>
-      <div class="eyebrow reveal">ABOUT</div>
-      <div class="deco-text" style="top: -40px; right: 0;">01/?</div>
-
-      <div class="about-grid">
-        <div class="reveal about-text-panel hud-frame">
-          <div class="hud-bracket hud-bracket-tl" aria-hidden="true"></div>
-          <div class="hud-bracket hud-bracket-tr" aria-hidden="true"></div>
-          <div class="hud-bracket hud-bracket-bl" aria-hidden="true"></div>
-          <div class="hud-bracket hud-bracket-br" aria-hidden="true"></div>
-          <div class="hud-serial-badge" style="margin-bottom: 20px;">
-            <span>[DOSSIER // 02 — INTEL]</span>
-          </div>
-          <p class="about-lead">
-            Driven by obsessive craft and creative curiosity — engineering software that feels as deliberate, fluid, and refined to touch as it is structurally sound.
-          </p>
-          <p class="about-body">
-            Third-year BS Information Technology student at Cebu Institute of Technology – University and a National DOST Scholar, with a strong foundation in software development and creative production. Outside the classroom, that same instinct carries into how he leads: as Chief Creatives Officer for GDGoC CIT-U, he treats a layout or a publication with the same care as a piece of code — deliberate, consistent, and built to be understood at a glance. He's most engaged where logic meets aesthetics — building a working feature one day, refining a visual system the next — and that range shows up across hackathons, game jams, and campus developer communities he's contributed to.
-          </p>
-
-          <!-- Distinct Individual Sentences for Credentials (Item #4) -->
-          <div class="credentials-box">
-            <div class="credential-card hud-frame" data-tilt>
-              <div class="hud-bracket hud-bracket-tl" aria-hidden="true"></div>
-              <div class="hud-bracket hud-bracket-tr" aria-hidden="true"></div>
-              <div class="hud-bracket hud-bracket-bl" aria-hidden="true"></div>
-              <div class="hud-bracket hud-bracket-br" aria-hidden="true"></div>
-              <div class="cred-title">// ACADEMIC HONORS</div>
-              <ul class="cred-sentence-list">
-                <li class="cred-sentence-item">Awarded as a National DOST Scholar under the Batch 2024 Merit Scholarship program.</li>
-                <li class="cred-sentence-item">Recognized as Top 1 of the BSIT Freshman Batch for the academic year 2024.</li>
-                <li class="cred-sentence-item">Conferred as Presidential Scholar during the 2nd Year, 2nd Semester.</li>
-                <li class="cred-sentence-item">Honored with the College Scholar Award across two consecutive academic years.</li>
-              </ul>
-            </div>
-
-            <div class="credential-card hud-frame" data-tilt>
-              <div class="hud-bracket hud-bracket-tl" aria-hidden="true"></div>
-              <div class="hud-bracket hud-bracket-tr" aria-hidden="true"></div>
-              <div class="hud-bracket hud-bracket-bl" aria-hidden="true"></div>
-              <div class="hud-bracket hud-bracket-br" aria-hidden="true"></div>
-              <div class="cred-title">// LEADERSHIP ROLES</div>
-              <ul class="cred-sentence-list">
-                <li class="cred-sentence-item">Leads visual branding, motion campaigns, and creative deliverables as Chief Creatives Officer for GDGoC CIT-U.</li>
-                <li class="cred-sentence-item">Directs official institutional publication designs and media releases as Creatives Officer for CMAP.</li>
-                <li class="cred-sentence-item">Created regional visual communications and branding collateral for DOST SA SIETE.</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
-        <div class="reveal">
-          <!-- Currently Exploring Focus Tags -->
-          <div class="explore-section">
-            <div class="explore-label">// CURRENTLY EXPLORING</div>
-            <div class="explore-chips">
-              <div class="explore-chip" tabindex="0" data-tilt>
-                <b>UI/UX Design</b>
-                <small>Design systems, typography, interaction</small>
-              </div>
-              <div class="explore-chip" tabindex="0" data-tilt>
-                <b>Frontend Development</b>
-                <small>Motion graphics, WebGL, responsive frameworks</small>
-              </div>
-              <div class="explore-chip" tabindex="0" data-tilt>
-                <b>Game Development</b>
-                <small>Mechanics, physics tuning, rapid prototyping</small>
-              </div>
-            </div>
-          </div>
-
-          <!-- Lowered Liquid Chrome "Say Hi" Button with Behind-Orb Floating Arc (Item #2) -->
-          <div class="sayhi-wrapper">
-            <div class="sayhi-container" id="sayhi-container" tabindex="0">
-              <div class="sayhi-hitbox-bridge"></div>
-              <div class="chrome-orb" id="sayhi-orb" data-cursor="hello">
-                <span class="orb-label">SAY<br />HI</span>
-              </div>
-              <div class="arc-contacts" aria-label="Contact Links">
-                <a class="contact-pill pill-email" href="mailto:ricksmer.cabatingan@cit.edu">
-                  <span class="pill-icon">✉</span> Email
-                </a>
-                <a class="contact-pill pill-github" href="https://github.com/Ricksmer" target="_blank" rel="noopener">
-                  <span class="pill-icon">⟡</span> GitHub
-                </a>
-                <a class="contact-pill pill-call" href="tel:+639429560278">
-                  <span class="pill-icon">☎</span> Call
-                </a>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </div>
-    </section>
-
-    <!-- Subtle Section Divider (Item #10) -->
-    <div class="section-divider"></div>
-
-    <!-- 03: PROJECTS (Item #9: Matches Spine) -->
-    <section id="projects">
-      <!-- Transient Optical Glass Refractor (Momentary Pass across Header on Scroll) -->
-      <div class="transient-refractor" id="refractor-projects" aria-hidden="true">
-        <div class="refractor-facet"></div>
-        <div class="refractor-glow"></div>
-      </div>
-      <div class="eyebrow reveal">PROJECTS</div>
-      <div class="deco-text" style="top: -20px; right: 0;">WORK//</div>
-      <p class="reveal" style="max-width: 680px;">
-        Engineering systems, Android architectures, and interactive experiments built with modularity and tactile feedback.
-      </p>
-      <div class="projects-grid" id="projects-grid">
-        <article class="project-card" data-detail-type="projects" data-detail-id="sarismart" data-cursor="view">
-          <div class="project-card-header">
-            <div class="project-card-kicker">OFFLINE-FIRST MOBILE SYSTEM</div>
-            <h3 class="project-card-title">SariSmart</h3>
-          </div>
-          <p class="project-card-lead">Offline-first Android inventory management app for sari-sari stores, built with an MVP architecture.</p>
-          <div class="project-card-footer">
-            <div class="project-tags">
-              <span class="p-tag">Kotlin</span>
-              <span class="p-tag">Android</span>
-              <span class="p-tag">MVP Architecture</span>
-            </div>
-            <div class="project-arrow-btn" aria-hidden="true">→</div>
-          </div>
-        </article>
-
-        <article class="project-card" data-detail-type="projects" data-detail-id="marketplace" data-cursor="view">
-          <div class="project-card-header">
-            <div class="project-card-kicker">FULL-STACK COMMERCE</div>
-            <h3 class="project-card-title">Online Marketplace</h3>
-          </div>
-          <p class="project-card-lead">Modern commerce prototype with dynamic cataloging, cart state management, and authenticated checkout.</p>
-          <div class="project-card-footer">
-            <div class="project-tags">
-              <span class="p-tag">Web</span>
-              <span class="p-tag">React</span>
-              <span class="p-tag">Node.js</span>
-            </div>
-            <div class="project-arrow-btn" aria-hidden="true">→</div>
-          </div>
-        </article>
-
-        <article class="project-card" data-detail-type="projects" data-detail-id="silentium" data-cursor="view">
-          <div class="project-card-header">
-            <div class="project-card-kicker">AUDIO &amp; PRODUCTIVITY</div>
-            <h3 class="project-card-title">Silentium</h3>
-          </div>
-          <p class="project-card-lead">Minimalist atmospheric soundscapes and distraction-free workspace environment for focused work.</p>
-          <div class="project-card-footer">
-            <div class="project-tags">
-              <span class="p-tag">Web Audio API</span>
-              <span class="p-tag">TypeScript</span>
-              <span class="p-tag">UI/UX</span>
-            </div>
-            <div class="project-arrow-btn" aria-hidden="true">→</div>
-          </div>
-        </article>
-
-        <article class="project-card" data-detail-type="projects" data-detail-id="color-sequence" data-cursor="view">
-          <div class="project-card-header">
-            <div class="project-card-kicker">INTERACTIVE GAME LOGIC</div>
-            <h3 class="project-card-title">Color Sequence Game</h3>
-          </div>
-          <p class="project-card-lead">Pattern memorization and reactive sequencing game exploring timing, score states, and sound cues.</p>
-          <div class="project-card-footer">
-            <div class="project-tags">
-              <span class="p-tag">JavaScript</span>
-              <span class="p-tag">Game Logic</span>
-              <span class="p-tag">Canvas</span>
-            </div>
-            <div class="project-arrow-btn" aria-hidden="true">→</div>
-          </div>
-        </article>
-
-        <article class="project-card" data-detail-type="projects" data-detail-id="hamsteremoji" data-cursor="view">
-          <div class="project-card-header">
-            <div class="project-card-kicker">CREATIVE ASSET PLATFORM</div>
-            <h3 class="project-card-title">Hamsteremoji</h3>
-          </div>
-          <p class="project-card-lead">Interactive vector emoji creator and asset generator for digital communities.</p>
-          <div class="project-card-footer">
-            <div class="project-tags">
-              <span class="p-tag">SVG</span>
-              <span class="p-tag">Interaction</span>
-              <span class="p-tag">Canvas</span>
-            </div>
-            <div class="project-arrow-btn" aria-hidden="true">→</div>
-          </div>
-        </article>
-
-        <article class="project-card" data-detail-type="projects" data-detail-id="react-components" data-cursor="view">
-          <div class="project-card-header">
-            <div class="project-card-kicker">UI COMPONENT ARCHITECTURE</div>
-            <h3 class="project-card-title">React Component &amp; Props</h3>
-          </div>
-          <p class="project-card-lead">Modular design system library emphasizing polymorphic components, strict typing, and a11y standards.</p>
-          <div class="project-card-footer">
-            <div class="project-tags">
-              <span class="p-tag">React</span>
-              <span class="p-tag">TypeScript</span>
-              <span class="p-tag">Storybook</span>
-            </div>
-            <div class="project-arrow-btn" aria-hidden="true">→</div>
-          </div>
-        </article>
-
-        <article class="project-card" data-detail-type="projects" data-detail-id="expressjs-api" data-cursor="view">
-          <div class="project-card-header">
-            <div class="project-card-kicker">API ARCHITECTURE</div>
-            <h3 class="project-card-title">ExpressJS Backend Suite</h3>
-          </div>
-          <p class="project-card-lead">Robust RESTful microservices engine featuring JWT authorization, rate limiting, and database abstraction.</p>
-          <div class="project-card-footer">
-            <div class="project-tags">
-              <span class="p-tag">Node.js</span>
-              <span class="p-tag">Express</span>
-              <span class="p-tag">PostgreSQL</span>
-            </div>
-            <div class="project-arrow-btn" aria-hidden="true">→</div>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <!-- Subtle Section Divider (Item #10) -->
-    <div class="section-divider"></div>
-
-    <!-- 04: ACHIEVEMENTS (Item #9: Matches Spine) -->
-    <section id="achievements">
-      <div class="eyebrow reveal">ACHIEVEMENTS</div>
-      <p class="reveal" style="max-width: 680px;">
-        Hackathons, regional game development challenges, and verified technical benchmark certifications. (Drag horizontally to explore).
-      </p>
-      <div class="achievements-carousel-container">
-        <div class="achievements-strip-wrapper">
-          <div class="achievements-strip" id="achievements-strip">
-            <div class="achievement-card" data-detail-type="achievements" data-detail-id="naga-hackathon" data-cursor="view">
-              <div>
-                <div class="ach-year">2026</div>
-                <div class="ach-tag">HACKATHON — SEMIFINALIST</div>
-                <h4 class="ach-title">1st Naga City Mayoral Hackathon</h4>
-              </div>
-              <div class="ach-meta">Hospital/Health Track · Team Techalang · 5-Member Team</div>
-            </div>
-
-            <div class="achievement-card" data-detail-type="achievements" data-detail-id="nextlevel-gamedev" data-cursor="view">
-              <div>
-                <div class="ach-year">2026</div>
-                <div class="ach-tag">GAME DEV — REGIONAL FINALIST</div>
-                <h4 class="ach-title">NEXT LEVEL: Esports Game Dev Challenge</h4>
-              </div>
-              <div class="ach-meta">Top 6–10 Regional Finalist · Team Clutch Five · DOST Region VII</div>
-            </div>
-
-            <div class="achievement-card" data-detail-type="achievements" data-detail-id="icon-pinoyparty" data-cursor="view">
-              <div>
-                <div class="ach-year">2026</div>
-                <div class="ach-tag">EXHIBITOR &amp; FINALIST</div>
-                <h4 class="ach-title">DOST Game Dev Challenge at ICon — Pinoy Party</h4>
-              </div>
-              <div class="ach-meta">4-Player Multiplayer · Team Clutch Five · ICon Convention</div>
-            </div>
-
-            <div class="achievement-card" data-detail-type="achievements" data-detail-id="codechum-c" data-cursor="view">
-              <div>
-                <div class="ach-year">2024</div>
-                <div class="ach-tag">CERTIFICATION — TOP 1</div>
-                <h4 class="ach-title">CodeChum C Programming Certification</h4>
-              </div>
-              <div class="ach-meta">National Benchmark Assessment · 2024</div>
-            </div>
-
-            <div class="achievement-card" data-detail-type="achievements" data-detail-id="codechum-java" data-cursor="view">
-              <div>
-                <div class="ach-year">2024</div>
-                <div class="ach-tag">CERTIFICATION — CERTIFIED</div>
-                <h4 class="ach-title">CodeChum Java Programming Certification</h4>
-              </div>
-              <div class="ach-meta">Object-Oriented Programming Assessment</div>
-            </div>
-
-            <div class="achievement-card" data-detail-type="achievements" data-detail-id="dost-sei" data-cursor="view">
-              <div>
-                <div class="ach-year">2023 – PRESENT</div>
-                <div class="ach-tag">NATIONAL SCHOLARSHIP</div>
-                <h4 class="ach-title">DOST-SEI Merit Scholarship Award</h4>
-              </div>
-              <div class="ach-meta">Department of Science and Technology · Republic of the Philippines</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Subtle Section Divider (Item #10) -->
-    <div class="section-divider"></div>
-
-    <!-- 05: EXPERIENCE (Item #9: Matches Spine) -->
-    <section id="experience">
-      <div class="eyebrow reveal">EXPERIENCE</div>
-      <p class="reveal" style="max-width: 680px;">
-        Leading creative direction, developer community branding, and institutional publications.
-      </p>
-      <div class="experience-stack" id="experience-stack">
-        <div class="experience-item" data-detail-type="experience" data-detail-id="gdgoc" data-cursor="view">
-          <div class="exp-role-block">
-            <h4 class="exp-role">Chief Creatives Officer</h4>
-            <div class="exp-org">Google Developer Groups on Campus (GDGoC) – CIT-U</div>
-          </div>
-          <div class="exp-period">2026 – Present</div>
-        </div>
-
-        <div class="experience-item" data-detail-type="experience" data-detail-id="cmap" data-cursor="view">
-          <div class="exp-role-block">
-            <h4 class="exp-role">Creatives Officer</h4>
-            <div class="exp-org">Committee on Media and Publications (CMAP)</div>
-          </div>
-          <div class="exp-period">2025 – Present</div>
-        </div>
-
-        <div class="experience-item" data-detail-type="experience" data-detail-id="dostsiete" data-cursor="view">
-          <div class="exp-role-block">
-            <h4 class="exp-role">Creatives Officer</h4>
-            <div class="exp-org">DOST SA SIETE – Scholars' Association Region VII</div>
-          </div>
-          <div class="exp-period">2024</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Subtle Section Divider (Item #10) -->
-    <div class="section-divider"></div>
-
-    <!-- 06: STACK (Item #9: Matches Spine) -->
-    <section id="stack">
-      <div class="eyebrow reveal">STACK</div>
-      <div class="deco-text" style="top: 0; right: 0;">STACK//</div>
-      <p class="reveal" style="max-width: 680px; margin-bottom: 32px;">
-        Continuous infinite inventory of languages, frameworks, and creative software.
-      </p>
-      <div id="tech-stack-container">
-        <!-- Static Semantic Fallback Pre-render: Guaranteed Never Empty -->
-        <div class="stack-group">
-          <div class="stack-group-label">// PROGRAMMING &amp; MARKUP LANGUAGES [LANG // 01]</div>
-          <div class="marquee-container">
-            <div class="marquee-track">
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Java</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">JavaScript</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">TypeScript</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Python</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">PHP</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Kotlin</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">C</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">HTML5</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">CSS3</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="stack-group">
-          <div class="stack-group-label">// FRAMEWORKS &amp; CLOUD [INFRA // 02]</div>
-          <div class="marquee-container">
-            <div class="marquee-track reverse">
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">React</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Next.js</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Node.js</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Express</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">PostgreSQL</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">AWS</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Google Cloud</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Vercel</span></div>
-            </div>
-          </div>
-        </div>
-        <div class="stack-group">
-          <div class="stack-group-label">// CREATIVE &amp; DEV TOOLS [TOOLS // 03]</div>
-          <div class="marquee-container">
-            <div class="marquee-track">
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Figma</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Canva</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Ibis Paint</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Photoshop</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">After Effects</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">CapCut</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">DaVinci Resolve</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Blender</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">GitHub</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">VS Code</span></div>
-              <div class="tech-chip"><span class="chip-symbol">⟡</span><span class="chip-name">Notion</span></div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Subtle Section Divider (Item #10) -->
-    <div class="section-divider"></div>
-
-    <!-- 07: MORE (Item #9: Matches Spine, Creative Portfolio Teaser) -->
-    <section id="more">
-      <div class="eyebrow reveal">MORE</div>
-      <h2 class="reveal" style="font-size: clamp(34px, 4.5vw, 60px); margin-bottom: 12px;">
-        Creative Portfolio <span class="mono-tag" style="vertical-align: middle;">// TEASER</span>
-      </h2>
-      <p class="reveal" style="max-width: 700px; margin-bottom: 18px;">
-        A curated teaser previewing brand systems, neo-chrome posters, game assets, editorial design, and 3D visual code. Explore the coverflow arc below or view the complete portfolio.
-      </p>
-      <div class="reveal" style="margin-bottom: 28px;">
-        <a class="pill" id="creative-portfolio-external-link" data-link-id="creative_portfolio_external_link" href="https://github.com/Ricksmer" target="_blank" rel="noopener">
-          <span class="k">PORTFOLIO</span>VIEW FULL CREATIVE PORTFOLIO ↗
-        </a>
-      </div>
-
-      <!-- 3D Arc / Coverflow Stage -->
-      <div class="arc-stage" tabindex="0">
-        <div class="arc-track" id="arc-carousel-track"></div>
-      </div>
-
-      <!-- Navigation & Counter Controls -->
-      <div class="arc-controls reveal">
-        <button class="arc-nav-btn" id="arc-prev-btn" aria-label="Previous Project">←</button>
-        <span class="arc-counter" id="arc-counter">01 / 06</span>
-        <button class="arc-nav-btn" id="arc-next-btn" aria-label="Next Project">→</button>
-      </div>
-    </section>
-
-    <!-- Subtle Section Divider (Item #10) -->
-    <div class="section-divider"></div>
-
-    <!-- SITE FOOTER -->
-    <footer>
-      <div class="footer-copy">
-        © 2026 RICKSMER CABATINGAN — ALL RIGHTS RESERVED
-      </div>
-      <div class="footer-status">
-        <span class="status-dot"></span> OPEN FOR INTERNSHIPS &amp; COLLABORATIONS
-      </div>
-    </footer>
-
-  </main>
-
-  <!-- Dedicated Full-Screen Detail Page View (Item #4 & #6) -->
-  <div class="detail-page-view" id="detail-page-view" role="dialog" aria-modal="true">
-    <header class="detail-top-nav">
-      <button class="detail-back-btn" id="detail-back-btn" aria-label="Back to Portfolio">
-        ← BACK TO PORTFOLIO
+  <!-- Lightweight One-Page Summary Mode -->
+  <div class="summary-overlay" id="summary-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Portfolio Summary">
+    <header class="summary-topbar">
+      <button type="button" class="icon-circle-btn" id="summary-back-btn" aria-label="Back to Welcome">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
       </button>
-      <div class="detail-breadcrumb">
-        RICKSMER // <span id="detail-breadcrumb-category">PROJECTS</span> // <span id="detail-breadcrumb-title">TITLE</span>
-      </div>
-      <div class="detail-nav-actions">
-        <a class="pill" href="https://github.com/Ricksmer" target="_blank" rel="noopener">
-          <span class="k">GH</span>Open on GitHub ↗
-        </a>
-      </div>
+      <button type="button" class="landing-yes-btn landing-yes-btn--sm" id="summary-enter-3d-btn">Enter 3D Atelier</button>
     </header>
-    <main class="detail-page-container" id="detail-page-content"></main>
+    <div class="summary-scroll" id="summary-content"></div>
   </div>
 
-  <!-- Client-Side Admin Auth Modal Dialog (Item #3) -->
+  <!-- Top Minimalist Editorial Masthead -->
+  <header class="atelier-topbar" id="atelier-topbar" aria-label="Studio Header">
+    <div class="atelier-brand">
+      <a href="#" id="atelier-home-link" class="atelier-wordmark text-chrome">RICKSMER</a>
+      <span class="atelier-sub-index">ATELIER &middot; MMXXVI</span>
+    </div>
+
+    <div class="atelier-topbar-right">
+      <span class="atelier-time-text" id="atelier-live-time">CEBU --:--:-- PHT</span>
+      <button type="button" class="atelier-text-link" id="atelier-say-hi-btn">
+        CONTACT &#8599;
+      </button>
+    </div>
+  </header>
+
+  <!-- Single Top-Left Icon-Only Back Button (No "DESK", No Duplicates) -->
+  <button type="button" class="atelier-global-back" id="atelier-global-back" aria-label="Back to Overview">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+  </button>
+
+  <!-- Live 3D Realistic Obsidian Atelier Stage -->
+  <main class="atelier-stage" id="atelier-stage" aria-label="Interactive 3D Architect Desk">
+    <div id="atelier-canvas-host" aria-label="3D Obsidian Desk Canvas"></div>
+    <div class="atelier-vignette" aria-hidden="true"></div>
+    <div class="atelier-hover-veil" id="atelier-hover-veil" aria-hidden="true"></div>
+    <div class="atelier-pins-layer" id="atelier-pins-layer" aria-label="Desk Object Labels"></div>
+  </main>
+
+  <!-- Diegetic "Send an email" Screen Positioned Directly ON the 3D Chrome Orb -->
+  <a class="orb-contact-prompt" id="orb-contact-prompt" href="mailto:ricksmer.cabatingan@cit.edu">
+    Send an email &#8599;
+  </a>
+
+  <!-- Left Edge-Fading Focus Panel -->
+  <aside class="atelier-focus-panel atelier-focus-panel--left" id="atelier-focus-left" aria-hidden="true">
+    <div class="atelier-focus-body" id="atelier-focus-left-content"></div>
+  </aside>
+
+  <!-- Right Edge-Fading Focus Panel -->
+  <aside class="atelier-focus-panel atelier-focus-panel--right" id="atelier-focus-right" aria-hidden="true">
+    <div class="atelier-focus-body" id="atelier-focus-right-content"></div>
+  </aside>
+
+  <!-- Icon-Only Left & Right Side Book Controls (No Bottom Box, No Words) -->
+  <div class="book-side-nav" id="book-flip-bar" aria-label="Book Page Controls">
+    <button type="button" class="icon-circle-btn book-side-btn book-side-btn--left" id="book-prev-btn" aria-label="Previous Spread">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+    <button type="button" class="icon-circle-btn book-side-btn book-side-btn--right" id="book-next-btn" aria-label="Next Spread">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18l6-6-6-6"/></svg>
+    </button>
+  </div>
+
+  <!-- Bottom-Only Panel for Digital Pen Creative Works 3D Projector Carousel -->
+  <section class="pen-carousel-panel" id="pen-carousel-panel" aria-label="Creative Works Projector">
+    <div class="pen-carousel-row">
+      <button type="button" class="icon-circle-btn" id="pen-prev-btn" aria-label="Previous Creative Work">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="pen-carousel-text" id="pen-carousel-text" title="Click to open full CHROMA detail">
+        <div class="pen-item-cat" id="pen-item-cat"></div>
+        <div class="pen-item-title" id="pen-item-title"></div>
+        <div class="pen-item-desc" id="pen-item-desc"></div>
+      </div>
+      <button type="button" class="icon-circle-btn" id="pen-next-btn" aria-label="Next Creative Work">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+    </div>
+    <a class="pen-portfolio-btn" id="pen-portfolio-btn" href="https://github.com/Ricksmer" target="_blank" rel="noopener noreferrer">
+      View Creative Portfolio &#8599;
+    </a>
+  </section>
+
+  <!-- Mobile / Reduced-Motion Fallback Hub -->
+  <section class="atelier-mobile-grid" aria-label="Portfolio Objects">
+    <div class="atelier-mobile-intro">
+      <h1 class="text-chrome">Obsidian Atelier</h1>
+      <p>Select any object on the desk to inspect it.</p>
+    </div>
+    <div class="atelier-mobile-cards" id="atelier-mobile-cards"></div>
+  </section>
+
+  <!-- Dark CHROMA Full-Screen Detail Page (Concept C — Deep-Dive Only) -->
+  <div class="chroma-overlay" id="chroma-overlay" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Exhibition Detail Page">
+    <header class="chroma-nav">
+      <button type="button" class="icon-circle-btn" id="chroma-back-btn" aria-label="Close Detail">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+      </button>
+      <div class="chroma-breadcrumb">
+        RICKSMER // <strong id="chroma-breadcrumb-room">DETAIL</strong>
+      </div>
+    </header>
+    <div class="chroma-scroll" id="chroma-panel-scroll">
+      <div class="chroma-inner" id="chroma-panel-content"></div>
+    </div>
+  </div>
+
+  <!-- Preserved Admin Auth Modal Dialog -->
   <div class="admin-modal" id="admin-auth-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
     <div class="admin-card">
       <button class="admin-close-btn" id="admin-modal-close" aria-label="Close modal">CLOSE</button>
       <div class="admin-card-header">
         <div class="admin-card-tag">// CMS ACCESS</div>
         <h3 class="admin-card-title" id="admin-modal-title">Ricksmer Cabatingan</h3>
-        <p class="admin-card-sub">Authenticate to enable live in-place text editing and direct content updates.</p>
+        <p class="admin-card-sub">Authenticate to enable live content management.</p>
       </div>
       <form class="admin-form" id="admin-auth-form">
         <input class="admin-input" type="password" id="admin-auth-pass" placeholder="Enter passcode..." autocomplete="current-password" required />
@@ -655,7 +162,7 @@
     </div>
   </div>
 
-  <!-- Floating Bottom Admin Bar (Active Mode - Sectionized Save & Cancel) -->
+  <!-- Preserved Floating Bottom Admin Bar -->
   <div class="admin-bar" id="admin-bar">
     <div class="admin-status-indicator">
       <span class="status-dot"></span> EDITING ACTIVE
@@ -670,11 +177,7 @@
     </div>
   </div>
 
-  <!-- Pinned Three.js Standalone Script (Eliminates bare specifier errors) -->
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-
   <!-- Native ES Module Application Bootstrap -->
-  <script type="module" src="js/main.js?v=23"></script>
-
+  <script type="module" src="js/main.js?v=14"></script>
 </body>
 </html>
