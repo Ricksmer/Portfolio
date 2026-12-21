@@ -2,9 +2,23 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Ricksmer Cabatingan — Obsidian Atelier</title>
   <meta name="description" content="Portfolio of Ricksmer Cabatingan — BSIT 3rd Year, National DOST Scholar, and Chief Creatives Officer at GDGoC CIT-U." />
+
+  <!-- Zero-Flash Seamless Door Portal Entry (Suppresses Landing Screen Before First Paint!) -->
+  <script>
+    if (new URLSearchParams(location.search).get('portal') === 'door') {
+      document.documentElement.classList.add('is-portal-entry');
+    }
+  </script>
+  <style>
+    #portal-entry-veil { position: fixed; inset: 0; z-index: 99; background: #06070b; opacity: 0; pointer-events: none; transition: opacity 1.0s cubic-bezier(0.22,1,0.36,1); display: none; }
+    html.is-portal-entry, html.is-portal-entry body { background: #06070b !important; }
+    html.is-portal-entry #atelier-landing { display: none !important; opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+    html.is-portal-entry #portal-entry-veil { display: block; opacity: 1; pointer-events: auto; }
+    html.is-portal-entry #portal-entry-veil.is-fading { opacity: 0; pointer-events: none; }
+  </style>
 
   <!-- Updated Typography: Syne + DM Sans + Space Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -12,16 +26,20 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Space+Mono:wght@400;700&family=Syne:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
   <!-- V5 Obsidian Atelier × Dark CHROMA Styles -->
-  <link rel="stylesheet" href="css/v5-tokens.css?v=14" />
-  <link rel="stylesheet" href="css/components/atelier.css?v=14" />
-  <link rel="stylesheet" href="css/components/chroma-panels.css?v=14" />
-  <link rel="stylesheet" href="css/components/admin.css?v=14" />
+  <link rel="stylesheet" href="css/v5-tokens.css?v=20" />
+  <link rel="stylesheet" href="css/components/atelier.css?v=26" />
+  <link rel="stylesheet" href="css/components/chroma-panels.css?v=20" />
+  <link rel="stylesheet" href="css/components/admin.css?v=20" />
 
-  <!-- Pinned GSAP & Three.js -->
+  <!-- Pinned Supabase, GSAP & Three.js -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
 </head>
 <body>
+
+  <!-- Seamless Door Portal Entry Veil -->
+  <div id="portal-entry-veil" aria-hidden="true"></div>
 
   <!-- Subtle Studio Film Grain -->
   <div class="atelier-grain" aria-hidden="true"></div>
@@ -35,6 +53,30 @@
         <button type="button" class="landing-yes-btn" id="landing-yes-btn">Yes</button>
         <button type="button" class="landing-summary-btn" id="landing-summary-btn">Summary</button>
       </div>
+    </div>
+
+    <!-- Stealth Corner Keyhole on Welcome Screen (Inside 3D Atelier it is a real 3D Mini Safe Box!) -->
+    <button type="button" class="landing-keyhole-box" id="landing-keyhole-btn" aria-label="Studio Access" tabindex="-1">
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <circle cx="12" cy="9.5" r="3" />
+        <path d="M10.4 12.1L9.5 18h5l-.9-5.9" />
+      </svg>
+    </button>
+  </section>
+
+  <!-- Mobile Portrait -> Landscape Prompt (Shown only when entering 3D Atelier in Portrait on Mobile) -->
+  <section class="landscape-gate" id="landscape-gate" aria-label="Rotate Device">
+    <svg class="landscape-gate-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+      <rect x="14" y="6" width="20" height="36" rx="3" />
+      <line x1="21" y1="37" x2="27" y2="37" />
+      <path d="M8 22a16 16 0 0 1 6-12" stroke-dasharray="3 3" />
+      <path d="M10 10l4 0 0 4" />
+    </svg>
+    <h2 class="text-chrome">Rotate to Landscape</h2>
+    <p>The 3D Obsidian Atelier is crafted for landscape view. Turn your device sideways to explore the desk smoothly.</p>
+    <div class="landscape-gate-actions">
+      <button type="button" class="landing-summary-btn" id="landscape-summary-btn">Open Summary Instead</button>
+      <button type="button" class="landing-summary-btn" id="landscape-back-btn">Back</button>
     </div>
   </section>
 
@@ -64,7 +106,7 @@
     </div>
   </header>
 
-  <!-- Single Top-Left Icon-Only Back Button (No "DESK", No Duplicates) -->
+  <!-- Single Top-Left Icon-Only Back Button -->
   <button type="button" class="atelier-global-back" id="atelier-global-back" aria-label="Back to Overview">
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
   </button>
@@ -92,7 +134,7 @@
     <div class="atelier-focus-body" id="atelier-focus-right-content"></div>
   </aside>
 
-  <!-- Icon-Only Left & Right Side Book Controls (No Bottom Box, No Words) -->
+  <!-- Icon-Only Left & Right Side Book Controls -->
   <div class="book-side-nav" id="book-flip-bar" aria-label="Book Page Controls">
     <button type="button" class="icon-circle-btn book-side-btn book-side-btn--left" id="book-prev-btn" aria-label="Previous Spread">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M15 18l-6-6 6-6"/></svg>
@@ -122,7 +164,7 @@
     </a>
   </section>
 
-  <!-- Mobile / Reduced-Motion Fallback Hub -->
+  <!-- Reduced-Motion Fallback Hub -->
   <section class="atelier-mobile-grid" aria-label="Portfolio Objects">
     <div class="atelier-mobile-intro">
       <h1 class="text-chrome">Obsidian Atelier</h1>
@@ -146,38 +188,28 @@
     </div>
   </div>
 
-  <!-- Preserved Admin Auth Modal Dialog -->
-  <div class="admin-modal" id="admin-auth-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title">
+  <!-- Supabase-Verified Studio Access Modal (Triggered ONLY by Corner Keyhole) -->
+  <div class="admin-modal" id="admin-auth-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="admin-modal-title">
     <div class="admin-card">
-      <button class="admin-close-btn" id="admin-modal-close" aria-label="Close modal">CLOSE</button>
+      <button type="button" class="icon-circle-btn admin-close-btn" id="admin-modal-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+      </button>
       <div class="admin-card-header">
-        <div class="admin-card-tag">// CMS ACCESS</div>
-        <h3 class="admin-card-title" id="admin-modal-title">Ricksmer Cabatingan</h3>
-        <p class="admin-card-sub">Authenticate to enable live content management.</p>
+        <div class="admin-card-tag">STUDIO KEY</div>
+        <h3 class="admin-card-title" id="admin-modal-title">Atelier Editor</h3>
       </div>
       <form class="admin-form" id="admin-auth-form">
-        <input class="admin-input" type="password" id="admin-auth-pass" placeholder="Enter passcode..." autocomplete="current-password" required />
-        <button class="admin-submit-btn" type="submit">AUTHENTICATE</button>
+        <input class="admin-input" type="password" id="admin-auth-pass" placeholder="Password" autocomplete="current-password" required />
+        <div class="admin-auth-error" id="admin-auth-error" hidden></div>
+        <button class="admin-submit-btn" id="admin-auth-submit" type="submit" aria-label="Unlock Studio">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" style="vertical-align:-3px;margin-right:6px;"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+          Unlock
+        </button>
       </form>
     </div>
   </div>
 
-  <!-- Preserved Floating Bottom Admin Bar -->
-  <div class="admin-bar" id="admin-bar">
-    <div class="admin-status-indicator">
-      <span class="status-dot"></span> EDITING ACTIVE
-    </div>
-    <div class="admin-bar-section admin-bar-security">
-      <button class="admin-action-btn btn-security" id="admin-change-pass-btn">CHANGE PASSCODE</button>
-    </div>
-    <div class="admin-bar-divider" aria-hidden="true"></div>
-    <div class="admin-bar-section admin-bar-actions">
-      <button class="admin-action-btn btn-save" id="admin-save-btn">SAVE</button>
-      <button class="admin-action-btn btn-cancel" id="admin-cancel-btn">CANCEL</button>
-    </div>
-  </div>
-
   <!-- Native ES Module Application Bootstrap -->
-  <script type="module" src="js/main.js?v=14"></script>
+  <script type="module" src="js/main.js?v=31"></script>
 </body>
 </html>

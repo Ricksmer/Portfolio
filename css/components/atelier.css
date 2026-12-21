@@ -210,37 +210,9 @@
   white-space: nowrap;
 }
 
-/* Diegetic "Send an email" Screen Overlay Positioned Directly ON the 3D Chrome Orb */
+/* Legacy floating HTML orb button disabled — replaced by real 3D OLED screen inlaid on top of the chrome orb */
 .orb-contact-prompt {
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 26;
-  padding: 10px 20px;
-  font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: 0.78rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #ffffff;
-  background: rgba(8, 10, 16, 0.72);
-  border: 1px solid color-mix(in srgb, var(--section-accent) 55%, #ffffff);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 0 28px color-mix(in srgb, var(--section-accent) 28%, transparent);
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 360ms ease, transform 220ms ease, background 180ms ease;
-}
-
-.orb-contact-prompt.is-visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.orb-contact-prompt:hover {
-  background: rgba(20, 22, 32, 0.88);
-  border-color: #ffffff;
+  display: none !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -267,14 +239,15 @@
   min-width: 440px;
 }
 
-/* Flush Edge-Fading Panels (Fade matches exact panel width — zero extra spill!) */
+/* Flush Edge-Fading Panels (Solid legible content zone 0-82%, clean soft fade at outer edge only!) */
 .atelier-focus-panel--left {
   left: 0;
   padding-right: 0;
   background: linear-gradient(
     90deg,
-    rgba(5, 6, 9, 0.94) 0%,
-    rgba(5, 6, 9, 0.84) 76%,
+    rgba(5, 6, 9, 0.99) 0%,
+    rgba(5, 6, 9, 0.97) 80%,
+    rgba(5, 6, 9, 0.62) 92%,
     rgba(5, 6, 9, 0) 100%
   );
   transform: translateX(-42px);
@@ -285,8 +258,9 @@
   padding-left: 0;
   background: linear-gradient(
     270deg,
-    rgba(5, 6, 9, 0.94) 0%,
-    rgba(5, 6, 9, 0.84) 76%,
+    rgba(5, 6, 9, 0.99) 0%,
+    rgba(5, 6, 9, 0.97) 80%,
+    rgba(5, 6, 9, 0.62) 92%,
     rgba(5, 6, 9, 0) 100%
   );
   transform: translateX(42px);
@@ -309,6 +283,27 @@
   padding: 88px 34px 80px;
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+/* Keep all panel text well inside the solid 0-80% zone away from the fading edge */
+.atelier-focus-panel--left .atelier-focus-body {
+  padding: 88px 72px 80px 36px;
+}
+
+.atelier-focus-panel--left.is-half-screen .atelier-focus-body {
+  padding: 88px 104px 80px 44px;
+}
+
+.atelier-focus-panel--right .atelier-focus-body {
+  padding: 88px 36px 80px 72px;
+}
+
+.atelier-focus-panel--left.is-compact-stack .atelier-focus-body {
+  padding: 88px 46px 80px 24px;
+}
+
+.atelier-focus-panel--right.is-compact-stack .atelier-focus-body {
+  padding: 88px 24px 80px 46px;
 }
 
 /* Compact edge width on Tech Stack with comfortable padding so no title ever clips */
@@ -398,8 +393,9 @@
   width: 100%;
   text-align: left;
   padding: 20px 22px;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  border-left: 2px solid rgba(255, 255, 255, 0.22);
+  border: var(--workspace-border-w, 1px) solid var(--border-hairline, rgba(255, 255, 255, 0.09));
+  border-left: max(2px, var(--workspace-border-w, 1px)) solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--workspace-radius, 0px);
   background: linear-gradient(135deg, rgba(16, 18, 26, 0.72) 0%, rgba(9, 10, 14, 0.36) 100%);
   transition: border-color var(--t-fast) ease, background var(--t-fast) ease, transform var(--t-med) var(--ease-expo);
 }
@@ -818,6 +814,164 @@
   border-color: #ffffff;
 }
 
+/* Stealth Corner Keyhole — Clickable, ZERO hover/focus highlight */
+.landing-keyhole-box {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 62;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(10, 11, 16, 0.45);
+  color: rgba(255, 255, 255, 0.2);
+  cursor: default;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.landing-keyhole-box:hover,
+.landing-keyhole-box:focus,
+.landing-keyhole-box:active {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(10, 11, 16, 0.45);
+  color: rgba(255, 255, 255, 0.2);
+  box-shadow: none;
+  outline: none;
+  transform: none;
+}
+
+.landing-keyhole-box.is-behind-panel {
+  z-index: 10;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Crisp V5 Obsidian Styling for the Keyhole Password Modal */
+.admin-modal .admin-card {
+  width: min(360px, 90vw);
+  padding: 30px 26px 26px;
+  background: #0b0d14;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85);
+}
+
+.admin-modal .admin-close-btn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 34px;
+  height: 34px;
+}
+
+.admin-modal .admin-card-tag {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.admin-modal .admin-card-title {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  color: #f4f5f7;
+  margin-bottom: 0;
+}
+
+.admin-modal .admin-input {
+  width: 100%;
+  padding: 11px 14px;
+  background: #06070b;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  outline: none;
+}
+
+.admin-modal .admin-input:focus {
+  border-color: #93c5fd;
+}
+
+.admin-modal .admin-submit-btn {
+  width: 100%;
+  padding: 11px 16px;
+  background: linear-gradient(135deg, #ffffff 0%, #cfd5e0 100%);
+  color: #06070a;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Mobile Portrait -> Landscape Gate when Entering 3D Atelier */
+.landscape-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 32px 24px;
+  text-align: center;
+  background: radial-gradient(ellipse 75% 55% at 50% 45%, #12151f 0%, #050609 74%, #030305 100%);
+}
+
+.landscape-gate.is-visible {
+  display: flex;
+}
+
+.landscape-gate-icon {
+  width: 56px;
+  height: 56px;
+  color: #e2e8f0;
+  animation: rotatePhoneHint 2.6s ease-in-out infinite;
+}
+
+@keyframes rotatePhoneHint {
+  0%, 20% { transform: rotate(0deg); }
+  55%, 80% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+.landscape-gate h2 {
+  font-family: var(--font-serif);
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.landscape-gate p {
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  max-width: 34ch;
+}
+
+.landscape-gate-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+/* Stealth Auth Modal Polish */
+.admin-auth-error {
+  margin-top: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: #fca5a5;
+}
+
 /* --------------------------------------------------------------------------
    Lightweight One-Page Summary Mode
    -------------------------------------------------------------------------- */
@@ -1166,28 +1320,102 @@
   color: var(--ink-muted);
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1024px) and (min-height: 541px) {
   .atelier-focus-panel,
   .atelier-focus-panel--right.is-wide-single,
   .atelier-focus-panel--left.is-half-screen,
   .atelier-focus-panel.is-compact-stack {
-    width: min(460px, 92vw);
-    padding: 0;
-    background: rgba(6, 7, 11, 0.95);
-  }
-  .atelier-focus-panel--left:not(.is-half-screen) {
-    display: none;
+    width: min(440px, 46vw);
+    min-width: 280px;
   }
 }
 
-@media (max-width: 768px) {
+/* Mobile Landscape Optimization — Smooth 3D Desk + Compact Panels */
+@media (max-height: 540px) and (orientation: landscape), (max-width: 920px) and (orientation: landscape) {
+  .atelier-topbar {
+    padding: 12px 18px;
+  }
+  .atelier-wordmark {
+    font-size: 1.05rem;
+  }
   .atelier-sub-index,
-  .atelier-time-text,
-  .atelier-pins-layer {
+  .atelier-time-text {
     display: none;
   }
-  .atelier-mobile-grid {
-    display: block;
+  .atelier-global-back {
+    top: 12px;
+    left: 12px;
+    width: 34px;
+    height: 34px;
+  }
+  .atelier-focus-panel {
+    width: min(300px, 37vw);
+    min-width: 220px;
+  }
+  .atelier-focus-panel--right.is-wide-single {
+    width: 42vw;
+    min-width: 260px;
+  }
+  .atelier-focus-panel--left.is-half-screen {
+    width: 48vw;
+    min-width: 260px;
+  }
+  .atelier-focus-panel.is-compact-stack {
+    width: 30vw;
+    min-width: 195px;
+  }
+  .atelier-focus-body {
+    padding: 54px 16px 36px;
+  }
+  .focus-header {
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+  .focus-title {
+    font-size: 1.15rem;
+  }
+  .focus-hint,
+  .focus-item-sub,
+  .focus-prose {
+    font-size: 0.76rem;
+    line-height: 1.48;
+  }
+  .focus-project-card {
+    padding: 12px 14px;
+  }
+  .focus-item-title {
+    font-size: 0.98rem;
+    margin-bottom: 4px;
+  }
+  .pen-carousel-panel {
+    padding: 18px 20px 14px;
+    gap: 8px;
+  }
+  .pen-item-title {
+    font-size: 1.12rem;
+    margin-bottom: 2px;
+  }
+  .pen-item-desc {
+    font-size: 0.75rem;
+  }
+  .book-side-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .landing-headline {
+    font-size: clamp(1.5rem, 4.4vw, 2.6rem);
+  }
+}
+
+/* Mobile Portrait Landing & Summary Fit */
+@media (max-width: 640px) and (orientation: portrait) {
+  .landing-headline {
+    white-space: normal;
+    font-size: clamp(1.8rem, 8vw, 2.6rem);
+  }
+  .summary-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
 }
 
@@ -1198,4 +1426,155 @@
   .atelier-mobile-grid {
     display: block;
   }
+}
+
+/* ==========================================================================
+   Light Mode Architectural Gallery Overrides (Smooth Transition on Pull!)
+   ========================================================================== */
+html[data-theme="light"] .atelier-stage {
+  background: radial-gradient(ellipse 68% 58% at 50% 38%, #f8fafd 0%, #e6eaf2 66%, #d8dee9 100%);
+}
+
+html[data-theme="light"] .atelier-vignette {
+  background: radial-gradient(circle at 50% 46%, transparent 52%, rgba(164, 174, 194, 0.34) 100%);
+}
+
+html[data-theme="light"] .atelier-landing {
+  background: radial-gradient(ellipse 70% 55% at 50% 45%, #ffffff 0%, #edf0f6 68%, #dfe5ef 100%);
+}
+
+html[data-theme="light"] .landing-yes-btn {
+  background: linear-gradient(135deg, #111520 0%, #2a3142 52%, #090b10 100%);
+  color: #f8fafc;
+}
+
+html[data-theme="light"] .landing-summary-btn {
+  color: var(--ink-secondary);
+  border-bottom-color: rgba(15, 23, 42, 0.25);
+}
+
+html[data-theme="light"] .landing-summary-btn:hover {
+  color: #0b0f18;
+  border-bottom-color: #0b0f18;
+}
+
+html[data-theme="light"] .atelier-text-link {
+  border-bottom-color: rgba(15, 23, 42, 0.32);
+}
+
+html[data-theme="light"] .atelier-text-link:hover {
+  color: #000000;
+  border-bottom-color: #000000;
+}
+
+html[data-theme="light"] .atelier-pin {
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.95);
+}
+
+html[data-theme="light"] .atelier-pin-label {
+  color: #0d111a;
+}
+
+html[data-theme="light"] .atelier-global-back,
+html[data-theme="light"] .icon-circle-btn {
+  color: #0d111a;
+  border-color: rgba(15, 23, 42, 0.22);
+  background: rgba(255, 255, 255, 0.76);
+}
+
+html[data-theme="light"] .atelier-global-back:hover,
+html[data-theme="light"] .icon-circle-btn:hover:not(:disabled) {
+  border-color: #0d111a;
+  background: rgba(255, 255, 255, 0.96);
+}
+
+html[data-theme="light"] .atelier-focus-panel--left {
+  background: linear-gradient(
+    90deg,
+    rgba(244, 246, 251, 0.995) 0%,
+    rgba(244, 246, 251, 0.98) 80%,
+    rgba(244, 246, 251, 0.68) 92%,
+    rgba(244, 246, 251, 0) 100%
+  );
+}
+
+html[data-theme="light"] .atelier-focus-panel--right {
+  background: linear-gradient(
+    270deg,
+    rgba(244, 246, 251, 0.995) 0%,
+    rgba(244, 246, 251, 0.98) 80%,
+    rgba(244, 246, 251, 0.68) 92%,
+    rgba(244, 246, 251, 0) 100%
+  );
+}
+
+html[data-theme="light"] .focus-kicker {
+  color: color-mix(in srgb, var(--section-accent) 45%, #1e293b);
+}
+
+html[data-theme="light"] .focus-project-card,
+html[data-theme="light"] .focus-active-card,
+html[data-theme="light"] .contact-availability,
+html[data-theme="light"] .summary-card {
+  border-color: rgba(15, 23, 42, 0.12);
+  border-left-color: rgba(15, 23, 42, 0.28);
+  background: rgba(255, 255, 255, 0.78);
+}
+
+html[data-theme="light"] .focus-project-card:hover,
+html[data-theme="light"] .focus-project-card.is-selected {
+  background: rgba(255, 255, 255, 0.96);
+  border-left-color: color-mix(in srgb, var(--section-accent) 70%, #0f172a);
+}
+
+html[data-theme="light"] .focus-project-foot,
+html[data-theme="light"] .focus-specs,
+html[data-theme="light"] .focus-spec-line,
+html[data-theme="light"] .focus-stack-head {
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme="light"] .focus-detail-trigger {
+  border-color: rgba(15, 23, 42, 0.26);
+}
+
+html[data-theme="light"] .tech-logo-tile {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.82);
+}
+
+html[data-theme="light"] .tech-bw-logo {
+  filter: grayscale(1) invert(1) brightness(0.2);
+}
+
+html[data-theme="light"] .pen-carousel-panel {
+  background: linear-gradient(0deg, rgba(240, 243, 249, 0.96) 0%, rgba(240, 243, 249, 0.78) 64%, rgba(240, 243, 249, 0) 100%);
+}
+
+html[data-theme="light"] .pen-portfolio-btn,
+html[data-theme="light"] .orb-contact-prompt {
+  color: #0d111a;
+  background: rgba(255, 255, 255, 0.86);
+  border-color: rgba(15, 23, 42, 0.28);
+  text-shadow: none;
+}
+
+html[data-theme="light"] .summary-overlay,
+html[data-theme="light"] .chroma-overlay {
+  background: #edf0f6;
+  color: var(--ink-primary);
+}
+
+html[data-theme="light"] .summary-topbar,
+html[data-theme="light"] .chroma-nav,
+html[data-theme="light"] .summary-sec-title,
+html[data-theme="light"] .summary-row {
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+html[data-theme="light"] .landing-keyhole-box,
+html[data-theme="light"] .landing-keyhole-box:hover {
+  border-color: rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.45);
+  color: rgba(15, 23, 42, 0.24);
 }

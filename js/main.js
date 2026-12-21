@@ -1,12 +1,11 @@
 /**
- * V5 Application Bootstrap — Landing Screen, Lightweight Summary & 3D Obsidian Atelier
+ * V5 Application Bootstrap — Supabase-Synced Obsidian Atelier, Stealth Keyhole & Mobile Landscape Gate
  */
 
-import { PORTFOLIO_DATA } from './data/portfolioData.js';
-import { store } from './modules/store/contentStore.js';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=14';
-import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=14';
-import { initAdminAuth } from './modules/admin-auth.js';
+import { workspaceStore, applyWorkspaceTheme } from './modules/supabase-client.js?v=25';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=31';
+import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=25';
+import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
 function initLiveClock() {
   const clockEl = document.getElementById('atelier-live-time');
@@ -30,6 +29,11 @@ function initLiveClock() {
   setInterval(update, 1000);
 }
 
+function isMobilePortrait() {
+  const coarse = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) <= 768;
+  return coarse && window.innerHeight > window.innerWidth;
+}
+
 function buildMobileGrid(container, onSelect) {
   if (!container) return;
   container.innerHTML = ATELIER_ROOMS.map(
@@ -48,19 +52,26 @@ function buildMobileGrid(container, onSelect) {
 }
 
 async function bootstrap() {
-  try {
-    await store.init();
-  } catch (err) {
-    console.warn('[V5 Bootstrap] ContentStore init warning:', err);
-  }
-
   initLiveClock();
+  const stealthAuth = initStealthKeyholeAuth();
+
+  // Restore saved Dark / Light Mode toggled via the 3D dangling lamp switch
+  const savedTheme = localStorage.getItem('atelier_theme_mode') === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = savedTheme;
+
+  // Load canonical portfolio content & 3D workspace layout from Supabase
+  const { content, sceneLayout } = await workspaceStore.load();
+  applyWorkspaceTheme(sceneLayout, content);
 
   const landingEl = document.getElementById('atelier-landing');
   const landingStatusEl = document.getElementById('landing-status');
   const landingActionsEl = document.getElementById('landing-actions');
   const landingYesBtn = document.getElementById('landing-yes-btn');
   const landingSummaryBtn = document.getElementById('landing-summary-btn');
+
+  const landscapeGateEl = document.getElementById('landscape-gate');
+  const landscapeSummaryBtn = document.getElementById('landscape-summary-btn');
+  const landscapeBackBtn = document.getElementById('landscape-back-btn');
 
   const summaryOverlayEl = document.getElementById('summary-overlay');
   const summaryContentEl = document.getElementById('summary-content');
@@ -81,15 +92,22 @@ async function bootstrap() {
   const detailOverlayEl = document.getElementById('chroma-overlay');
   const homeLink = document.getElementById('atelier-home-link');
   const sayHiBtn = document.getElementById('atelier-say-hi-btn');
+  const keyholeBtn = document.getElementById('landing-keyhole-btn');
 
-  // Pre-render lightweight one-page summary view
+  const syncOrbEmail = (c) => {
+    if (orbPromptEl && c?.contact?.email) orbPromptEl.href = c.contact.email;
+  };
+  syncOrbEmail(content);
+
   if (summaryContentEl) {
-    summaryContentEl.innerHTML = renderLightweightSummary(PORTFOLIO_DATA);
+    summaryContentEl.innerHTML = renderLightweightSummary(content);
   }
 
   let atelier = null;
+  let inAtelierMode = false;
 
   const panels = initChromaPanels({
+    portfolioData: content,
     leftPanelEl,
     rightPanelEl,
     bookBarEl,
@@ -98,23 +116,24 @@ async function bootstrap() {
     detailOverlayEl,
     onFocusOpen: () => {
       topbarEl?.classList.add('is-receded');
+      keyholeBtn?.classList.add('is-behind-panel');
     },
     onFocusClose: () => {
       topbarEl?.classList.remove('is-receded');
+      keyholeBtn?.classList.remove('is-behind-panel');
       atelier?.resetCamera();
     },
     onDetailOpen: () => {
       stageEl?.classList.add('is-detail-open');
-      setTimeout(() => {
-        if (panels?.isDetailOpen()) atelier?.pause();
-      }, 420);
+      setTimeout(() => { if (panels?.isDetailOpen()) atelier?.pause(); }, 420);
     },
     onDetailClose: () => {
       stageEl?.classList.remove('is-detail-open');
-      atelier?.resume();
+      if (!isMobilePortrait()) atelier?.resume();
     },
     onProjectHover: (project) => atelier?.previewProject(project),
     onAchievementHover: (ach) => atelier?.previewAchievement(ach),
+    onCertificationHover: (cert) => atelier?.previewCertification(cert),
     onBookFlip: (left, right, dir, instant) => atelier?.setBookSpread(left, right, dir, instant),
     onClipboardFlip: (exp, idx, total, instant) => atelier?.setClipboardPage(exp, idx, total, instant),
     onSwapCard: () => atelier?.swapIdentityCard(),
@@ -129,48 +148,90 @@ async function bootstrap() {
 
   buildMobileGrid(mobileCardsEl, (roomId) => panels?.openFocus(roomId));
 
-  // Initialize 3D Atelier in background while landing screen displays
+  // Enforce landscape gate smoothly on mobile portrait while inside Atelier
+  const evaluateOrientationGate = () => {
+    if (!inAtelierMode) {
+      landscapeGateEl?.classList.remove('is-visible');
+      return;
+    }
+    if (isMobilePortrait()) {
+      landscapeGateEl?.classList.add('is-visible');
+      atelier?.pause();
+    } else {
+      landscapeGateEl?.classList.remove('is-visible');
+      if (!panels?.isDetailOpen()) {
+        atelier?.resize();
+        atelier?.resume();
+      }
+    }
+  };
+
+  window.addEventListener('resize', evaluateOrientationGate);
+  window.addEventListener('orientationchange', () => setTimeout(evaluateOrientationGate, 120));
+
   atelier = initAtelierScene({
     hostEl: canvasHost,
     pinsLayerEl: pinsLayer,
     orbPromptEl: orbPromptEl,
-    portfolioData: PORTFOLIO_DATA,
-    onSelectRoom: (roomId) => {
-      setTimeout(() => panels?.openFocus(roomId), 260);
-    },
-    onCardSwap: (topCardIdx) => {
-      panels?.refreshIdentityCard(topCardIdx);
-    },
-    onCreativeIndexChange: (idx) => {
-      panels?.syncCreativeIndex(idx);
+    portfolioData: content,
+    sceneLayout: sceneLayout,
+    initialTheme: savedTheme,
+    mode: 'render',
+    onSelectRoom: (roomId) => setTimeout(() => panels?.openFocus(roomId), 260),
+    onCardSwap: (topCardIdx) => panels?.refreshIdentityCard(topCardIdx),
+    onCreativeIndexChange: (idx) => panels?.syncCreativeIndex(idx),
+    onSafeClick: () => stealthAuth?.openModal(),
+    onThemeChange: (nextTheme) => {
+      document.documentElement.dataset.theme = nextTheme;
+      try { localStorage.setItem('atelier_theme_mode', nextTheme); } catch {}
     },
     onReady: () => {
       if (landingStatusEl) landingStatusEl.textContent = 'ATELIER READY';
       landingActionsEl?.classList.add('is-ready');
-      // Pause 3D loop until user clicks "Yes" so landing & summary stay lightweight!
-      if (landingEl && !landingEl.classList.contains('is-dismissed')) {
-        setTimeout(() => {
-          if (!landingEl.classList.contains('is-dismissed')) atelier?.pause();
-        }, 120);
+      if (!inAtelierMode) {
+        setTimeout(() => { if (!inAtelierMode) atelier?.pause(); }, 120);
       }
     }
   });
 
-  // Landing screen controls
+  // Live Supabase Realtime + Cross-Tab Studio Sync
+  workspaceStore.connectRealtime();
+  workspaceStore.subscribe(({ content: nextContent, sceneLayout: nextLayout }) => {
+    applyWorkspaceTheme(nextLayout, nextContent);
+    syncOrbEmail(nextContent);
+    if (summaryContentEl) summaryContentEl.innerHTML = renderLightweightSummary(nextContent);
+    panels?.updateData(nextContent);
+    atelier?.updatePortfolioData(nextContent);
+    atelier?.applySceneLayout(nextLayout);
+  });
+
   const enter3DAtelier = () => {
+    inAtelierMode = true;
     summaryOverlayEl?.classList.remove('is-open');
     summaryOverlayEl?.setAttribute('aria-hidden', 'true');
     landingEl?.classList.add('is-dismissed');
-    atelier?.resume();
+    evaluateOrientationGate();
+  };
+
+  const openSummary = () => {
+    inAtelierMode = false;
+    landscapeGateEl?.classList.remove('is-visible');
+    atelier?.pause();
+    summaryOverlayEl?.classList.add('is-open');
+    summaryOverlayEl?.setAttribute('aria-hidden', 'false');
+    if (summaryContentEl) summaryContentEl.scrollTop = 0;
   };
 
   landingYesBtn?.addEventListener('click', enter3DAtelier);
   summaryEnter3dBtn?.addEventListener('click', enter3DAtelier);
+  landingSummaryBtn?.addEventListener('click', openSummary);
+  landscapeSummaryBtn?.addEventListener('click', openSummary);
 
-  landingSummaryBtn?.addEventListener('click', () => {
-    summaryOverlayEl?.classList.add('is-open');
-    summaryOverlayEl?.setAttribute('aria-hidden', 'false');
-    if (summaryContentEl) summaryContentEl.scrollTop = 0;
+  landscapeBackBtn?.addEventListener('click', () => {
+    inAtelierMode = false;
+    landscapeGateEl?.classList.remove('is-visible');
+    landingEl?.classList.remove('is-dismissed');
+    atelier?.pause();
   });
 
   summaryBackBtn?.addEventListener('click', () => {
@@ -186,16 +247,79 @@ async function bootstrap() {
 
   sayHiBtn?.addEventListener('click', () => focusObject('contact'));
 
-  // If user landed directly via deep-link hash, skip welcome screen
-  if (window.location.hash) {
-    enter3DAtelier();
-    panels?.syncFromHash();
+  // Resolve Creative Portfolio URL (localhost:4174 in local dev, or standalone Vercel production URL)
+  const resolveCreativeUrl = () => {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return `http://${host}:4174/?portal=door`;
+    }
+    const saved = workspaceStore.content?.contact?.creativePortfolio || '';
+    if (saved && /^https?:\/\//.test(saved) && !saved.includes('github.com/Ricksmer')) {
+      const sep = saved.includes('?') ? '&' : '?';
+      return `${saved}${sep}portal=door`;
+    }
+    return 'https://cabatingan-creative.vercel.app/?portal=door';
+  };
+
+  // Pressing "View Creative Portfolio" on the Digital Pen swings open the flush back-wall door & enters it!
+  const penPortfolioBtn = document.getElementById('pen-portfolio-btn');
+  if (penPortfolioBtn) {
+    penPortfolioBtn.removeAttribute('target');
+    penPortfolioBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (panels?.isDetailOpen()) panels.closeDetail(false);
+      if (panels?.isFocusOpen()) {
+        // Close panels cleanly without snapping camera back to overview
+        leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack');
+        rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack');
+        bookBarEl?.classList.remove('is-open');
+        penPanelEl?.classList.remove('is-open');
+        globalBackBtn?.classList.remove('is-visible');
+      }
+      const targetUrl = resolveCreativeUrl();
+      let veil = document.getElementById('dev-portal-veil');
+      if (!veil) {
+        veil = document.createElement('div');
+        veil.id = 'dev-portal-veil';
+        veil.style.cssText = 'position:fixed;inset:0;z-index:99;background:#f4efe8;opacity:0;pointer-events:none;transition:opacity 0.95s cubic-bezier(0.22,1,0.36,1);';
+        document.body.appendChild(veil);
+      }
+      if (atelier?.openCreativeDoorPortal) {
+        atelier.openCreativeDoorPortal(() => {
+          veil.style.opacity = '1';
+          setTimeout(() => { window.location.href = targetUrl; }, 920);
+        });
+      } else {
+        window.location.href = targetUrl;
+      }
+    });
   }
 
-  try {
-    initAdminAuth();
-  } catch (err) {
-    console.warn('[V5 Bootstrap] AdminAuth init warning:', err);
+  // Seamless zero-flash walk-in arrival when returning from Creative Studio through the doorway (?portal=door)
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('portal') === 'door' || document.documentElement.classList.contains('is-portal-entry')) {
+    history.replaceState(null, '', window.location.pathname);
+    enter3DAtelier();
+    atelier?.playDoorArrival?.();
+    const entryVeil = document.getElementById('portal-entry-veil');
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        if (entryVeil) {
+          entryVeil.classList.add('is-fading');
+          setTimeout(() => {
+            entryVeil.style.display = 'none';
+            document.documentElement.classList.remove('is-portal-entry');
+          }, 1050);
+        } else {
+          document.documentElement.classList.remove('is-portal-entry');
+        }
+      }, 160);
+    });
+  }
+
+  // Always clear stale room hash on reload so returning to the Atelier never leaves old panels open!
+  if (window.location.hash) {
+    history.replaceState(null, '', window.location.pathname + window.location.search);
   }
 }
 

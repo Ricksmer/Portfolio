@@ -5,12 +5,19 @@
 
 :root {
   /* Surfaces */
-  --obsidian-void: #060608;
+  --bg-obsidian: #060608;
+  --obsidian-void: var(--bg-obsidian);
   --obsidian-base: #09090c;
   --obsidian-elevated: #0f1015;
   --obsidian-card: rgba(16, 17, 23, 0.72);
   --obsidian-card-hover: rgba(24, 26, 35, 0.86);
   --obsidian-glass: rgba(11, 12, 16, 0.78);
+
+  /* Editable Workspace Borders & Layout Tokens */
+  --border-hairline: rgba(255, 255, 255, 0.12);
+  --workspace-border-w: 1px;
+  --workspace-radius: 0px;
+  --workspace-panel-opacity: 0.94;
 
   /* Ink & Contrast */
   --ink-primary: #f4f5f7;
@@ -116,4 +123,50 @@ button {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+/* ==========================================================================
+   Architectural Gallery Light Mode (Triggered by 3D Dangling Lamp Switch)
+   ========================================================================== */
+html[data-theme="light"] {
+  --bg-obsidian: #eceff5;
+  --obsidian-void: #eceff5;
+  --obsidian-base: #f4f6fa;
+  --obsidian-elevated: #ffffff;
+  --obsidian-card: rgba(255, 255, 255, 0.78);
+  --obsidian-card-hover: rgba(255, 255, 255, 0.96);
+  --obsidian-glass: rgba(244, 246, 250, 0.86);
+
+  --ink-primary: #0d111a;
+  --ink-secondary: #3b4456;
+  --ink-muted: #687389;
+  --ink-ghost: rgba(13, 17, 26, 0.06);
+
+  --border-hairline: rgba(15, 23, 42, 0.14);
+  --chrome-hairline: rgba(15, 23, 42, 0.12);
+  --chrome-hairline-strong: rgba(15, 23, 42, 0.28);
+
+  --chrome-sheen: linear-gradient(
+    135deg,
+    #0a0d14 0%,
+    #364055 32%,
+    #111622 62%,
+    #4c5872 100%
+  );
+  --accent-grad: linear-gradient(
+    125deg,
+    #0b0f18 22%,
+    color-mix(in srgb, var(--section-accent) 62%, #0f172a) 100%
+  );
+  --accent-line: linear-gradient(
+    90deg,
+    #0b0f18 0%,
+    color-mix(in srgb, var(--section-accent) 72%, #0f172a) 55%,
+    rgba(15, 23, 42, 0.1) 100%
+  );
+}
+
+html[data-theme="light"] body {
+  background: var(--obsidian-void);
+  color: var(--ink-primary);
 }

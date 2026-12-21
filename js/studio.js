@@ -1,0 +1,2475 @@
+/**
+ * Atelier Studio Controller — Render · Model · Details
+ * All three modes stay 100% in sync via Supabase-backed `workspaceStore`.
+ */
+
+import {
+  workspaceStore,
+  applyWorkspaceTheme,
+  getAdminSession,
+  signInAdmin,
+  signOutAdmin,
+  changeAdminPassword,
+  createDefaultSceneLayout
+} from './modules/supabase-client.js?v=25';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=26';
+import { initChromaPanels } from './modules/chroma-panels.js?v=25';
+
+// ============================================================================
+// Crisp Minimal SVG Icons
+// ============================================================================
+const ICO = {
+  folder: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+  laptop: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>',
+  award: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/></svg>',
+  clipboard: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>',
+  layers: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+  user: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>',
+  book: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>',
+  coffee: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>',
+  up: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="18 15 12 9 6 15"/></svg>',
+  down: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="6 9 12 15 18 9"/></svg>',
+  copy: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  image: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>',
+  upload: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+  eye: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>',
+  sparkle: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l2.1 6.4L20.5 10.5l-6.4 2.1L12 19l-2.1-6.4L3.5 10.5l6.4-2.1L12 2z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>',
+  cert: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="13" rx="2"/><circle cx="12" cy="10.5" r="2.5"/><path d="M10.5 13v7l1.5-1 1.5 1v-7"/></svg>',
+  palette: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="12" cy="15" r="1"/></svg>',
+  window: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="1"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="4" y1="12" x2="20" y2="12"/></svg>',
+  film: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/></svg>'
+};
+
+const ROOM_ICONS = {
+  monograph: ICO.book,
+  projects: ICO.laptop,
+  achievements: ICO.award,
+  certifications: ICO.cert,
+  experience: ICO.clipboard,
+  creative: ICO.pen,
+  about: ICO.user,
+  stack: ICO.layers,
+  contact: ICO.mail,
+  coffee: ICO.coffee
+};
+
+const ROOM_TO_DETAILS_TAB = {
+  monograph: 'identity',
+  about: 'identity',
+  projects: 'projects',
+  achievements: 'achievements',
+  certifications: 'certifications',
+  experience: 'experience',
+  creative: 'creative',
+  stack: 'stack',
+  contact: 'identity',
+  coffee: 'workspace'
+};
+
+const DETAILS_TABS = [
+  { id: 'assets', label: 'Files & Assets', icon: ICO.folder },
+  { id: 'projects', label: 'Projects', icon: ICO.laptop },
+  { id: 'achievements', label: 'Honors & Awards', icon: ICO.award },
+  { id: 'certifications', label: 'Certifications', icon: ICO.cert },
+  { id: 'experience', label: 'Experience', icon: ICO.clipboard },
+  { id: 'creative', label: 'Creative Works', icon: ICO.pen },
+  { id: 'stack', label: 'Tech Stack', icon: ICO.layers },
+  { id: 'identity', label: 'Identity & Contact', icon: ICO.user },
+  { id: 'workspace', label: 'Workspace, Sections & Borders', icon: ICO.sliders }
+];
+
+const ART_DETAILS_TABS = [
+  { id: 'assets', label: 'Files & Assets', icon: ICO.folder },
+  { id: 'art-pubmats', label: 'Pubmats & Campaigns', icon: ICO.clipboard },
+  { id: 'art-editorial', label: 'Editorial & Prints', icon: ICO.image },
+  { id: 'art-branding', label: 'Brand Systems', icon: ICO.palette },
+  { id: 'art-motion', label: 'Motion & Reels', icon: ICO.film },
+  { id: 'art-artifacts', label: 'Visual Artifacts', icon: ICO.layers },
+  { id: 'identity', label: 'Identity, Portrait & Contact', icon: ICO.user }
+];
+
+const ART_MODEL_ROOMS = [
+  { id: 'pubmats', label: 'Pubmats & Campaigns', icon: ICO.clipboard, tab: 'art-pubmats', accent: '#2563eb', pos: [0.56, 1.66, -1.755], rotY: 0, scale: 1 },
+  { id: 'editorial', label: 'Editorial & Prints', icon: ICO.image, tab: 'art-editorial', accent: '#d9532f', pos: [-0.56, 0.76, -1.04], rotY: 0.20, scale: 1 },
+  { id: 'artifacts', label: 'Visual Artifacts', icon: ICO.layers, tab: 'art-artifacts', accent: '#be4b6d', pos: [-1.12, 0.768, -0.60], rotY: 0.26, scale: 1 },
+  { id: 'monograph', label: 'Summary', icon: ICO.book, tab: 'identity', accent: '#c98a1e', pos: [0.0, 0.77, -0.52], rotY: 0, scale: 1 },
+  { id: 'branding', label: 'Brand Systems', icon: ICO.palette, tab: 'art-branding', accent: '#1f8a5b', pos: [-0.76, 0.774, -0.22], rotY: 0.24, scale: 1 },
+  { id: 'motion', label: 'Motion & Reels', icon: ICO.film, tab: 'art-motion', accent: '#6366f1', pos: [0.72, 0.77, -0.24], rotY: -0.10, scale: 1 },
+  { id: 'stack', label: 'Creative Tools', icon: ICO.sliders, tab: 'assets', accent: '#0284c7', pos: [0.0, 0.576, -0.40], rotY: 0, scale: 1 },
+  { id: 'coffee', label: 'Buy Me a Coffee', icon: ICO.coffee, tab: 'identity', accent: '#b4693a', pos: [-1.28, 0.76, -0.20], rotY: 0, scale: 1 },
+  { id: 'contact', label: 'Contact Me', icon: ICO.mail, tab: 'identity', accent: '#d9532f', pos: [0.86, 0.76, -0.92], rotY: 0, scale: 1 },
+  { id: 'watch', label: 'Dev Projects', icon: ICO.pen, tab: 'assets', accent: '#6366f1', pos: [1.32, 0.766, -0.44], rotY: -0.22, scale: 1 }
+];
+
+function ensureArtLayoutBucket(sceneLayout) {
+  if (!sceneLayout.artLayout || typeof sceneLayout.artLayout !== 'object') {
+    sceneLayout.artLayout = {
+      camera: { pos: [0.0, 2.16, 3.34], target: [0.0, 1.18, -0.82], fov: 38 },
+      objects: {}
+    };
+  }
+  if (!sceneLayout.artLayout.objects || typeof sceneLayout.artLayout.objects !== 'object') {
+    sceneLayout.artLayout.objects = {};
+  }
+  ART_MODEL_ROOMS.forEach((r) => {
+    if (!sceneLayout.artLayout.objects[r.id]) {
+      sceneLayout.artLayout.objects[r.id] = { pos: [...r.pos], rotY: r.rotY, scale: r.scale, label: r.label, accent: r.accent };
+    }
+  });
+  return sceneLayout.artLayout;
+}
+
+function ensureCreativeStudioBucket(content) {
+  if (!content.creativeStudio || typeof content.creativeStudio !== 'object') {
+    content.creativeStudio = {
+      pubmats: [],
+      editorial: [],
+      branding: [],
+      motion: [],
+      artifacts: [],
+      windowSection: {
+        kicker: 'STUDIO WINDOW · CEBU HILLSIDE',
+        title: 'Outside Looking In',
+        lead: 'Where sunlight, architecture, and everyday Cebu scenery feed every palette and layout.',
+        notes: [
+          { label: 'ATMOSPHERE', title: 'Golden-Hour Daylight & Botanicals', desc: 'Natural daylight and living foliage keep creative decisions grounded in real color temperature.' },
+          { label: 'INFLUENCES', title: 'Swiss Grids · Analog Print · Spatial 3D', desc: 'Inspired by International Typographic Style posters, Risograph zines, and tactile paper craft.' },
+          { label: 'LOCATION', title: 'Cebu City, Philippines (UTC+8)', desc: 'Working between CIT-U tech communities, regional startups, and late-night design explorations.' }
+        ]
+      }
+    };
+  }
+  ['pubmats', 'editorial', 'branding', 'motion', 'artifacts'].forEach((k) => {
+    if (!Array.isArray(content.creativeStudio[k])) content.creativeStudio[k] = [];
+  });
+  if (!content.creativeStudio.windowSection) {
+    content.creativeStudio.windowSection = { kicker: 'STUDIO WINDOW', title: 'Outside Looking In', lead: '', notes: [] };
+  }
+  return content.creativeStudio;
+}
+
+function esc(s = '') {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function slugId(prefix = 'item') {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+// ============================================================================
+// Context-Aware Auto-Description Suggestion Generator
+// ============================================================================
+function aiFieldHead(label, aiKind) {
+  return `
+    <div class="st-field-head">
+      <label>${label}</label>
+      <button type="button" class="st-ai-btn" data-ai-gen="${aiKind}" title="Auto-suggest description" aria-label="Suggest ${label}">
+        ${ICO.sparkle}
+      </button>
+    </div>
+  `;
+}
+
+function generateSuggestions(kind, ctx = {}) {
+  const tags = Array.isArray(ctx.tags) && ctx.tags.length ? ctx.tags.join(', ') : 'modern web technologies';
+  const primaryTag = Array.isArray(ctx.tags) && ctx.tags[0] ? ctx.tags[0] : 'modern architecture';
+
+  if (kind === 'project-lead') {
+    const name = ctx.name || 'This project';
+    const kicker = (ctx.kicker || 'digital system').toLowerCase();
+    return [
+      { tone: 'Editorial', text: `A deliberate ${kicker} crafted with ${tags} — balancing structural clarity with fluid, tactile interaction.` },
+      { tone: 'Technical', text: `${name} is a modular ${kicker} engineered on ${tags}, designed for predictable state, low latency, and clean maintainability.` },
+      { tone: 'Concise', text: `Purpose-built ${kicker} powered by ${tags} for responsive, real-world workflows.` }
+    ];
+  }
+  if (kind === 'project-body') {
+    const name = ctx.name || 'This project';
+    const kicker = (ctx.kicker || 'software system').toLowerCase();
+    return [
+      {
+        tone: 'Editorial',
+        text: `${name} explores how a ${kicker} can remain both technically rigorous and effortless to navigate. Built with ${tags}, every surface and interaction was refined for clarity under real-world usage.\n\nFrom core data modeling to micro-interactions, the architecture prioritizes responsiveness, visual hierarchy, and clean separation of concerns.`
+      },
+      {
+        tone: 'Technical',
+        text: `Engineered with ${tags}, ${name} implements a decoupled architecture centered on predictable state transitions, resilient data persistence, and fast client rendering.\n\nSpecial focus was placed on edge-case handling, clean component boundaries, and smooth performance across desktop and mobile viewports.`
+      },
+      {
+        tone: 'Impact',
+        text: `Designed to eliminate friction in everyday ${kicker} workflows, ${name} brings together ${primaryTag} engineering and minimalist interface design.\n\nThe result is a focused, dependable tool that turns complex actions into fast, intuitive steps.`
+      }
+    ];
+  }
+  if (kind === 'project-takeaway') {
+    return [
+      { tone: 'Architecture', text: `Decoupled ${primaryTag} modules with strict state boundaries, defensive error handling, and zero-jank UI transitions across ${tags}.` },
+      { tone: 'Performance', text: `Prioritized minimal render overhead, clean data contracts, and progressive enhancement using ${tags} for dependable speed.` },
+      { tone: 'Craft', text: `Unified design-system tokens with disciplined ${primaryTag} architecture so visual polish and code clarity scale together.` }
+    ];
+  }
+  if (kind === 'asset-desc') {
+    const title = ctx.title || 'Visual specimen';
+    const cat = ctx.category || 'portfolio';
+    return [
+      { tone: 'Editorial', text: `${title} — curated ${cat} visual showcasing composition, typography, and interface craft.` },
+      { tone: 'Minimal', text: `High-resolution ${cat} asset for ${title}, prepared for the Obsidian Atelier exhibition.` },
+      { tone: 'Showcase', text: `Detail capture from ${title}, highlighting layout rhythm, surface depth, and visual hierarchy.` }
+    ];
+  }
+  if (kind === 'ach-body') {
+    const title = ctx.title || 'this distinction';
+    const tag = (ctx.tag || 'recognition').toLowerCase();
+    const year = ctx.year ? ` (${ctx.year})` : '';
+    const meta = ctx.meta ? ` — ${ctx.meta}` : '';
+    return [
+      {
+        tone: 'Editorial',
+        text: `Recognized in ${title}${year} as a ${tag}${meta}. Delivered a focused technical and visual solution under tight competition constraints.\n\nContributed across system architecture, interface craft, and rapid iteration to bring the concept from prototype to live demonstration.`
+      },
+      {
+        tone: 'Impact',
+        text: `Earned ${tag} honors at ${title}${year}${meta}, standing out for execution speed, clear problem framing, and cohesive design-engineering craft.`
+      },
+      {
+        tone: 'Concise',
+        text: `Awarded ${tag} at ${title}${year}. Built and presented an end-to-end solution combining solid engineering fundamentals with refined visual communication.`
+      }
+    ];
+  }
+  if (kind === 'exp-body') {
+    const role = ctx.role || 'Lead';
+    const org = ctx.org || 'the organization';
+    const period = ctx.period ? ` (${ctx.period})` : '';
+    return [
+      {
+        tone: 'Editorial',
+        text: `Serving as ${role} at ${org}${period}, shaping visual direction, editorial consistency, and high-craft digital deliverables across flagship initiatives.\n\nCollaborates across engineering and creative teams to translate complex technical programs into clear, memorable campaigns and design systems.`
+      },
+      {
+        tone: 'Leadership',
+        text: `Directed creative workflows and brand standards as ${role} for ${org}${period}, mentoring contributors and raising visual cohesion across events, publications, and digital touchpoints.`
+      },
+      {
+        tone: 'Concise',
+        text: `Led design execution and multimedia production as ${role} at ${org}${period}, unifying brand identity across campus and community launches.`
+      }
+    ];
+  }
+  if (kind === 'creative-desc') {
+    const title = ctx.title || 'This piece';
+    const cat = (ctx.category || 'visual design').toLowerCase();
+    const aspect = (ctx.aspect || 'digital composition').toLowerCase();
+    return [
+      { tone: 'Editorial', text: `${title} explores ${cat} through disciplined grids, metallic contrast, and high-impact ${aspect}.` },
+      { tone: 'Curatorial', text: `A ${aspect} study in ${cat} — balancing stark monochrome surfaces, kinetic typography, and atmospheric depth.` },
+      { tone: 'Concise', text: `Selected ${cat} work featuring custom ${aspect} crafted for modern digital storytelling.` }
+    ];
+  }
+  if (kind === 'about-lead') {
+    const role = ctx.role || 'creative technologist';
+    return [
+      { tone: 'Editorial', text: `Engineering software with architectural restraint — where clean systems, fluid motion, and deliberate visual craft meet.` },
+      { tone: 'Balanced', text: `Building dependable software and directing refined visual systems as ${role}, bridging technical depth with design precision.` },
+      { tone: 'Minimal', text: `Obsessive about craft at the intersection of software engineering, interactive 3D, and visual direction.` }
+    ];
+  }
+  if (kind === 'about-body') {
+    const prog = ctx.program || 'Information Technology student';
+    const inst = ctx.institution || 'university';
+    const sch = ctx.scholarship || 'merit scholar';
+    const role = ctx.role || 'creative director';
+    return [
+      {
+        tone: 'Editorial',
+        text: `${prog} at ${inst} and ${sch}, working at the intersection of software engineering and visual direction. Whether architecting an offline-first application or leading creative output as ${role}, every deliverable is built with the same discipline — structurally sound, responsive, and clear at a glance.`
+      },
+      {
+        tone: 'Technical & Creative',
+        text: `Combining full-stack and mobile engineering with hands-on visual design as ${role}. Recognized as a ${sch} at ${inst}, turning hackathons, game jams, and developer communities into real shipped experiences.`
+      },
+      {
+        tone: 'Concise',
+        text: `${prog} (${inst}), ${sch}, and ${role} — crafting fast software, interactive web experiences, and cohesive visual systems.`
+      }
+    ];
+  }
+  return [];
+}
+
+function bindAiButtons(container, getCtx) {
+  container.querySelectorAll('[data-ai-gen]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const field = btn.closest('.st-field');
+      if (!field) return;
+      const existing = field.querySelector('.st-ai-tray');
+      if (existing) { existing.remove(); return; }
+
+      const targetInput = field.querySelector('textarea, input');
+      if (!targetInput) return;
+
+      const options = generateSuggestions(btn.dataset.aiGen, getCtx());
+      if (!options.length) return;
+
+      const tray = document.createElement('div');
+      tray.className = 'st-ai-tray';
+      tray.innerHTML = options.map((opt, i) => `
+        <button type="button" class="st-ai-option" data-ai-pick="${i}">
+          <span class="st-ai-option-tag">${esc(opt.tone)}</span>
+          ${esc(opt.text)}
+        </button>
+      `).join('');
+      field.appendChild(tray);
+
+      tray.addEventListener('click', (ev) => {
+        const pick = ev.target.closest('[data-ai-pick]');
+        if (!pick) return;
+        const chosen = options[parseInt(pick.dataset.aiPick, 10)];
+        if (chosen) {
+          targetInput.value = chosen.text;
+          targetInput.dispatchEvent(new Event('input', { bubbles: true }));
+          targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+          toast(`Applied ${chosen.tone} suggestion`);
+        }
+        tray.remove();
+      });
+    });
+  });
+}
+
+// ============================================================================
+// Toast & Sync Indicator
+// ============================================================================
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('studio-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('is-show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('is-show'), 2400);
+}
+
+function setSyncState(state) {
+  const pill = document.getElementById('studio-sync-status');
+  if (!pill) return;
+  pill.classList.remove('is-dirty', 'is-saving');
+  const lbl = pill.querySelector('.sync-label');
+  if (state === 'dirty') {
+    pill.classList.add('is-dirty');
+    if (lbl) lbl.textContent = 'Unsaved';
+  } else if (state === 'saving') {
+    pill.classList.add('is-saving');
+    if (lbl) lbl.textContent = 'Saving';
+  } else {
+    if (lbl) lbl.textContent = 'Synced';
+  }
+}
+
+// ============================================================================
+// Studio Modal Helper
+// ============================================================================
+function openDialog(title, html, onBind) {
+  const backdrop = document.getElementById('studio-dialog');
+  const titleEl = document.getElementById('studio-dialog-title');
+  const bodyEl = document.getElementById('studio-dialog-body');
+  if (!backdrop || !bodyEl) return;
+  if (titleEl) titleEl.textContent = title;
+  bodyEl.innerHTML = html;
+  backdrop.hidden = false;
+  onBind?.(bodyEl, () => { backdrop.hidden = true; });
+}
+
+function closeDialog() {
+  const backdrop = document.getElementById('studio-dialog');
+  if (backdrop) backdrop.hidden = true;
+}
+
+// ============================================================================
+// Main Studio Application
+// ============================================================================
+async function initStudio() {
+  const gateEl = document.getElementById('studio-gate');
+  const shellEl = document.getElementById('studio-shell');
+  const gateForm = document.getElementById('studio-gate-form');
+  const gatePass = document.getElementById('studio-gate-pass');
+  const gateErr = document.getElementById('studio-gate-error');
+  const gateBtn = document.getElementById('studio-gate-submit');
+
+  document.getElementById('studio-dialog-close')?.addEventListener('click', closeDialog);
+  document.getElementById('studio-dialog')?.addEventListener('click', (e) => {
+    if (e.target.id === 'studio-dialog') closeDialog();
+  });
+
+  const session = await getAdminSession();
+  if (session) {
+    gateEl.hidden = true;
+    shellEl.hidden = false;
+    await mountStudioShell();
+    return;
+  }
+
+  gateForm?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pwd = (gatePass?.value || '').trim();
+    if (!pwd) return;
+    if (gateErr) { gateErr.hidden = true; gateErr.textContent = ''; }
+    if (gateBtn) gateBtn.disabled = true;
+    try {
+      await signInAdmin(pwd);
+      gateEl.hidden = true;
+      shellEl.hidden = false;
+      await mountStudioShell();
+    } catch {
+      if (gateErr) { gateErr.hidden = false; gateErr.textContent = 'Invalid password.'; }
+      gatePass?.select();
+    } finally {
+      if (gateBtn) gateBtn.disabled = false;
+    }
+  });
+}
+
+async function mountStudioShell() {
+  await workspaceStore.load();
+  workspaceStore.connectRealtime();
+  applyWorkspaceTheme(workspaceStore.sceneLayout, workspaceStore.content);
+
+  let activeMode = 'render';
+  let activeDetailsTab = 'assets';
+  let activeAssetFilter = 'all';
+  let selectedModelRoom = 'projects';
+  let autoSaveTimer = null;
+
+  let renderScene = null;
+  let renderPanels = null;
+  let modelScene = null;
+
+  // Debounced auto-save to Supabase so every edit persists & syncs effortlessly
+  const scheduleSave = () => {
+    setSyncState('dirty');
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(async () => {
+      await persistToSupabase();
+    }, 1100);
+  };
+
+  async function persistToSupabase(snapshotLabel = null) {
+    clearTimeout(autoSaveTimer);
+    setSyncState('saving');
+    try {
+      await workspaceStore.save({ snapshotLabel });
+      setSyncState('synced');
+      if (snapshotLabel) toast(`Saved snapshot: ${snapshotLabel}`);
+    } catch (err) {
+      setSyncState('dirty');
+      toast('Save failed: ' + (err?.message || 'Check session'));
+    }
+  }
+
+  const mutateAndSync = (fn, { rerenderDetails = false, rerenderInspector = false } = {}) => {
+    workspaceStore.updateLocal(fn);
+    applyWorkspaceTheme(workspaceStore.sceneLayout, workspaceStore.content);
+    renderPanels?.updateData(workspaceStore.content);
+    renderScene?.updatePortfolioData(workspaceStore.content);
+    renderScene?.applySceneLayout(workspaceStore.sceneLayout);
+    modelScene?.updatePortfolioData(workspaceStore.content);
+    modelScene?.applySceneLayout(workspaceStore.sceneLayout);
+    if (rerenderInspector) renderModelInspector();
+    if (rerenderDetails) renderDetailsStage();
+    scheduleSave();
+  };
+
+  // Subscribe to remote / realtime updates
+  workspaceStore.subscribe(({ content, sceneLayout }, ev) => {
+    if (ev.type === 'REALTIME_WORKSPACE' || ev.type === 'REMOTE_SYNC' || ev.type === 'ASSETS_UPDATED') {
+      applyWorkspaceTheme(sceneLayout, content);
+      renderPanels?.updateData(content);
+      renderScene?.updatePortfolioData(content);
+      renderScene?.applySceneLayout(sceneLayout);
+      modelScene?.updatePortfolioData(content);
+      modelScene?.applySceneLayout(sceneLayout);
+      if (activeMode === 'model') renderModelInspector();
+      if (activeMode === 'details') renderDetailsStage();
+    }
+  });
+
+  // ==========================================================================
+  // MODE 1: RENDER MODE (Live Final 3D Preview — Clickable, Read-Only)
+  // ==========================================================================
+  function ensureRenderMode() {
+    if (renderScene) return;
+    const leftPanelEl = document.getElementById('render-focus-left');
+    const rightPanelEl = document.getElementById('render-focus-right');
+    const bookBarEl = document.getElementById('render-book-bar');
+    const penPanelEl = document.getElementById('render-pen-panel');
+    const globalBackBtn = document.getElementById('render-global-back');
+    const detailOverlayEl = document.getElementById('render-chroma-overlay');
+    const orbPromptEl = document.getElementById('render-orb-prompt');
+
+    renderPanels = initChromaPanels({
+      portfolioData: workspaceStore.content,
+      syncHash: false,
+      leftPanelEl,
+      rightPanelEl,
+      bookBarEl,
+      penPanelEl,
+      globalBackBtn,
+      detailOverlayEl,
+      onFocusClose: () => renderScene?.resetCamera(),
+      onDetailOpen: () => setTimeout(() => { if (renderPanels?.isDetailOpen()) renderScene?.pause(); }, 360),
+      onDetailClose: () => { if (activeMode === 'render') renderScene?.resume(); },
+      onProjectHover: (proj) => renderScene?.previewProject(proj),
+      onAchievementHover: (ach) => renderScene?.previewAchievement(ach),
+      onCertificationHover: (cert) => renderScene?.previewCertification(cert),
+      onBookFlip: (l, r, d, instant) => renderScene?.setBookSpread(l, r, d, instant),
+      onClipboardFlip: (e, idx, total, instant) => renderScene?.setClipboardPage(e, idx, total, instant),
+      onSwapCard: () => renderScene?.swapIdentityCard(),
+      onCreativeSlide: (idx) => renderScene?.setCreativeSlide(idx)
+    });
+
+    renderScene = initAtelierScene({
+      hostEl: document.getElementById('render-canvas-host'),
+      pinsLayerEl: document.getElementById('render-pins-layer'),
+      orbPromptEl,
+      portfolioData: workspaceStore.content,
+      sceneLayout: workspaceStore.sceneLayout,
+      initialTheme: localStorage.getItem('atelier_theme_mode') === 'light' ? 'light' : 'dark',
+      mode: 'render',
+      onSelectRoom: (rid) => setTimeout(() => renderPanels?.openFocus(rid, false), 220),
+      onCardSwap: (topIdx) => renderPanels?.refreshIdentityCard(topIdx),
+      onCreativeIndexChange: (idx) => renderPanels?.syncCreativeIndex(idx),
+      onThemeChange: (nextTheme) => {
+        document.documentElement.dataset.theme = nextTheme;
+        try { localStorage.setItem('atelier_theme_mode', nextTheme); } catch {}
+      }
+    });
+  }
+
+  // ==========================================================================
+  // MODE 2: MODEL MODE (Dual Low-Poly 3D Workbench — Dev Atelier & Art Atelier!)
+  // ==========================================================================
+  let selectedArtRoom = 'pubmats';
+
+  function getCreativeModelUrl() {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') return `http://${host}:4174/?studioMode=model`;
+    const saved = workspaceStore.content?.contact?.creativePortfolio || '';
+    if (saved && /^https?:\/\//.test(saved) && !saved.includes('github.com/Ricksmer')) return `${saved}${saved.includes('?') ? '&' : '?'}studioMode=model`;
+    return 'https://cabatingan-creative.vercel.app/?studioMode=model';
+  }
+
+  function postToArtModel(msg) {
+    const frame = document.getElementById('model-art-frame');
+    if (frame && !frame.hidden && frame.contentWindow) {
+      frame.contentWindow.postMessage(msg, '*');
+    }
+  }
+
+  function postToArtRender(msg) {
+    const frame = document.getElementById('render-art-frame');
+    if (frame && !frame.hidden && frame.contentWindow) {
+      frame.contentWindow.postMessage(msg, '*');
+    }
+  }
+
+  function renderModelOutliner() {
+    const outliner = document.getElementById('model-outliner');
+    if (!outliner) return;
+    if (activePortfolio === 'art') {
+      const artLayout = ensureArtLayoutBucket(workspaceStore.sceneLayout);
+      outliner.innerHTML = ART_MODEL_ROOMS.map((r) => {
+        const obj = artLayout.objects?.[r.id] || r;
+        const label = obj.label || r.label;
+        return `
+          <button type="button" class="st-icon-btn ${selectedArtRoom === r.id ? 'is-active' : ''}" data-select-room="${r.id}" title="${esc(label)}" aria-label="${esc(label)}">
+            ${r.icon || ICO.layers}
+          </button>
+        `;
+      }).join('');
+      return;
+    }
+    outliner.innerHTML = ATELIER_ROOMS.map((r) => {
+      const obj = workspaceStore.sceneLayout.objects?.[r.id] || {};
+      const label = obj.label || r.label;
+      return `
+        <button type="button" class="st-icon-btn ${selectedModelRoom === r.id ? 'is-active' : ''}" data-select-room="${r.id}" title="${esc(label)}" aria-label="${esc(label)}">
+          ${ROOM_ICONS[r.id] || ICO.layers}
+        </button>
+      `;
+    }).join('');
+  }
+
+  function renderModelInspector() {
+    const insp = document.getElementById('model-inspector');
+    if (!insp) return;
+
+    if (activePortfolio === 'art') {
+      const artLayout = ensureArtLayoutBucket(workspaceStore.sceneLayout);
+      const rid = selectedArtRoom;
+      const room = ART_MODEL_ROOMS.find((r) => r.id === rid);
+      const obj = artLayout.objects?.[rid];
+      const cam = artLayout.camera || { fov: 38 };
+      if (!rid || !obj) {
+        insp.innerHTML = `<div class="insp-head"><span class="insp-title">Art Atelier</span></div><p style="font-size:0.8rem;color:var(--ink-secondary);">Click any low-poly object in the Art Studio or left rail to move, scale, or customize it.</p>`;
+        return;
+      }
+      insp.innerHTML = `
+        <div class="insp-head">
+          <span class="insp-title">${esc(obj.label || room?.label || rid)}</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="st-icon-btn" id="art-insp-jump-details" title="Edit Art Records in Details Mode">
+              ${ICO.edit}
+            </button>
+            <button type="button" class="st-icon-btn" id="art-insp-reset-obj" title="Reset Object Transform">
+              ${ICO.reset}
+            </button>
+          </div>
+        </div>
+        <div class="insp-group">
+          <div class="insp-label">Art Position (X · Y · Z)</div>
+          <div class="insp-grid-3">
+            <div class="st-field"><label>X</label><input class="st-input" type="number" step="0.04" data-art-pos="0" value="${Number(obj.pos?.[0] ?? 0).toFixed(2)}" /></div>
+            <div class="st-field"><label>Y</label><input class="st-input" type="number" step="0.04" data-art-pos="1" value="${Number(obj.pos?.[1] ?? 0).toFixed(2)}" /></div>
+            <div class="st-field"><label>Z</label><input class="st-input" type="number" step="0.04" data-art-pos="2" value="${Number(obj.pos?.[2] ?? 0).toFixed(2)}" /></div>
+          </div>
+          <div class="insp-grid-2">
+            <div class="st-field"><label>Rot Y (rad)</label><input class="st-input" type="number" step="0.04" data-art-num="rotY" value="${Number(obj.rotY ?? 0).toFixed(2)}" /></div>
+            <div class="st-field"><label>Scale</label><input class="st-input" type="number" step="0.05" min="0.4" max="2.2" data-art-num="scale" value="${Number(obj.scale ?? 1).toFixed(2)}" /></div>
+          </div>
+        </div>
+        <div class="insp-group">
+          <div class="insp-label">Art Object Identity</div>
+          <div class="st-field"><label>Hover Label</label><input class="st-input" type="text" id="art-insp-label" value="${esc(obj.label || '')}" /></div>
+          <div class="st-field"><label>Accent</label><input class="st-color" type="color" id="art-insp-accent" value="${esc(obj.accent || room?.accent || '#2563eb')}" /></div>
+        </div>
+        <div class="insp-group">
+          <div class="insp-label">Art Camera</div>
+          <div class="st-field"><label>FOV</label><input class="st-input" type="number" min="24" max="65" step="1" id="art-insp-fov" value="${Number(cam.fov || 38)}" /></div>
+        </div>
+      `;
+
+      const pushArtUpdate = () => {
+        const latest = ensureArtLayoutBucket(workspaceStore.sceneLayout);
+        postToArtModel({ type: 'ART_MODEL_APPLY_LAYOUT', artLayout: latest, selectedId: rid });
+        postToArtRender({ type: 'ART_MODEL_APPLY_LAYOUT', artLayout: latest });
+      };
+
+      insp.querySelector('#art-insp-jump-details')?.addEventListener('click', () => {
+        activeDetailsTab = room?.tab || 'art-pubmats';
+        switchMode('details');
+      });
+      insp.querySelector('#art-insp-reset-obj')?.addEventListener('click', () => {
+        if (!room) return;
+        mutateAndSync((_c, l) => {
+          const al = ensureArtLayoutBucket(l);
+          al.objects[rid] = { pos: [...room.pos], rotY: room.rotY, scale: room.scale, label: room.label, accent: room.accent };
+        }, { rerenderInspector: true });
+        pushArtUpdate();
+        toast('Art object reset');
+      });
+      insp.querySelectorAll('[data-art-pos]').forEach((el) => {
+        el.addEventListener('input', () => {
+          const val = parseFloat(el.value);
+          if (Number.isNaN(val)) return;
+          const axis = parseInt(el.dataset.artPos, 10);
+          mutateAndSync((_c, l) => {
+            const al = ensureArtLayoutBucket(l);
+            if (!Array.isArray(al.objects[rid].pos)) al.objects[rid].pos = [...(room?.pos || [0, 0, 0])];
+            al.objects[rid].pos[axis] = val;
+          });
+          pushArtUpdate();
+        });
+      });
+      insp.querySelectorAll('[data-art-num]').forEach((el) => {
+        el.addEventListener('input', () => {
+          const val = parseFloat(el.value);
+          if (Number.isNaN(val)) return;
+          mutateAndSync((_c, l) => { ensureArtLayoutBucket(l).objects[rid][el.dataset.artNum] = val; });
+          pushArtUpdate();
+        });
+      });
+      insp.querySelector('#art-insp-label')?.addEventListener('input', (e) => {
+        mutateAndSync((_c, l) => { ensureArtLayoutBucket(l).objects[rid].label = e.target.value; });
+        renderModelOutliner();
+        pushArtUpdate();
+      });
+      insp.querySelector('#art-insp-accent')?.addEventListener('input', (e) => {
+        mutateAndSync((_c, l) => { ensureArtLayoutBucket(l).objects[rid].accent = e.target.value; });
+        pushArtUpdate();
+      });
+      insp.querySelector('#art-insp-fov')?.addEventListener('input', (e) => {
+        const fov = Math.max(24, Math.min(65, parseInt(e.target.value, 10) || 38));
+        mutateAndSync((_c, l) => { ensureArtLayoutBucket(l).camera.fov = fov; });
+        pushArtUpdate();
+      });
+      return;
+    }
+
+    const rid = selectedModelRoom;
+    const room = ATELIER_ROOMS.find((r) => r.id === rid);
+    const obj = workspaceStore.sceneLayout.objects?.[rid];
+    const secMeta = workspaceStore.content.sectionsMeta?.[rid] || {};
+    const ovCam = workspaceStore.sceneLayout.overviewCamera || { fov: 36 };
+    const theme = workspaceStore.sceneLayout.theme || {};
+
+    if (!rid || !obj) {
+      insp.innerHTML = `<div class="insp-head"><span class="insp-title">Scene</span></div><p style="font-size:0.8rem;color:var(--ink-secondary);">Click any low-poly object on the desk or left rail to move, scale, or edit it.</p>`;
+      return;
+    }
+
+    insp.innerHTML = `
+      <div class="insp-head">
+        <span class="insp-title">${esc(obj.label || room?.label || rid)}</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="st-icon-btn" id="insp-toggle-vis" title="${obj.visible === false ? 'Show' : 'Hide'}">
+            ${obj.visible === false ? ICO.eyeOff : ICO.eye}
+          </button>
+          <button type="button" class="st-icon-btn" id="insp-jump-details" title="Edit Records in Details Mode">
+            ${ICO.edit}
+          </button>
+          <button type="button" class="st-icon-btn" id="insp-reset-obj" title="Reset Object Transform">
+            ${ICO.reset}
+          </button>
+        </div>
+      </div>
+
+      <div class="insp-group">
+        <div class="insp-label">Position (X · Y · Z)</div>
+        <div class="insp-grid-3">
+          <div class="st-field"><label>X</label><input class="st-input" type="number" step="0.05" data-obj-prop="x" value="${Number(obj.x ?? 0).toFixed(2)}" /></div>
+          <div class="st-field"><label>Y</label><input class="st-input" type="number" step="0.05" data-obj-prop="y" value="${Number(obj.y ?? 0).toFixed(2)}" /></div>
+          <div class="st-field"><label>Z</label><input class="st-input" type="number" step="0.05" data-obj-prop="z" value="${Number(obj.z ?? 0).toFixed(2)}" /></div>
+        </div>
+        <div class="insp-grid-2">
+          <div class="st-field"><label>Rot Y (rad)</label><input class="st-input" type="number" step="0.05" data-obj-prop="rotY" value="${Number(obj.rotY ?? 0).toFixed(2)}" /></div>
+          <div class="st-field"><label>Scale</label><input class="st-input" type="number" step="0.05" min="0.35" max="2.5" data-obj-prop="scale" value="${Number(obj.scale ?? 1).toFixed(2)}" /></div>
+        </div>
+      </div>
+
+      <div class="insp-group">
+        <div class="insp-label">Object &amp; Section Identity</div>
+        <div class="st-field"><label>Desk Label</label><input class="st-input" type="text" data-obj-str="label" value="${esc(obj.label || '')}" /></div>
+        <div class="st-field"><label>Section Title</label><input class="st-input" type="text" data-sec-str="title" value="${esc(secMeta.title || '')}" /></div>
+        <div class="st-field"><label>Kicker</label><input class="st-input" type="text" data-sec-str="kicker" value="${esc(secMeta.kicker || '')}" /></div>
+        <div class="st-field"><label>Accent</label><input class="st-color" type="color" data-accent-color="1" value="${esc(secMeta.accent || obj.accent || '#818cf8')}" /></div>
+      </div>
+
+      <div class="insp-group">
+        <div class="insp-label">Camera &amp; Borders</div>
+        <div class="insp-grid-2">
+          <div class="st-field"><label>FOV</label><input class="st-input" type="number" min="22" max="65" step="1" id="insp-fov" value="${Number(ovCam.fov || 36)}" /></div>
+          <div class="st-field"><label>Border px</label><input class="st-input" type="number" min="0" max="4" step="1" id="insp-bw" value="${Number(theme.borderWidth ?? 1)}" /></div>
+        </div>
+        <div class="insp-grid-2">
+          <div class="st-field"><label>Radius px</label><input class="st-input" type="number" min="0" max="20" step="1" id="insp-br" value="${Number(theme.borderRadius ?? 0)}" /></div>
+          <div class="st-field"><label>Desk Tone</label><input class="st-color" type="color" id="insp-desk-tone" value="${esc(theme.deskTone || '#0a0b10')}" /></div>
+        </div>
+      </div>
+    `;
+
+    insp.querySelector('#insp-toggle-vis')?.addEventListener('click', () => {
+      mutateAndSync((_c, l) => {
+        l.objects[rid].visible = l.objects[rid].visible === false;
+      }, { rerenderInspector: true });
+    });
+
+    insp.querySelector('#insp-jump-details')?.addEventListener('click', () => {
+      activeDetailsTab = ROOM_TO_DETAILS_TAB[rid] || 'workspace';
+      switchMode('details');
+    });
+
+    insp.querySelector('#insp-reset-obj')?.addEventListener('click', () => {
+      const def = createDefaultSceneLayout().objects[rid];
+      if (!def) return;
+      mutateAndSync((_c, l) => { l.objects[rid] = { ...def }; }, { rerenderInspector: true });
+      toast('Object reset');
+    });
+
+    insp.querySelectorAll('[data-obj-prop]').forEach((el) => {
+      el.addEventListener('input', () => {
+        const val = parseFloat(el.value);
+        if (Number.isNaN(val)) return;
+        mutateAndSync((_c, l) => { l.objects[rid][el.dataset.objProp] = val; });
+      });
+    });
+
+    insp.querySelectorAll('[data-obj-str]').forEach((el) => {
+      el.addEventListener('input', () => {
+        mutateAndSync((_c, l) => { l.objects[rid][el.dataset.objStr] = el.value; });
+        renderModelOutliner();
+      });
+    });
+
+    insp.querySelectorAll('[data-sec-str]').forEach((el) => {
+      el.addEventListener('input', () => {
+        mutateAndSync((c) => {
+          if (!c.sectionsMeta[rid]) c.sectionsMeta[rid] = {};
+          c.sectionsMeta[rid][el.dataset.secStr] = el.value;
+        });
+      });
+    });
+
+    insp.querySelector('[data-accent-color]')?.addEventListener('input', (e) => {
+      mutateAndSync((c, l) => {
+        l.objects[rid].accent = e.target.value;
+        if (!c.sectionsMeta[rid]) c.sectionsMeta[rid] = {};
+        c.sectionsMeta[rid].accent = e.target.value;
+      });
+    });
+
+    insp.querySelector('#insp-fov')?.addEventListener('input', (e) => {
+      const fov = Math.max(22, Math.min(65, parseInt(e.target.value, 10) || 36));
+      mutateAndSync((_c, l) => { l.overviewCamera.fov = fov; });
+    });
+
+    insp.querySelector('#insp-bw')?.addEventListener('input', (e) => {
+      mutateAndSync((_c, l) => { l.theme.borderWidth = parseInt(e.target.value, 10) || 0; });
+    });
+
+    insp.querySelector('#insp-br')?.addEventListener('input', (e) => {
+      mutateAndSync((_c, l) => { l.theme.borderRadius = parseInt(e.target.value, 10) || 0; });
+    });
+
+    insp.querySelector('#insp-desk-tone')?.addEventListener('input', (e) => {
+      mutateAndSync((_c, l) => { l.theme.deskTone = e.target.value; });
+    });
+  }
+
+  let modelEventsWired = false;
+  function ensureModelEvents() {
+    if (modelEventsWired) return;
+    modelEventsWired = true;
+
+    document.getElementById('model-outliner')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-select-room]');
+      if (!btn) return;
+      if (activePortfolio === 'art') {
+        selectedArtRoom = btn.dataset.selectRoom;
+        postToArtModel({ type: 'ART_MODEL_SELECT_OBJ', id: selectedArtRoom });
+      } else {
+        selectedModelRoom = btn.dataset.selectRoom;
+        modelScene?.selectModelObject(selectedModelRoom);
+      }
+      renderModelOutliner();
+      renderModelInspector();
+    });
+
+    document.getElementById('model-cam-set-overview')?.addEventListener('click', () => {
+      if (activePortfolio === 'art') {
+        postToArtModel({ type: 'ART_MODEL_GET_CAM', purpose: 'overview' });
+        return;
+      }
+      const snap = modelScene?.getCameraSnapshot();
+      if (!snap) return;
+      mutateAndSync((_c, l) => { l.overviewCamera = snap; }, { rerenderInspector: true });
+      toast('Overview camera updated');
+    });
+
+    document.getElementById('model-cam-set-room')?.addEventListener('click', () => {
+      if (activePortfolio === 'art') {
+        postToArtModel({ type: 'ART_MODEL_GET_CAM', purpose: 'overview' });
+        return;
+      }
+      const snap = modelScene?.getCameraSnapshot();
+      if (!snap || !selectedModelRoom) return;
+      mutateAndSync((_c, l) => {
+        if (!l.roomCameras) l.roomCameras = {};
+        l.roomCameras[selectedModelRoom] = { pos: snap.pos, target: snap.target };
+      });
+      toast(`Focus camera saved for ${selectedModelRoom}`);
+    });
+
+    document.getElementById('model-cam-reset')?.addEventListener('click', () => {
+      if (activePortfolio === 'art') {
+        const defArtCam = { pos: [0.0, 2.16, 3.34], target: [0.0, 1.18, -0.82], fov: 38 };
+        mutateAndSync((_c, l) => { ensureArtLayoutBucket(l).camera = defArtCam; }, { rerenderInspector: true });
+        postToArtModel({ type: 'ART_MODEL_SET_CAM', camera: defArtCam });
+        postToArtRender({ type: 'ART_MODEL_APPLY_LAYOUT', artLayout: ensureArtLayoutBucket(workspaceStore.sceneLayout) });
+        toast('Art overview camera reset');
+        return;
+      }
+      const defCam = createDefaultSceneLayout().overviewCamera;
+      modelScene?.setCameraSnapshot(defCam);
+      mutateAndSync((_c, l) => { l.overviewCamera = defCam; }, { rerenderInspector: true });
+      toast('Overview camera reset');
+    });
+
+    // Live postMessage sync from Art Atelier Model Mode iframe!
+    window.addEventListener('message', (e) => {
+      const msg = e.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'ART_MODEL_READY') {
+        const al = ensureArtLayoutBucket(workspaceStore.sceneLayout);
+        postToArtModel({ type: 'ART_MODEL_APPLY_LAYOUT', artLayout: al, selectedId: selectedArtRoom });
+      } else if (msg.type === 'ART_MODEL_SELECT' && msg.payload?.id) {
+        selectedArtRoom = msg.payload.id;
+        workspaceStore.updateLocal((_c, l) => {
+          const al = ensureArtLayoutBucket(l);
+          al.objects[selectedArtRoom] = {
+            ...(al.objects[selectedArtRoom] || {}),
+            pos: msg.payload.pos,
+            rotY: msg.payload.rotY,
+            scale: msg.payload.scale
+          };
+        });
+        if (activePortfolio === 'art' && activeMode === 'model') {
+          renderModelOutliner();
+          renderModelInspector();
+        }
+      } else if (msg.type === 'ART_MODEL_TRANSFORM' && msg.payload?.id) {
+        const rid = msg.payload.id;
+        workspaceStore.updateLocal((_c, l) => {
+          const al = ensureArtLayoutBucket(l);
+          al.objects[rid] = {
+            ...(al.objects[rid] || {}),
+            pos: msg.payload.pos,
+            rotY: msg.payload.rotY,
+            scale: msg.payload.scale
+          };
+        });
+        postToArtRender({ type: 'ART_MODEL_APPLY_LAYOUT', artLayout: ensureArtLayoutBucket(workspaceStore.sceneLayout) });
+        if (activePortfolio === 'art' && activeMode === 'model') renderModelInspector();
+        scheduleSave();
+      } else if (msg.type === 'ART_MODEL_CAM_SNAP' && msg.camera) {
+        mutateAndSync((_c, l) => { ensureArtLayoutBucket(l).camera = msg.camera; }, { rerenderInspector: true });
+        postToArtRender({ type: 'ART_MODEL_APPLY_LAYOUT', artLayout: ensureArtLayoutBucket(workspaceStore.sceneLayout) });
+        toast('Art overview camera updated');
+      }
+    });
+  }
+
+  function ensureModelMode() {
+    ensureModelEvents();
+    if (modelScene) return;
+    renderModelOutliner();
+    renderModelInspector();
+
+    modelScene = initAtelierScene({
+      hostEl: document.getElementById('model-canvas-host'),
+      portfolioData: workspaceStore.content,
+      sceneLayout: workspaceStore.sceneLayout,
+      mode: 'model',
+      onModelSelect: (rid) => {
+        if (rid) {
+          selectedModelRoom = rid;
+          renderModelOutliner();
+          renderModelInspector();
+        }
+      },
+      onLayoutChange: (evt) => {
+        if (evt.type === 'object' && evt.roomId) {
+          workspaceStore.updateLocal((_c, l) => {
+            if (!l.objects[evt.roomId]) l.objects[evt.roomId] = {};
+            Object.assign(l.objects[evt.roomId], evt.transform);
+          });
+          renderScene?.applySceneLayout(workspaceStore.sceneLayout);
+          renderModelInspector();
+          scheduleSave();
+        }
+      }
+    });
+
+    modelScene?.selectModelObject(selectedModelRoom);
+  }
+
+  // ==========================================================================
+  // ASSET PICKER DIALOG (Choose from Supabase Storage OR Direct Upload)
+  // ==========================================================================
+  function openAssetPicker(category, onPick) {
+    const assets = workspaceStore.assets || [];
+    const html = `
+      <div class="dt-dropzone" id="picker-drop">
+        ${ICO.upload}<span>Upload Image</span>
+        <input type="file" id="picker-file" accept="image/*" hidden />
+      </div>
+      <div class="dt-asset-grid">
+        ${assets.length ? assets.map((a) => `
+          <button type="button" class="dt-asset-card" data-pick-url="${esc(a.public_url)}" style="text-align:left;">
+            <img class="dt-asset-thumb" src="${esc(a.public_url)}" alt="" />
+            <div class="dt-asset-body" style="padding:8px;">
+              <div style="font-size:0.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.title || 'Untitled')}</div>
+              <div style="font-family:var(--font-mono);font-size:0.58rem;color:var(--ink-muted);text-transform:uppercase;">${esc(a.category)}</div>
+            </div>
+          </button>
+        `).join('') : '<p style="font-size:0.8rem;color:var(--ink-muted);">No uploaded files yet — upload one above.</p>'}
+      </div>
+    `;
+    openDialog('Select Image', html, (body, close) => {
+      const drop = body.querySelector('#picker-drop');
+      const fileInp = body.querySelector('#picker-file');
+      drop?.addEventListener('click', () => fileInp?.click());
+      fileInp?.addEventListener('change', async () => {
+        const file = fileInp.files?.[0];
+        if (!file) return;
+        toast('Uploading…');
+        try {
+          const row = await workspaceStore.uploadAsset(file, { category });
+          toast('Uploaded');
+          onPick(row.public_url);
+          close();
+        } catch (err) {
+          toast('Upload failed: ' + err.message);
+        }
+      });
+      body.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-pick-url]');
+        if (card) { onPick(card.dataset.pickUrl); close(); }
+      });
+    });
+  }
+
+  // ==========================================================================
+  // MODE 3: DETAILS MODE (Minimal Icon-Driven 2D Organizer — Zero 3D)
+  // ==========================================================================
+  const initialPortParam = new URLSearchParams(window.location.search).get('portfolio');
+  let activePortfolio = initialPortParam === 'art' ? 'art' : 'dev';
+
+  function getCreativePreviewUrl() {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') return `http://${host}:4174/?portal=door`;
+    const saved = workspaceStore.content?.contact?.creativePortfolio || '';
+    if (saved && /^https?:\/\//.test(saved) && !saved.includes('github.com/Ricksmer')) return `${saved}${saved.includes('?') ? '&' : '?'}portal=door`;
+    return 'https://cabatingan-creative.vercel.app/?portal=door';
+  }
+
+  function renderDetailsRail() {
+    const rail = document.getElementById('details-rail');
+    if (!rail) return;
+    const tabs = activePortfolio === 'art' ? ART_DETAILS_TABS : DETAILS_TABS;
+    if (!tabs.some((t) => t.id === activeDetailsTab)) activeDetailsTab = tabs[1]?.id || tabs[0].id;
+    rail.innerHTML = tabs.map((t) => `
+      <button type="button" class="rail-btn ${activeDetailsTab === t.id ? 'is-active' : ''}" data-dt-tab="${t.id}" title="${esc(t.label)}" aria-label="${esc(t.label)}">
+        ${t.icon}
+      </button>
+    `).join('');
+  }
+
+  const selectedByTab = {
+    assets: null,
+    projects: null,
+    achievements: null,
+    certifications: null,
+    experience: null,
+    creative: null,
+    stack: null,
+    'art-pubmats': null,
+    'art-editorial': null,
+    'art-branding': null,
+    'art-motion': null,
+    'art-artifacts': null,
+    identity: 'profile',
+    workspace: 'theme'
+  };
+
+  function renderSideShell({ icon, title, count, actionHtml = '', subHtml = '', itemsHtml, detailHtml }) {
+    return `
+      <div class="dt-split">
+        <aside class="dt-side">
+          <div class="dt-side-head">
+            <div class="dt-side-title">${icon}<span>${title}</span>${count !== undefined ? `<span class="dt-side-count">${count}</span>` : ''}</div>
+            ${actionHtml}
+          </div>
+          ${subHtml ? `<div class="dt-side-sub">${subHtml}</div>` : ''}
+          <div class="dt-side-list">${itemsHtml}</div>
+        </aside>
+        <div class="dt-detail">
+          <div class="dt-detail-inner">${detailHtml}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderDetailsStage() {
+    const stage = document.getElementById('details-stage');
+    if (!stage) return;
+    const c = workspaceStore.content;
+    const l = workspaceStore.sceneLayout;
+
+    // =========================================================================
+    // ART ATELIER UNIFIED TABS (Pubmats, Flippable Canvas, Brand Systems, Motion, Artifact Cards, Window)
+    // =========================================================================
+    const artCollections = {
+      'art-pubmats': { key: 'pubmats', title: 'Corkboard Pubmats', icon: ICO.clipboard, label: 'Pubmat' },
+      'art-editorial': { key: 'editorial', title: 'Flippable Canvas', icon: ICO.image, label: 'Canvas Proof' },
+      'art-branding': { key: 'branding', title: 'Brand Systems', icon: ICO.palette, label: 'Brand System' },
+      'art-motion': { key: 'motion', title: 'Motion & Visuals', icon: ICO.film, label: 'Motion Work' },
+      'art-artifacts': { key: 'artifacts', title: 'Artifact Cards', icon: ICO.layers, label: 'Artifact Card' }
+    };
+    if (artCollections[activeDetailsTab]) {
+      const cfg = artCollections[activeDetailsTab];
+      const cs = ensureCreativeStudioBucket(c);
+      const list = cs[cfg.key];
+      let idx = list.findIndex((x) => x.id === selectedByTab[activeDetailsTab]);
+      if (idx < 0) idx = list.length ? 0 : -1;
+      const item = idx >= 0 ? list[idx] : null;
+      selectedByTab[activeDetailsTab] = item?.id || null;
+
+      stage.innerHTML = renderSideShell({
+        icon: cfg.icon,
+        title: cfg.title,
+        count: list.length,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-art-rec-btn" title="Add ${cfg.label}">${ICO.plus}</button>`,
+        itemsHtml: list.map((it) => `
+          <button type="button" class="dt-side-item ${item?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
+            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(it.title || 'Untitled')}</span>
+              <span class="dt-side-kicker">${esc(it.year || '2026')} · ${esc(it.client || cfg.label)}</span>
+            </div>
+          </button>
+        `).join(''),
+        detailHtml: item ? `
+          <div class="dt-head">
+            <div class="dt-head-title" id="dt-active-heading">${esc(item.title || 'Untitled')}</div>
+            <div class="dt-head-actions">
+              <button type="button" class="st-icon-btn" data-art-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
+              <button type="button" class="st-icon-btn" data-art-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
+              <button type="button" class="st-icon-btn st-icon-btn--danger" data-art-del="1" title="Delete">${ICO.trash}</button>
+            </div>
+          </div>
+          <div class="dt-cover-row">
+            ${item.coverImage ? `<img class="dt-mini-thumb" src="${esc(item.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+            <input class="st-input" data-af="coverImage" value="${esc(item.coverImage || '')}" placeholder="Artwork / Poster Image URL" />
+            <button type="button" class="st-icon-btn" data-pick-art-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+          </div>
+          <div class="dt-grid-3">
+            <div class="st-field"><label>Title</label><input class="st-input" data-af="title" value="${esc(item.title || '')}" /></div>
+            <div class="st-field"><label>Year</label><input class="st-input" data-af="year" value="${esc(item.year || '2026')}" /></div>
+            <div class="st-field"><label>Kicker</label><input class="st-input" data-af="kicker" value="${esc(item.kicker || '')}" /></div>
+          </div>
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Client / Context</label><input class="st-input" data-af="client" value="${esc(item.client || '')}" /></div>
+            <div class="st-field"><label>Palette Hex (comma)</label><input class="st-input" data-art-pal="1" value="${esc((item.palette || ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928']).join(', '))}" /></div>
+          </div>
+          <div class="st-field"><label>Deliverables</label><input class="st-input" data-af="deliverables" value="${esc(item.deliverables || '')}" /></div>
+          <div class="st-field">${aiFieldHead('Summary', 'ach-body')}<textarea class="st-textarea" data-af="summary">${esc(item.summary || '')}</textarea></div>
+          <div class="st-field"><label>Case Study Paragraphs (blank line = new paragraph)</label><textarea class="st-textarea" style="min-height:110px;" data-art-body="1">${esc((item.body || []).join('\n\n'))}</textarea></div>
+        ` : `<div class="dt-empty">${cfg.icon}<span>Click + to add ${cfg.label} (defaults are active until you customize here)</span></div>`
+      });
+
+      stage.querySelector('#add-art-rec-btn')?.addEventListener('click', () => {
+        const nid = slugId(cfg.key.slice(0, 3));
+        selectedByTab[activeDetailsTab] = nid;
+        mutateAndSync((ct) => {
+          const b = ensureCreativeStudioBucket(ct);
+          b[cfg.key].unshift({
+            id: nid, title: `New ${cfg.label}`, kicker: `${cfg.title.toUpperCase()} · 2026`,
+            client: 'Ricksmer Studio', year: '2026', palette: ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928'],
+            motif: 'bauhaus', summary: 'Visual concept and art direction overview.', coverImage: '',
+            body: ['Detailed creative notes and process overview.'], deliverables: 'Visual Direction'
+          });
+        }, { rerenderDetails: true });
+      });
+
+      stage.querySelectorAll('[data-pick-item]').forEach((btn) => {
+        btn.addEventListener('click', () => { selectedByTab[activeDetailsTab] = btn.dataset.pickItem; renderDetailsStage(); });
+      });
+      if (item) {
+        stage.querySelectorAll('[data-af]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            mutateAndSync(() => { item[inp.dataset.af] = inp.value; });
+            if (inp.dataset.af === 'title') {
+              const h = stage.querySelector('#dt-active-heading'); if (h) h.textContent = inp.value || 'Untitled';
+              const sn = stage.querySelector(`.dt-side-item[data-pick-item="${CSS.escape(item.id)}"] .dt-side-name`); if (sn) sn.textContent = inp.value || 'Untitled';
+            }
+          });
+        });
+        stage.querySelector('[data-art-pal]')?.addEventListener('input', (e) => {
+          mutateAndSync(() => { item.palette = e.target.value.split(',').map((s) => s.trim()).filter(Boolean); });
+        });
+        stage.querySelector('[data-art-body]')?.addEventListener('input', (e) => {
+          mutateAndSync(() => { item.body = e.target.value.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean); });
+        });
+        stage.querySelector('[data-pick-art-cover]')?.addEventListener('click', () => {
+          openAssetPicker('creative', (url) => mutateAndSync(() => { item.coverImage = url; }, { rerenderDetails: true }));
+        });
+        stage.querySelectorAll('[data-art-move]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const next = idx + parseInt(btn.dataset.artMove, 10);
+            if (next < 0 || next >= list.length) return;
+            mutateAndSync(() => { const [m] = list.splice(idx, 1); list.splice(next, 0, m); }, { rerenderDetails: true });
+          });
+        });
+        stage.querySelector('[data-art-del]')?.addEventListener('click', () => {
+          if (!confirm('Remove this creative record?')) return;
+          selectedByTab[activeDetailsTab] = list[idx + 1]?.id || list[idx - 1]?.id || null;
+          mutateAndSync(() => { list.splice(idx, 1); }, { rerenderDetails: true });
+        });
+        bindAiButtons(stage, () => item);
+      }
+      return;
+    }
+
+    if (activeDetailsTab === 'art-window') {
+      const cs = ensureCreativeStudioBucket(c);
+      const ws = cs.windowSection;
+      stage.innerHTML = renderSideShell({
+        icon: ICO.window,
+        title: 'Studio Window',
+        count: (ws.notes || []).length,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-win-note" title="Add Note">${ICO.plus}</button>`,
+        itemsHtml: `<button type="button" class="dt-side-item is-selected"><div class="dt-side-meta"><span class="dt-side-name">${esc(ws.title || 'Outside Looking In')}</span><span class="dt-side-kicker">WINDOW INSPIRATION</span></div></button>`,
+        detailHtml: `
+          <div class="dt-head"><div class="dt-head-title">Studio Window · Outside View</div></div>
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Kicker</label><input class="st-input" id="ws-kicker" value="${esc(ws.kicker || '')}" /></div>
+            <div class="st-field"><label>Title</label><input class="st-input" id="ws-title" value="${esc(ws.title || '')}" /></div>
+          </div>
+          <div class="st-field"><label>Lead</label><textarea class="st-textarea" id="ws-lead">${esc(ws.lead || '')}</textarea></div>
+          <div class="dt-list" style="margin-top:12px;">
+            ${(ws.notes || []).map((n, ni) => `
+              <div class="dt-card" style="padding:12px;gap:8px;" data-wn="${ni}">
+                <div class="dt-grid-2">
+                  <input class="st-input" data-wnf="label" value="${esc(n.label || '')}" placeholder="Label (e.g. ATMOSPHERE)" />
+                  <input class="st-input" data-wnf="title" value="${esc(n.title || '')}" placeholder="Heading" />
+                </div>
+                <textarea class="st-textarea" data-wnf="desc" style="min-height:56px;">${esc(n.desc || '')}</textarea>
+              </div>
+            `).join('')}
+          </div>
+        `
+      });
+      stage.querySelector('#ws-kicker')?.addEventListener('input', (e) => mutateAndSync(() => { ws.kicker = e.target.value; }));
+      stage.querySelector('#ws-title')?.addEventListener('input', (e) => mutateAndSync(() => { ws.title = e.target.value; }));
+      stage.querySelector('#ws-lead')?.addEventListener('input', (e) => mutateAndSync(() => { ws.lead = e.target.value; }));
+      stage.querySelector('#add-win-note')?.addEventListener('click', () => {
+        mutateAndSync(() => { ws.notes = ws.notes || []; ws.notes.push({ label: 'NOTE', title: 'New Inspiration', desc: '' }); }, { rerenderDetails: true });
+      });
+      stage.querySelectorAll('[data-wn]').forEach((card) => {
+        const ni = parseInt(card.dataset.wn, 10);
+        card.querySelectorAll('[data-wnf]').forEach((inp) => {
+          inp.addEventListener('input', () => mutateAndSync(() => { ws.notes[ni][inp.dataset.wnf] = inp.value; }));
+        });
+      });
+      return;
+    }
+
+    // 1. ASSETS & FILES ORGANIZER (Side list + single asset inspector)
+    if (activeDetailsTab === 'assets') {
+      const cats = ['all', 'projects', 'achievements', 'certifications', 'experience', 'creative', 'portrait', 'general'];
+      const list = activeAssetFilter === 'all'
+        ? workspaceStore.assets
+        : workspaceStore.assets.filter((a) => a.category === activeAssetFilter);
+
+      let sel = list.find((a) => a.id === selectedByTab.assets) || list[0] || null;
+      selectedByTab.assets = sel?.id || null;
+
+      const recordOptions = [
+        { id: '', label: 'Unlinked' },
+        { id: 'profile:portrait', label: 'Book Portrait' },
+        ...(c.projects || []).map((p) => ({ id: `project:${p.id}`, label: `Project · ${p.name}` })),
+        ...(c.achievements || []).map((a) => ({ id: `achievement:${a.id}`, label: `Honor · ${a.title}` })),
+        ...(c.certifications || []).map((ce) => ({ id: `certification:${ce.id}`, label: `Cert · ${ce.title}` })),
+        ...(c.experience || []).map((e) => ({ id: `experience:${e.id}`, label: `Exp · ${e.org}` })),
+        ...(c.creativeShowcase || []).map((cr) => ({ id: `creative:${cr.id}`, label: `Creative · ${cr.title}` }))
+      ];
+
+      stage.innerHTML = renderSideShell({
+        icon: ICO.folder,
+        title: 'Files',
+        count: list.length,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="asset-upload-trigger" title="Upload Files">${ICO.upload}</button><input type="file" id="asset-file-input" accept="image/*" multiple hidden />`,
+        subHtml: `
+          <div class="dt-dropzone" id="asset-dropzone" style="padding:10px;font-size:0.6rem;">${ICO.upload}<span>Drop or Upload</span></div>
+          <div class="dt-filter-row">${cats.map((cat) => `<button type="button" class="dt-chip ${activeAssetFilter === cat ? 'is-active' : ''}" data-asset-cat="${cat}">${cat}</button>`).join('')}</div>
+        `,
+        itemsHtml: list.length ? list.map((a) => `
+          <button type="button" class="dt-side-item ${sel?.id === a.id ? 'is-selected' : ''}" data-pick-item="${esc(a.id)}">
+            <img class="dt-side-thumb" src="${esc(a.public_url)}" alt="" loading="lazy" />
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(a.title || 'Untitled')}</span>
+              <span class="dt-side-kicker">${esc(a.category)}</span>
+            </div>
+          </button>
+        `).join('') : '<div class="dt-empty" style="padding:24px 0;">No files</div>',
+        detailHtml: sel ? `
+          <div class="dt-head">
+            <div class="dt-head-title" id="dt-active-heading">${esc(sel.title || 'Untitled')}</div>
+            <div class="dt-head-actions">
+              <button type="button" class="st-icon-btn" id="asset-copy-url" title="Copy URL">${ICO.copy}</button>
+              <button type="button" class="st-icon-btn st-icon-btn--danger" id="asset-del-btn" title="Delete File">${ICO.trash}</button>
+            </div>
+          </div>
+          <img class="dt-preview-banner" src="${esc(sel.public_url)}" alt="${esc(sel.title)}" />
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Title</label><input class="st-input" data-asset-field="title" value="${esc(sel.title)}" /></div>
+            <div class="st-field"><label>Category</label>
+              <select class="st-select" data-asset-field="category">
+                ${cats.filter((x) => x !== 'all').map((cat) => `<option value="${cat}" ${sel.category === cat ? 'selected' : ''}>${cat}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="st-field"><label>Attach as Cover Image</label>
+            <select class="st-select" id="asset-link-select">
+              ${recordOptions.map((o) => `<option value="${esc(o.id)}" ${sel.linked_record_id === o.id ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="st-field">${aiFieldHead('Description', 'asset-desc')}<textarea class="st-textarea" data-asset-field="description">${esc(sel.description || '')}</textarea></div>
+        ` : `<div class="dt-empty">${ICO.upload}<span>Upload or select a file on the left</span></div>`
+      });
+
+      const handleFiles = async (files) => {
+        const cat = activeAssetFilter === 'all' ? 'general' : activeAssetFilter;
+        let lastRow = null;
+        for (const file of Array.from(files || [])) {
+          if (!file.type.startsWith('image/')) continue;
+          toast(`Uploading ${file.name}…`);
+          try { lastRow = await workspaceStore.uploadAsset(file, { category: cat }); }
+          catch (err) { toast('Upload error: ' + err.message); }
+        }
+        if (lastRow) selectedByTab.assets = lastRow.id;
+        renderDetailsStage();
+        if (lastRow) toast('Uploaded to Supabase');
+      };
+
+      const fileInp = stage.querySelector('#asset-file-input');
+      const dz = stage.querySelector('#asset-dropzone');
+      stage.querySelector('#asset-upload-trigger')?.addEventListener('click', () => fileInp?.click());
+      dz?.addEventListener('click', () => fileInp?.click());
+      fileInp?.addEventListener('change', () => handleFiles(fileInp.files));
+      dz?.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('is-drag'); });
+      dz?.addEventListener('dragleave', () => dz.classList.remove('is-drag'));
+      dz?.addEventListener('drop', (e) => { e.preventDefault(); dz.classList.remove('is-drag'); handleFiles(e.dataTransfer.files); });
+
+      stage.querySelectorAll('[data-asset-cat]').forEach((b) => {
+        b.addEventListener('click', () => { activeAssetFilter = b.dataset.assetCat; renderDetailsStage(); });
+      });
+      stage.querySelectorAll('[data-pick-item]').forEach((b) => {
+        b.addEventListener('click', () => { selectedByTab.assets = b.dataset.pickItem; renderDetailsStage(); });
+      });
+
+      if (sel) {
+        stage.querySelectorAll('[data-asset-field]').forEach((inp) => {
+          inp.addEventListener('change', async () => {
+            try {
+              await workspaceStore.updateAsset(sel.id, { [inp.dataset.assetField]: inp.value });
+              if (inp.dataset.assetField === 'title') {
+                const h = stage.querySelector('#dt-active-heading');
+                if (h) h.textContent = inp.value || 'Untitled';
+                const sn = stage.querySelector(`.dt-side-item[data-pick-item="${CSS.escape(sel.id)}"] .dt-side-name`);
+                if (sn) sn.textContent = inp.value || 'Untitled';
+              }
+              toast('Asset saved');
+            } catch (err) { toast(err.message); }
+          });
+        });
+
+        stage.querySelector('#asset-link-select')?.addEventListener('change', async (e) => {
+          const val = e.target.value;
+          try {
+            await workspaceStore.updateAsset(sel.id, { linked_record_id: val || null });
+            if (val) {
+              const [type, recId] = val.split(':');
+              mutateAndSync((content) => {
+                if (type === 'profile' && recId === 'portrait') content.profile.portraitImage = sel.public_url;
+                if (type === 'project') { const p = content.projects.find((x) => x.id === recId); if (p) p.coverImage = sel.public_url; }
+                if (type === 'achievement') { const a = content.achievements.find((x) => x.id === recId); if (a) a.coverImage = sel.public_url; }
+                if (type === 'certification') { const ce = (content.certifications || []).find((x) => x.id === recId); if (ce) ce.coverImage = sel.public_url; }
+                if (type === 'experience') { const ex = content.experience.find((x) => x.id === recId); if (ex) ex.coverImage = sel.public_url; }
+                if (type === 'creative') { const cr = content.creativeShowcase.find((x) => x.id === recId); if (cr) cr.coverImage = sel.public_url; }
+              });
+              toast('Attached as cover image');
+            }
+          } catch (err) { toast(err.message); }
+        });
+
+        stage.querySelector('#asset-copy-url')?.addEventListener('click', () => {
+          navigator.clipboard?.writeText(sel.public_url);
+          toast('URL copied');
+        });
+        stage.querySelector('#asset-del-btn')?.addEventListener('click', async () => {
+          if (!confirm('Delete this image from Supabase Storage?')) return;
+          try {
+            await workspaceStore.deleteAsset(sel);
+            selectedByTab.assets = null;
+            renderDetailsStage();
+            toast('Deleted');
+          } catch (err) { toast(err.message); }
+        });
+        bindAiButtons(stage, () => sel);
+      }
+      return;
+    }
+
+    // 2. PROJECTS (Side list + single project editor)
+    if (activeDetailsTab === 'projects') {
+      const list = c.projects || [];
+      let idx = list.findIndex((x) => x.id === selectedByTab.projects);
+      if (idx < 0) idx = list.length ? 0 : -1;
+      const p = idx >= 0 ? list[idx] : null;
+      selectedByTab.projects = p?.id || null;
+
+      stage.innerHTML = renderSideShell({
+        icon: ICO.laptop,
+        title: 'Projects',
+        count: list.length,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-rec-btn" title="Add Project">${ICO.plus}</button>`,
+        itemsHtml: list.map((it) => `
+          <button type="button" class="dt-side-item ${p?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
+            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(it.name || 'Untitled')}</span>
+              <span class="dt-side-kicker">${esc(it.kicker || 'PROJECT')}</span>
+            </div>
+          </button>
+        `).join(''),
+        detailHtml: p ? `
+          <div class="dt-head">
+            <div class="dt-head-title" id="dt-active-heading">${esc(p.name || 'Untitled')}</div>
+            <div class="dt-head-actions">
+              <button type="button" class="st-icon-btn" data-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
+              <button type="button" class="st-icon-btn" data-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
+              <button type="button" class="st-icon-btn" data-dup="1" title="Duplicate">${ICO.copy}</button>
+              <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
+            </div>
+          </div>
+          <div class="dt-cover-row">
+            ${p.coverImage ? `<img class="dt-mini-thumb" src="${esc(p.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+            <input class="st-input" type="text" data-f="coverImage" value="${esc(p.coverImage || '')}" placeholder="Cover Image URL" />
+            <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+          </div>
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Title</label><input class="st-input" data-f="name" value="${esc(p.name)}" /></div>
+            <div class="st-field"><label>Kicker</label><input class="st-input" data-f="kicker" value="${esc(p.kicker)}" /></div>
+          </div>
+          <div class="st-field">${aiFieldHead('Summary', 'project-lead')}<input class="st-input" data-f="lead" value="${esc(p.lead)}" /></div>
+          <div class="dt-grid-3">
+            <div class="st-field"><label>Tags (comma)</label><input class="st-input" data-tags="1" value="${esc((p.tags || []).join(', '))}" /></div>
+            <div class="st-field"><label>Repo URL</label><input class="st-input" data-f="repoUrl" value="${esc(p.repoUrl || '')}" /></div>
+            <div class="st-field"><label>Live URL</label><input class="st-input" data-f="liveUrl" value="${esc(p.liveUrl || '')}" /></div>
+          </div>
+          <div class="st-field">${aiFieldHead('Description', 'project-body')}<textarea class="st-textarea" style="min-height:110px;" data-body="1">${esc((p.body || []).join('\n\n'))}</textarea></div>
+          <div class="st-field">${aiFieldHead('Architecture Takeaway', 'project-takeaway')}<textarea class="st-textarea" style="min-height:68px;" data-takeaway="1">${esc(p.takeaway?.body || '')}</textarea></div>
+        ` : `<div class="dt-empty">${ICO.laptop}<span>Click + to add a project</span></div>`
+      });
+
+      stage.querySelector('#add-rec-btn')?.addEventListener('click', () => {
+        const nid = slugId('proj');
+        selectedByTab.projects = nid;
+        mutateAndSync((ct) => {
+          ct.projects.unshift({
+            id: nid, name: 'New Project', kicker: 'PROJECT', lead: 'Short description',
+            tags: ['Web'], coverImage: '', images: [], repoUrl: '', liveUrl: '',
+            body: ['Project details here.'], takeaway: { title: '// KEY TAKEAWAY & ARCHITECTURE', body: '' }
+          });
+        }, { rerenderDetails: true });
+      });
+
+      bindSingleRecord(stage, 'projects', 'projects', idx, p, 'name', () => {
+        stage.querySelector('[data-tags]')?.addEventListener('input', (e) => {
+          mutateAndSync(() => { p.tags = e.target.value.split(',').map((s) => s.trim()).filter(Boolean); });
+        });
+        stage.querySelector('[data-body]')?.addEventListener('input', (e) => {
+          mutateAndSync(() => { p.body = e.target.value.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean); });
+        });
+        stage.querySelector('[data-takeaway]')?.addEventListener('input', (e) => {
+          mutateAndSync(() => {
+            if (!p.takeaway) p.takeaway = { title: '// KEY TAKEAWAY & ARCHITECTURE', body: '' };
+            p.takeaway.body = e.target.value;
+          });
+        });
+        stage.querySelector('[data-pick-cover]')?.addEventListener('click', () => {
+          openAssetPicker('projects', (url) => mutateAndSync(() => { p.coverImage = url; }, { rerenderDetails: true }));
+        });
+        bindAiButtons(stage, () => p);
+      });
+      return;
+    }
+
+    // 3. HONORS & AWARDS (Side list + single honor editor)
+    if (activeDetailsTab === 'achievements') {
+      const list = c.achievements || [];
+      let idx = list.findIndex((x) => x.id === selectedByTab.achievements);
+      if (idx < 0) idx = list.length ? 0 : -1;
+      const a = idx >= 0 ? list[idx] : null;
+      selectedByTab.achievements = a?.id || null;
+
+      stage.innerHTML = renderSideShell({
+        icon: ICO.award,
+        title: 'Honors',
+        count: list.length,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-rec-btn" title="Add Honor">${ICO.plus}</button>`,
+        itemsHtml: list.map((it) => `
+          <button type="button" class="dt-side-item ${a?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
+            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(it.title || 'Untitled')}</span>
+              <span class="dt-side-kicker">${esc(it.year || '')} · ${esc(it.tag || '')}</span>
+            </div>
+          </button>
+        `).join(''),
+        detailHtml: a ? `
+          <div class="dt-head">
+            <div class="dt-head-title" id="dt-active-heading">${esc(a.title || 'Untitled')}</div>
+            <div class="dt-head-actions">
+              <button type="button" class="st-icon-btn" data-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
+              <button type="button" class="st-icon-btn" data-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
+              <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
+            </div>
+          </div>
+          <div class="dt-cover-row">
+            ${a.coverImage ? `<img class="dt-mini-thumb" src="${esc(a.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+            <input class="st-input" data-f="coverImage" value="${esc(a.coverImage || '')}" placeholder="Frame Image URL" />
+            <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+          </div>
+          <div class="dt-grid-3">
+            <div class="st-field"><label>Title</label><input class="st-input" data-f="title" value="${esc(a.title)}" /></div>
+            <div class="st-field"><label>Year</label><input class="st-input" data-f="year" value="${esc(a.year)}" /></div>
+            <div class="st-field"><label>Tag</label><input class="st-input" data-f="tag" value="${esc(a.tag)}" /></div>
+          </div>
+          <div class="st-field"><label>Meta</label><input class="st-input" data-f="meta" value="${esc(a.meta)}" /></div>
+          <div class="st-field">${aiFieldHead('Description', 'ach-body')}<textarea class="st-textarea" style="min-height:120px;" data-body="1">${esc((a.body || []).join('\n\n'))}</textarea></div>
+        ` : `<div class="dt-empty">${ICO.award}<span>Click + to add an honor</span></div>`
+      });
+
+      stage.querySelector('#add-rec-btn')?.addEventListener('click', () => {
+        const nid = slugId('ach');
+        selectedByTab.achievements = nid;
+        mutateAndSync((ct) => {
+          ct.achievements.unshift({
+            id: nid, year: '2026', title: 'New Distinction', tag: 'AWARD',
+            meta: 'Organization · Details', coverImage: '', images: [], body: ['Achievement overview.']
+          });
+        }, { rerenderDetails: true });
+      });
+
+      bindSingleRecord(stage, 'achievements', 'achievements', idx, a, 'title', () => {
+        stage.querySelector('[data-body]')?.addEventListener('input', (e) => {
+          mutateAndSync(() => { a.body = e.target.value.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean); });
+        });
+        stage.querySelector('[data-pick-cover]')?.addEventListener('click', () => {
+          openAssetPicker('achievements', (url) => mutateAndSync(() => { a.coverImage = url; }, { rerenderDetails: true }));
+        });
+        bindAiButtons(stage, () => a);
+      });
+      return;
+    }
+
+    // 3B. CERTIFICATIONS (Side list + single certification editor)
+    if (activeDetailsTab === 'certifications') {
+      if (!Array.isArray(c.certifications)) c.certifications = [];
+      const list = c.certifications;
+      let idx = list.findIndex((x) => x.id === selectedByTab.certifications);
+      if (idx < 0) idx = list.length ? 0 : -1;
+      const cert = idx >= 0 ? list[idx] : null;
+      selectedByTab.certifications = cert?.id || null;
+
+      stage.innerHTML = renderSideShell({
+        icon: ICO.cert,
+        title: 'Certifications',
+        count: list.length,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-rec-btn" title="Add Certification">${ICO.plus}</button>`,
+        itemsHtml: list.map((it) => `
+          <button type="button" class="dt-side-item ${cert?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
+            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(it.title || 'Untitled')}</span>
+              <span class="dt-side-kicker">${esc(it.year || '')} · ${esc(it.tag || 'CERTIFIED')}</span>
+            </div>
+          </button>
+        `).join(''),
+        detailHtml: cert ? `
+          <div class="dt-head">
+            <div class="dt-head-title" id="dt-active-heading">${esc(cert.title || 'Untitled')}</div>
+            <div class="dt-head-actions">
+              <button type="button" class="st-icon-btn" data-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
+              <button type="button" class="st-icon-btn" data-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
+              <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
+            </div>
+          </div>
+          <div class="dt-cover-row">
+            ${cert.coverImage ? `<img class="dt-mini-thumb" src="${esc(cert.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+            <input class="st-input" data-f="coverImage" value="${esc(cert.coverImage || '')}" placeholder="Certificate Image URL" />
+            <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+          </div>
+          <div class="dt-grid-3">
+            <div class="st-field"><label>Title</label><input class="st-input" data-f="title" value="${esc(cert.title)}" /></div>
+            <div class="st-field"><label>Year</label><input class="st-input" data-f="year" value="${esc(cert.year)}" /></div>
+            <div class="st-field"><label>Badge / Tag</label><input class="st-input" data-f="tag" value="${esc(cert.tag || '')}" /></div>
+          </div>
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Issuer / Organization</label><input class="st-input" data-f="issuer" value="${esc(cert.issuer || cert.meta || '')}" /></div>
+            <div class="st-field"><label>Verification URL</label><input class="st-input" data-f="credentialUrl" value="${esc(cert.credentialUrl || '')}" placeholder="https://..." /></div>
+          </div>
+          <div class="st-field">${aiFieldHead('Description', 'ach-body')}<textarea class="st-textarea" style="min-height:120px;" data-body="1">${esc((cert.body || []).join('\n\n'))}</textarea></div>
+        ` : `<div class="dt-empty">${ICO.cert}<span>Click + to add a certification</span></div>`
+      });
+
+      stage.querySelector('#add-rec-btn')?.addEventListener('click', () => {
+        const nid = slugId('cert');
+        selectedByTab.certifications = nid;
+        mutateAndSync((ct) => {
+          if (!Array.isArray(ct.certifications)) ct.certifications = [];
+          ct.certifications.unshift({
+            id: nid, year: '2026', title: 'New Certification', tag: 'CERTIFIED',
+            issuer: 'Issuing Organization', meta: 'Verified Credential', credentialUrl: '', coverImage: '', images: [], body: ['Certification overview.']
+          });
+        }, { rerenderDetails: true });
+      });
+
+      bindSingleRecord(stage, 'certifications', 'certifications', idx, cert, 'title', () => {
+        stage.querySelector('[data-body]')?.addEventListener('input', (e) => {
+          mutateAndSync(() => { cert.body = e.target.value.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean); });
+        });
+        stage.querySelector('[data-pick-cover]')?.addEventListener('click', () => {
+          openAssetPicker('certifications', (url) => mutateAndSync(() => { cert.coverImage = url; }, { rerenderDetails: true }));
+        });
+        bindAiButtons(stage, () => cert);
+      });
+      return;
+    }
+
+    // 4. EXPERIENCE (Side list + single experience editor)
+    if (activeDetailsTab === 'experience') {
+      const list = c.experience || [];
+      let idx = list.findIndex((x) => x.id === selectedByTab.experience);
+      if (idx < 0) idx = list.length ? 0 : -1;
+      const ex = idx >= 0 ? list[idx] : null;
+      selectedByTab.experience = ex?.id || null;
+
+      stage.innerHTML = renderSideShell({
+        icon: ICO.clipboard,
+        title: 'Experience',
+        count: list.length,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-rec-btn" title="Add Experience">${ICO.plus}</button>`,
+        itemsHtml: list.map((it) => `
+          <button type="button" class="dt-side-item ${ex?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
+            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(it.org || 'Organization')}</span>
+              <span class="dt-side-kicker">${esc(it.role || '')}</span>
+            </div>
+          </button>
+        `).join(''),
+        detailHtml: ex ? `
+          <div class="dt-head">
+            <div class="dt-head-title" id="dt-active-heading">${esc(ex.org || 'Organization')}</div>
+            <div class="dt-head-actions">
+              <button type="button" class="st-icon-btn" data-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
+              <button type="button" class="st-icon-btn" data-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
+              <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
+            </div>
+          </div>
+          <div class="dt-cover-row">
+            ${ex.coverImage ? `<img class="dt-mini-thumb" src="${esc(ex.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+            <input class="st-input" data-f="coverImage" value="${esc(ex.coverImage || '')}" placeholder="Clipboard Photo URL" />
+            <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+          </div>
+          <div class="dt-grid-3">
+            <div class="st-field"><label>Organization</label><input class="st-input" data-f="org" value="${esc(ex.org)}" /></div>
+            <div class="st-field"><label>Role</label><input class="st-input" data-f="role" value="${esc(ex.role)}" /></div>
+            <div class="st-field"><label>Period</label><input class="st-input" data-f="period" value="${esc(ex.period)}" /></div>
+          </div>
+          <div class="st-field">${aiFieldHead('Description', 'exp-body')}<textarea class="st-textarea" style="min-height:130px;" data-body="1">${esc((ex.body || []).join('\n\n'))}</textarea></div>
+        ` : `<div class="dt-empty">${ICO.clipboard}<span>Click + to add experience</span></div>`
+      });
+
+      stage.querySelector('#add-rec-btn')?.addEventListener('click', () => {
+        const nid = slugId('exp');
+        selectedByTab.experience = nid;
+        mutateAndSync((ct) => {
+          ct.experience.unshift({
+            id: nid, org: 'Organization Name', role: 'Role Title',
+            period: '2026 – Present', coverImage: '', images: [], body: ['Role impact and deliverables.']
+          });
+        }, { rerenderDetails: true });
+      });
+
+      bindSingleRecord(stage, 'experience', 'experience', idx, ex, 'org', () => {
+        stage.querySelector('[data-body]')?.addEventListener('input', (e) => {
+          mutateAndSync(() => { ex.body = e.target.value.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean); });
+        });
+        stage.querySelector('[data-pick-cover]')?.addEventListener('click', () => {
+          openAssetPicker('experience', (url) => mutateAndSync(() => { ex.coverImage = url; }, { rerenderDetails: true }));
+        });
+        bindAiButtons(stage, () => ex);
+      });
+      return;
+    }
+
+    // 5. CREATIVE WORKS (Side list + single creative slide editor)
+    if (activeDetailsTab === 'creative') {
+      const list = c.creativeShowcase || [];
+      let idx = list.findIndex((x) => x.id === selectedByTab.creative);
+      if (idx < 0) idx = list.length ? 0 : -1;
+      const cr = idx >= 0 ? list[idx] : null;
+      selectedByTab.creative = cr?.id || null;
+
+      stage.innerHTML = renderSideShell({
+        icon: ICO.pen,
+        title: 'Creative',
+        count: list.length,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-rec-btn" title="Add Creative Work">${ICO.plus}</button>`,
+        itemsHtml: list.map((it) => `
+          <button type="button" class="dt-side-item ${cr?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
+            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(it.title || 'Untitled')}</span>
+              <span class="dt-side-kicker">${esc(it.category || '')}</span>
+            </div>
+          </button>
+        `).join(''),
+        detailHtml: cr ? `
+          <div class="dt-head">
+            <div class="dt-head-title" id="dt-active-heading">${esc(cr.title || 'Untitled')}</div>
+            <div class="dt-head-actions">
+              <button type="button" class="st-icon-btn" data-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
+              <button type="button" class="st-icon-btn" data-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
+              <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
+            </div>
+          </div>
+          <div class="dt-cover-row">
+            ${cr.coverImage ? `<img class="dt-mini-thumb" src="${esc(cr.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+            <input class="st-input" data-f="coverImage" value="${esc(cr.coverImage || '')}" placeholder="Hologram Image URL" />
+            <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+          </div>
+          <div class="dt-grid-3">
+            <div class="st-field"><label>Title</label><input class="st-input" data-f="title" value="${esc(cr.title)}" /></div>
+            <div class="st-field"><label>Category</label><input class="st-input" data-f="category" value="${esc(cr.category)}" /></div>
+            <div class="st-field"><label>Aspect</label><input class="st-input" data-f="aspect" value="${esc(cr.aspect)}" /></div>
+          </div>
+          <div class="st-field">${aiFieldHead('Caption', 'creative-desc')}<textarea class="st-textarea" style="min-height:96px;" data-f="previewText">${esc(cr.previewText)}</textarea></div>
+        ` : `<div class="dt-empty">${ICO.pen}<span>Click + to add creative work</span></div>`
+      });
+
+      stage.querySelector('#add-rec-btn')?.addEventListener('click', () => {
+        const nid = slugId('cr');
+        selectedByTab.creative = nid;
+        mutateAndSync((ct) => {
+          ct.creativeShowcase.push({
+            id: nid, title: 'New Artwork', category: 'DESIGN', aspect: 'VISUAL',
+            coverImage: '', previewText: 'Short creative work description.'
+          });
+        }, { rerenderDetails: true });
+      });
+
+      bindSingleRecord(stage, 'creative', 'creativeShowcase', idx, cr, 'title', () => {
+        stage.querySelector('[data-pick-cover]')?.addEventListener('click', () => {
+          openAssetPicker('creative', (url) => mutateAndSync(() => { cr.coverImage = url; }, { rerenderDetails: true }));
+        });
+        bindAiButtons(stage, () => cr);
+      });
+      return;
+    }
+
+    // 6. TECH STACK (Side list of groups + selected group's tools)
+    if (activeDetailsTab === 'stack') {
+      const list = c.techStack || [];
+      let idx = list.findIndex((x) => x.id === selectedByTab.stack);
+      if (idx < 0) idx = list.length ? 0 : -1;
+      const grp = idx >= 0 ? list[idx] : null;
+      selectedByTab.stack = grp?.id || null;
+
+      stage.innerHTML = renderSideShell({
+        icon: ICO.layers,
+        title: 'Stack',
+        count: list.length,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-stack-grp" title="Add Category">${ICO.plus}</button>`,
+        itemsHtml: list.map((g) => `
+          <button type="button" class="dt-side-item ${grp?.id === g.id ? 'is-selected' : ''}" data-pick-item="${esc(g.id)}">
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(g.label || 'Category')}</span>
+              <span class="dt-side-kicker">${(g.items || []).length} items</span>
+            </div>
+          </button>
+        `).join(''),
+        detailHtml: grp ? `
+          <div class="dt-head">
+            <div class="dt-head-title" id="dt-active-heading">${esc(grp.label || 'Category')}</div>
+            <button type="button" class="st-icon-btn st-icon-btn--danger" id="del-stack-grp" title="Delete Category">${ICO.trash}</button>
+          </div>
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Category Title</label><input class="st-input" data-gl="label" value="${esc(grp.label)}" /></div>
+            <div class="st-field"><label>Code</label><input class="st-input" data-gl="code" value="${esc(grp.code || '')}" /></div>
+          </div>
+          <div class="st-field">
+            <label>Items (${(grp.items || []).length})</label>
+            <div class="dt-tag-list">
+              ${(grp.items || []).map((it, iIdx) => `
+                <span class="dt-tag-pill">${esc(it)} <button type="button" data-rm-tag="${iIdx}" aria-label="Remove">&times;</button></span>
+              `).join('')}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <input class="st-input" id="new-stack-tag" placeholder="Add tool or language…" />
+            <button type="button" class="st-icon-btn st-icon-btn--accent" id="add-stack-tag" title="Add">${ICO.plus}</button>
+          </div>
+        ` : `<div class="dt-empty">${ICO.layers}<span>Click + to add a stack category</span></div>`
+      });
+
+      stage.querySelector('#add-stack-grp')?.addEventListener('click', () => {
+        const nid = slugId('stk');
+        selectedByTab.stack = nid;
+        mutateAndSync((ct) => { ct.techStack.push({ id: nid, label: 'NEW CATEGORY', code: 'CAT', items: [] }); }, { rerenderDetails: true });
+      });
+      stage.querySelectorAll('[data-pick-item]').forEach((b) => {
+        b.addEventListener('click', () => { selectedByTab.stack = b.dataset.pickItem; renderDetailsStage(); });
+      });
+
+      if (grp) {
+        stage.querySelectorAll('[data-gl]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            mutateAndSync(() => { grp[inp.dataset.gl] = inp.value; });
+            if (inp.dataset.gl === 'label') {
+              const h = stage.querySelector('#dt-active-heading');
+              if (h) h.textContent = inp.value || 'Category';
+              const sn = stage.querySelector(`.dt-side-item[data-pick-item="${CSS.escape(grp.id)}"] .dt-side-name`);
+              if (sn) sn.textContent = inp.value || 'Category';
+            }
+          });
+        });
+        stage.querySelector('#del-stack-grp')?.addEventListener('click', () => {
+          mutateAndSync((ct) => { ct.techStack.splice(idx, 1); }, { rerenderDetails: true });
+        });
+        stage.querySelectorAll('[data-rm-tag]').forEach((b) => {
+          b.addEventListener('click', () => mutateAndSync(() => { grp.items.splice(parseInt(b.dataset.rmTag, 10), 1); }, { rerenderDetails: true }));
+        });
+        const addTag = () => {
+          const inp = stage.querySelector('#new-stack-tag');
+          const val = (inp?.value || '').trim();
+          if (!val) return;
+          mutateAndSync(() => { grp.items.push(val); }, { rerenderDetails: true });
+        };
+        stage.querySelector('#add-stack-tag')?.addEventListener('click', addTag);
+        stage.querySelector('#new-stack-tag')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } });
+      }
+      return;
+    }
+
+    // 7. IDENTITY & CONTACT (Side panel of clean sub-groups)
+    if (activeDetailsTab === 'identity') {
+      const p = c.profile || {};
+      const a = c.about || {};
+      const ct = c.contact || {};
+      const ld = c.landing || {};
+      const subItems = [
+        { id: 'profile', name: 'Profile & Portrait', sub: p.name || 'Bio' },
+        { id: 'contact', name: 'Contact & Links', sub: ct.emailDisplay || 'Channels' },
+        { id: 'honors', name: 'Academic Honors', sub: `${(a.academicHonors || []).length} entries` },
+        { id: 'leadership', name: 'Leadership Roles', sub: `${(a.leadershipRoles || []).length} entries` },
+        { id: 'focus', name: 'Focus Disciplines', sub: `${(a.focusAreas || []).length} entries` },
+        { id: 'landing', name: 'Landing & Header', sub: ld.wordmark || 'Welcome' }
+      ];
+      const selSub = subItems.some((s) => s.id === selectedByTab.identity) ? selectedByTab.identity : 'profile';
+      selectedByTab.identity = selSub;
+
+      let detailHtml = '';
+      if (selSub === 'profile') {
+        detailHtml = `
+          <div class="dt-head"><div class="dt-head-title">Profile &amp; Portrait</div></div>
+          <div class="dt-cover-row">
+            ${p.portraitImage ? `<img class="dt-mini-thumb" src="${esc(p.portraitImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+            <input class="st-input" data-path="profile.portraitImage" value="${esc(p.portraitImage || '')}" placeholder="Book Portrait Image URL" />
+            <button type="button" class="st-icon-btn" id="pick-portrait-btn" title="Pick or Upload Portrait">${ICO.image}</button>
+          </div>
+          <div class="dt-grid-3">
+            <div class="st-field"><label>Full Name</label><input class="st-input" data-path="profile.name" value="${esc(p.name)}" /></div>
+            <div class="st-field"><label>Role</label><input class="st-input" data-path="profile.role" value="${esc(p.role)}" /></div>
+            <div class="st-field"><label>Status</label><input class="st-input" data-path="profile.status" value="${esc(p.status)}" /></div>
+          </div>
+          <div class="dt-grid-3">
+            <div class="st-field"><label>Program</label><input class="st-input" data-path="profile.program" value="${esc(p.program)}" /></div>
+            <div class="st-field"><label>Institution</label><input class="st-input" data-path="profile.institution" value="${esc(p.institution)}" /></div>
+            <div class="st-field"><label>Scholarship</label><input class="st-input" data-path="profile.scholarship" value="${esc(p.scholarship)}" /></div>
+          </div>
+          <div class="st-field"><label>Subline</label><input class="st-input" data-path="profile.subline" value="${esc(p.subline)}" /></div>
+          <div class="st-field">${aiFieldHead('Lead Statement', 'about-lead')}<textarea class="st-textarea" style="min-height:64px;" data-path="about.lead">${esc(a.lead)}</textarea></div>
+          <div class="st-field">${aiFieldHead('Bio', 'about-body')}<textarea class="st-textarea" style="min-height:110px;" data-path="about.body">${esc(a.body)}</textarea></div>
+        `;
+      } else if (selSub === 'contact') {
+        detailHtml = `
+          <div class="dt-head"><div class="dt-head-title">Contact &amp; Links</div></div>
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Email Display</label><input class="st-input" data-path="contact.emailDisplay" value="${esc(ct.emailDisplay)}" /></div>
+            <div class="st-field"><label>Email Href</label><input class="st-input" data-path="contact.email" value="${esc(ct.email)}" /></div>
+            <div class="st-field"><label>Phone Display</label><input class="st-input" data-path="contact.phoneDisplay" value="${esc(ct.phoneDisplay)}" /></div>
+            <div class="st-field"><label>GitHub URL</label><input class="st-input" data-path="contact.github" value="${esc(ct.github)}" /></div>
+            <div class="st-field"><label>Creative Portfolio URL</label><input class="st-input" data-path="contact.creativePortfolio" value="${esc(ct.creativePortfolio)}" /></div>
+            <div class="st-field"><label>Buy Me a Coffee URL</label><input class="st-input" data-path="contact.buyMeACoffee" value="${esc(ct.buyMeACoffee || '')}" /></div>
+            <div class="st-field"><label>Location</label><input class="st-input" data-path="contact.location" value="${esc(ct.location || '')}" /></div>
+            <div class="st-field"><label>Timezone</label><input class="st-input" data-path="contact.timezoneDisplay" value="${esc(ct.timezoneDisplay || '')}" /></div>
+          </div>
+        `;
+      } else if (selSub === 'honors') {
+        detailHtml = `
+          <div class="dt-head">
+            <div class="dt-head-title">Academic Honors</div>
+            <button type="button" class="st-icon-btn st-icon-btn--accent" id="add-acad-btn" title="Add Honor">${ICO.plus}</button>
+          </div>
+          <div class="dt-list">
+            ${(a.academicHonors || []).map((h, i) => `
+              <div style="display:flex;gap:8px;align-items:center;" data-ah="${i}">
+                <input class="st-input" value="${esc(h.text)}" />
+                <button type="button" class="st-icon-btn st-icon-btn--danger" data-del-ah="${i}" title="Remove">${ICO.trash}</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (selSub === 'leadership') {
+        detailHtml = `
+          <div class="dt-head">
+            <div class="dt-head-title">Leadership Roles</div>
+            <button type="button" class="st-icon-btn st-icon-btn--accent" id="add-lead-btn" title="Add Role">${ICO.plus}</button>
+          </div>
+          <div class="dt-list">
+            ${(a.leadershipRoles || []).map((r, i) => `
+              <div style="display:flex;gap:8px;align-items:center;" data-lr="${i}">
+                <input class="st-input" value="${esc(r.text)}" />
+                <button type="button" class="st-icon-btn st-icon-btn--danger" data-del-lr="${i}" title="Remove">${ICO.trash}</button>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (selSub === 'focus') {
+        detailHtml = `
+          <div class="dt-head">
+            <div class="dt-head-title">Focus Disciplines</div>
+            <button type="button" class="st-icon-btn st-icon-btn--accent" id="add-focus-btn" title="Add Focus">${ICO.plus}</button>
+          </div>
+          <div class="dt-list">
+            ${(a.focusAreas || []).map((f, i) => `
+              <div class="dt-grid-3" style="align-items:center;" data-fa="${i}">
+                <input class="st-input" data-fa-k="title" value="${esc(f.title)}" placeholder="Title" />
+                <input class="st-input" data-fa-k="desc" value="${esc(f.desc)}" placeholder="Description" />
+                <div style="display:flex;gap:6px;">
+                  <input class="st-input" data-fa-k="tag" value="${esc(f.tag)}" placeholder="Tag" />
+                  <button type="button" class="st-icon-btn st-icon-btn--danger" data-del-fa="${i}" title="Remove">${ICO.trash}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else {
+        detailHtml = `
+          <div class="dt-head"><div class="dt-head-title">Landing &amp; Header</div></div>
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Headline</label><input class="st-input" data-path="landing.headline" value="${esc(ld.headline)}" /></div>
+            <div class="st-field"><label>Wordmark</label><input class="st-input" data-path="landing.wordmark" value="${esc(ld.wordmark)}" /></div>
+            <div class="st-field"><label>Sub-Index</label><input class="st-input" data-path="landing.subIndex" value="${esc(ld.subIndex)}" /></div>
+            <div class="st-field"><label>Enter Button</label><input class="st-input" data-path="landing.yesLabel" value="${esc(ld.yesLabel || 'Yes')}" /></div>
+            <div class="st-field"><label>Summary Button</label><input class="st-input" data-path="landing.summaryLabel" value="${esc(ld.summaryLabel || 'Summary')}" /></div>
+          </div>
+        `;
+      }
+
+      stage.innerHTML = renderSideShell({
+        icon: ICO.user,
+        title: 'Identity',
+        itemsHtml: subItems.map((s) => `
+          <button type="button" class="dt-side-item ${selSub === s.id ? 'is-selected' : ''}" data-pick-item="${s.id}">
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(s.name)}</span>
+              <span class="dt-side-kicker">${esc(s.sub)}</span>
+            </div>
+          </button>
+        `).join(''),
+        detailHtml
+      });
+
+      stage.querySelectorAll('[data-pick-item]').forEach((b) => {
+        b.addEventListener('click', () => { selectedByTab.identity = b.dataset.pickItem; renderDetailsStage(); });
+      });
+      stage.querySelector('#pick-portrait-btn')?.addEventListener('click', () => {
+        openAssetPicker('portrait', (url) => mutateAndSync((content) => { content.profile.portraitImage = url; }, { rerenderDetails: true }));
+      });
+      stage.querySelectorAll('[data-path]').forEach((inp) => {
+        inp.addEventListener('input', () => {
+          const [rootKey, fieldKey] = inp.dataset.path.split('.');
+          mutateAndSync((content) => {
+            if (!content[rootKey]) content[rootKey] = {};
+            content[rootKey][fieldKey] = inp.value;
+          });
+        });
+      });
+      stage.querySelector('#add-acad-btn')?.addEventListener('click', () => {
+        mutateAndSync((content) => { content.about.academicHonors.push({ id: slugId('hon'), text: '' }); }, { rerenderDetails: true });
+      });
+      stage.querySelectorAll('[data-ah]').forEach((row) => {
+        const i = parseInt(row.dataset.ah, 10);
+        row.querySelector('input')?.addEventListener('input', (e) => mutateAndSync((content) => { content.about.academicHonors[i].text = e.target.value; }));
+        row.querySelector('[data-del-ah]')?.addEventListener('click', () => mutateAndSync((content) => { content.about.academicHonors.splice(i, 1); }, { rerenderDetails: true }));
+      });
+      stage.querySelector('#add-lead-btn')?.addEventListener('click', () => {
+        mutateAndSync((content) => { content.about.leadershipRoles.push({ id: slugId('lead'), text: '' }); }, { rerenderDetails: true });
+      });
+      stage.querySelectorAll('[data-lr]').forEach((row) => {
+        const i = parseInt(row.dataset.lr, 10);
+        row.querySelector('input')?.addEventListener('input', (e) => mutateAndSync((content) => { content.about.leadershipRoles[i].text = e.target.value; }));
+        row.querySelector('[data-del-lr]')?.addEventListener('click', () => mutateAndSync((content) => { content.about.leadershipRoles.splice(i, 1); }, { rerenderDetails: true }));
+      });
+      stage.querySelector('#add-focus-btn')?.addEventListener('click', () => {
+        mutateAndSync((content) => { content.about.focusAreas.push({ id: slugId('fa'), title: 'Discipline', desc: '', tag: 'SPEC' }); }, { rerenderDetails: true });
+      });
+      stage.querySelectorAll('[data-fa]').forEach((row) => {
+        const i = parseInt(row.dataset.fa, 10);
+        row.querySelectorAll('[data-fa-k]').forEach((inp) => {
+          inp.addEventListener('input', () => mutateAndSync((content) => { content.about.focusAreas[i][inp.dataset.faK] = inp.value; }));
+        });
+        row.querySelector('[data-del-fa]')?.addEventListener('click', () => mutateAndSync((content) => { content.about.focusAreas.splice(i, 1); }, { rerenderDetails: true }));
+      });
+      bindAiButtons(stage, () => p);
+      return;
+    }
+
+    // 8. WORKSPACE, SECTIONS & BORDERS (Side panel: Theme + every Atelier Section + Custom Sections)
+    if (activeDetailsTab === 'workspace') {
+      const theme = l.theme || {};
+      const customSecs = c.customSections || [];
+      const sideItems = [
+        { id: 'theme', name: 'Borders & Theme', sub: `${theme.borderWidth ?? 1}px · ${theme.borderRadius ?? 0}px`, color: '#94a3b8' },
+        ...ATELIER_ROOMS.map((r) => {
+          const m = c.sectionsMeta?.[r.id] || {};
+          const o = l.objects?.[r.id] || {};
+          return { id: `sec:${r.id}`, name: m.title || r.label, sub: r.objectName, color: m.accent || o.accent || r.accent };
+        }),
+        ...customSecs.map((cs) => ({ id: `custom:${cs.id}`, name: cs.title || 'Custom Section', sub: `Custom · ${(cs.items || []).length} items`, color: '#e2e8f0' }))
+      ];
+      const selWs = sideItems.some((s) => s.id === selectedByTab.workspace) ? selectedByTab.workspace : 'theme';
+      selectedByTab.workspace = selWs;
+
+      let detailHtml = '';
+      if (selWs === 'theme') {
+        detailHtml = `
+          <div class="dt-head"><div class="dt-head-title">Borders &amp; Surface Theme</div></div>
+          <div class="dt-grid-3">
+            <div class="st-field"><label>Border Color</label><input class="st-input" data-theme="borderColor" value="${esc(theme.borderColor || 'rgba(255, 255, 255, 0.14)')}" /></div>
+            <div class="st-field"><label>Border Width (px)</label><input class="st-input" type="number" min="0" max="4" data-theme-num="borderWidth" value="${Number(theme.borderWidth ?? 1)}" /></div>
+            <div class="st-field"><label>Corner Radius (px)</label><input class="st-input" type="number" min="0" max="20" data-theme-num="borderRadius" value="${Number(theme.borderRadius ?? 0)}" /></div>
+            <div class="st-field"><label>Surface Background</label><input class="st-color" type="color" data-theme="surfaceBg" value="${esc(theme.surfaceBg || '#060608')}" /></div>
+            <div class="st-field"><label>Desk Slate Tone</label><input class="st-color" type="color" data-theme="deskTone" value="${esc(theme.deskTone || '#0a0b10')}" /></div>
+            <div class="st-field"><label>Panel Opacity</label><input class="st-input" type="number" min="0.5" max="1" step="0.02" data-theme-num="panelOpacity" value="${Number(theme.panelOpacity ?? 0.94)}" /></div>
+          </div>
+        `;
+      } else if (selWs.startsWith('sec:')) {
+        const rid = selWs.slice(4);
+        const r = ATELIER_ROOMS.find((x) => x.id === rid);
+        const m = c.sectionsMeta?.[rid] || {};
+        const o = l.objects?.[rid] || {};
+        detailHtml = `
+          <div class="dt-head">
+            <div class="dt-head-title" id="dt-active-heading">${esc(m.title || r?.label || rid)}</div>
+            <button type="button" class="st-icon-btn" id="ws-sec-vis" title="Toggle Visibility">${o.visible === false ? ICO.eyeOff : ICO.eye}</button>
+          </div>
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Section Title</label><input class="st-input" data-sm="title" value="${esc(m.title || r?.label || '')}" /></div>
+            <div class="st-field"><label>Kicker</label><input class="st-input" data-sm="kicker" value="${esc(m.kicker || '')}" /></div>
+          </div>
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Accent Color</label><input class="st-color" type="color" data-sm="accent" value="${esc(m.accent || o.accent || r?.accent || '#818cf8')}" /></div>
+            <div class="st-field"><label>3D Hover Label</label><input class="st-input" id="ws-obj-label" value="${esc(o.label || r?.label || '')}" /></div>
+          </div>
+        `;
+      } else if (selWs.startsWith('custom:')) {
+        const csid = selWs.slice(7);
+        const sIdx = customSecs.findIndex((x) => x.id === csid);
+        const sec = customSecs[sIdx];
+        if (sec) {
+          detailHtml = `
+            <div class="dt-head">
+              <div class="dt-head-title" id="dt-active-heading">${esc(sec.title || 'Custom Section')}</div>
+              <div class="dt-head-actions">
+                <button type="button" class="st-icon-btn st-icon-btn--accent" id="cs-add-item" title="Add Item">${ICO.plus}</button>
+                <button type="button" class="st-icon-btn st-icon-btn--danger" id="cs-del-sec" title="Delete Section">${ICO.trash}</button>
+              </div>
+            </div>
+            <div class="dt-grid-2">
+              <div class="st-field"><label>Section Title</label><input class="st-input" data-cs="title" value="${esc(sec.title)}" /></div>
+              <div class="st-field"><label>Description</label><input class="st-input" data-cs="description" value="${esc(sec.description || '')}" /></div>
+            </div>
+            <div class="dt-list">
+              ${(sec.items || []).map((it, iIdx) => `
+                <div class="dt-card" style="padding:12px;" data-cs-item="${iIdx}">
+                  <div class="dt-grid-2">
+                    <input class="st-input" data-csi="title" value="${esc(it.title)}" placeholder="Item Title" />
+                    <input class="st-input" data-csi="url" value="${esc(it.url || '')}" placeholder="Link URL" />
+                  </div>
+                  <div style="display:flex;gap:8px;align-items:center;">
+                    <input class="st-input" data-csi="description" value="${esc(it.description)}" placeholder="Description" />
+                    <button type="button" class="st-icon-btn" data-csi-img="1" title="Image">${ICO.image}</button>
+                    <button type="button" class="st-icon-btn st-icon-btn--danger" data-csi-del="1" title="Delete">${ICO.trash}</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        }
+      }
+
+      stage.innerHTML = renderSideShell({
+        icon: ICO.sliders,
+        title: 'Workspace',
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-custom-sec" title="Add Custom Section">${ICO.plus}</button>`,
+        itemsHtml: sideItems.map((s) => `
+          <button type="button" class="dt-side-item ${selWs === s.id ? 'is-selected' : ''}" data-pick-item="${esc(s.id)}">
+            <span class="dt-side-dot" style="background:${esc(s.color)};"></span>
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(s.name)}</span>
+              <span class="dt-side-kicker">${esc(s.sub)}</span>
+            </div>
+          </button>
+        `).join(''),
+        detailHtml
+      });
+
+      stage.querySelectorAll('[data-pick-item]').forEach((b) => {
+        b.addEventListener('click', () => { selectedByTab.workspace = b.dataset.pickItem; renderDetailsStage(); });
+      });
+      stage.querySelector('#add-custom-sec')?.addEventListener('click', () => {
+        const nid = slugId('sec');
+        selectedByTab.workspace = `custom:${nid}`;
+        mutateAndSync((ct) => {
+          if (!ct.customSections) ct.customSections = [];
+          ct.customSections.push({ id: nid, title: 'New Section', description: '', visible: true, items: [] });
+        }, { rerenderDetails: true });
+      });
+
+      if (selWs === 'theme') {
+        stage.querySelectorAll('[data-theme]').forEach((inp) => {
+          inp.addEventListener('input', () => mutateAndSync((_ct, ly) => { ly.theme[inp.dataset.theme] = inp.value; }));
+        });
+        stage.querySelectorAll('[data-theme-num]').forEach((inp) => {
+          inp.addEventListener('input', () => mutateAndSync((_ct, ly) => { ly.theme[inp.dataset.themeNum] = parseFloat(inp.value) || 0; }));
+        });
+      } else if (selWs.startsWith('sec:')) {
+        const rid = selWs.slice(4);
+        stage.querySelectorAll('[data-sm]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            mutateAndSync((ct, ly) => {
+              if (!ct.sectionsMeta[rid]) ct.sectionsMeta[rid] = {};
+              ct.sectionsMeta[rid][inp.dataset.sm] = inp.value;
+              if (inp.dataset.sm === 'accent' && ly.objects[rid]) ly.objects[rid].accent = inp.value;
+            });
+            if (inp.dataset.sm === 'title') {
+              const h = stage.querySelector('#dt-active-heading');
+              if (h) h.textContent = inp.value || rid;
+              const sn = stage.querySelector(`.dt-side-item[data-pick-item="sec:${rid}"] .dt-side-name`);
+              if (sn) sn.textContent = inp.value || rid;
+            }
+          });
+        });
+        stage.querySelector('#ws-obj-label')?.addEventListener('input', (e) => {
+          mutateAndSync((_ct, ly) => { if (ly.objects[rid]) ly.objects[rid].label = e.target.value; });
+        });
+        stage.querySelector('#ws-sec-vis')?.addEventListener('click', () => {
+          mutateAndSync((ct, ly) => {
+            const next = ly.objects[rid].visible === false;
+            ly.objects[rid].visible = next;
+            if (!ct.sectionsMeta[rid]) ct.sectionsMeta[rid] = {};
+            ct.sectionsMeta[rid].visible = next;
+          }, { rerenderDetails: true });
+        });
+      } else if (selWs.startsWith('custom:')) {
+        const csid = selWs.slice(7);
+        const sIdx = customSecs.findIndex((x) => x.id === csid);
+        const sec = customSecs[sIdx];
+        if (sec) {
+          stage.querySelectorAll('[data-cs]').forEach((inp) => {
+            inp.addEventListener('input', () => {
+              mutateAndSync(() => { sec[inp.dataset.cs] = inp.value; });
+              if (inp.dataset.cs === 'title') {
+                const h = stage.querySelector('#dt-active-heading');
+                if (h) h.textContent = inp.value || 'Custom Section';
+                const sn = stage.querySelector(`.dt-side-item[data-pick-item="custom:${csid}"] .dt-side-name`);
+                if (sn) sn.textContent = inp.value || 'Custom Section';
+              }
+            });
+          });
+          stage.querySelector('#cs-del-sec')?.addEventListener('click', () => {
+            selectedByTab.workspace = 'theme';
+            mutateAndSync((ct) => { ct.customSections.splice(sIdx, 1); }, { rerenderDetails: true });
+          });
+          stage.querySelector('#cs-add-item')?.addEventListener('click', () => {
+            mutateAndSync(() => { sec.items.push({ id: slugId('ci'), title: 'Item', kicker: '', description: '', url: '', image: '' }); }, { rerenderDetails: true });
+          });
+          stage.querySelectorAll('[data-cs-item]').forEach((ir) => {
+            const iIdx = parseInt(ir.dataset.csItem, 10);
+            const it = sec.items[iIdx];
+            if (!it) return;
+            ir.querySelectorAll('[data-csi]').forEach((inp) => {
+              inp.addEventListener('input', () => mutateAndSync(() => { it[inp.dataset.csi] = inp.value; }));
+            });
+            ir.querySelector('[data-csi-img]')?.addEventListener('click', () => {
+              openAssetPicker('general', (url) => mutateAndSync(() => { it.image = url; }, { rerenderDetails: true }));
+            });
+            ir.querySelector('[data-csi-del]')?.addEventListener('click', () => {
+              mutateAndSync(() => { sec.items.splice(iIdx, 1); }, { rerenderDetails: true });
+            });
+          });
+        }
+      }
+    }
+  }
+
+  function bindSingleRecord(stage, tabKey, listKey, idx, item, titleField, extraBinder) {
+    stage.querySelectorAll('[data-pick-item]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedByTab[tabKey] = btn.dataset.pickItem;
+        renderDetailsStage();
+      });
+    });
+    if (!item || idx < 0) return;
+
+    const arr = workspaceStore.content[listKey];
+
+    stage.querySelectorAll('[data-f]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        mutateAndSync(() => { item[inp.dataset.f] = inp.value; });
+        if (inp.dataset.f === titleField) {
+          const h = stage.querySelector('#dt-active-heading');
+          if (h) h.textContent = inp.value || 'Untitled';
+          const sn = stage.querySelector(`.dt-side-item[data-pick-item="${CSS.escape(item.id)}"] .dt-side-name`);
+          if (sn) sn.textContent = inp.value || 'Untitled';
+        }
+      });
+    });
+
+    stage.querySelectorAll('[data-move]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const delta = parseInt(btn.dataset.move, 10);
+        const next = idx + delta;
+        if (next < 0 || next >= arr.length) return;
+        mutateAndSync((ct) => {
+          const [m] = ct[listKey].splice(idx, 1);
+          ct[listKey].splice(next, 0, m);
+        }, { rerenderDetails: true });
+      });
+    });
+
+    stage.querySelector('[data-dup]')?.addEventListener('click', () => {
+      const clone = JSON.parse(JSON.stringify(item));
+      clone.id = slugId(listKey.slice(0, 3));
+      if (clone[titleField]) clone[titleField] += ' (Copy)';
+      selectedByTab[tabKey] = clone.id;
+      mutateAndSync((ct) => { ct[listKey].splice(idx + 1, 0, clone); }, { rerenderDetails: true });
+    });
+
+    stage.querySelector('[data-del]')?.addEventListener('click', () => {
+      if (!confirm('Remove this record?')) return;
+      const nextFallback = arr[idx + 1]?.id || arr[idx - 1]?.id || null;
+      selectedByTab[tabKey] = nextFallback;
+      mutateAndSync((ct) => { ct[listKey].splice(idx, 1); }, { rerenderDetails: true });
+    });
+
+    extraBinder?.();
+  }
+
+  document.getElementById('details-rail')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-dt-tab]');
+    if (!btn) return;
+    activeDetailsTab = btn.dataset.dtTab;
+    renderDetailsRail();
+    renderDetailsStage();
+  });
+
+  function applyPortfolioSwitchUI() {
+    document.querySelectorAll('.st-port-btn').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.portfolio === activePortfolio);
+    });
+    const backLink = document.getElementById('studio-live-back');
+    if (backLink) backLink.href = activePortfolio === 'art' ? getCreativePreviewUrl() : 'index.html';
+
+    const artRenderFrame = document.getElementById('render-art-frame');
+    if (artRenderFrame) {
+      if (activePortfolio === 'art' && activeMode === 'render') {
+        artRenderFrame.hidden = false;
+        const target = getCreativePreviewUrl();
+        if (artRenderFrame.src !== target) artRenderFrame.src = target;
+        renderScene?.pause();
+      } else {
+        artRenderFrame.hidden = true;
+      }
+    }
+
+    const artModelFrame = document.getElementById('model-art-frame');
+    if (artModelFrame) {
+      if (activePortfolio === 'art' && activeMode === 'model') {
+        ensureModelEvents();
+        artModelFrame.hidden = false;
+        const target = getCreativeModelUrl();
+        if (artModelFrame.src !== target) artModelFrame.src = target;
+        modelScene?.pause();
+      } else {
+        artModelFrame.hidden = true;
+      }
+    }
+  }
+
+  document.querySelectorAll('.st-port-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activePortfolio = btn.dataset.portfolio === 'art' ? 'art' : 'dev';
+      applyPortfolioSwitchUI();
+      if (activeMode === 'details') {
+        renderDetailsRail();
+        renderDetailsStage();
+      } else if (activeMode === 'model') {
+        if (activePortfolio === 'dev') {
+          ensureModelMode();
+          modelScene?.applySceneLayout(workspaceStore.sceneLayout);
+          setTimeout(() => { modelScene?.resize(); modelScene?.resume(); }, 40);
+        }
+        renderModelOutliner();
+        renderModelInspector();
+      } else if (activeMode === 'render') {
+        if (activePortfolio === 'dev') {
+          ensureRenderMode();
+          setTimeout(() => { renderScene?.resize(); renderScene?.resume(); }, 40);
+        }
+      }
+      toast(activePortfolio === 'art' ? 'Switched to Art Atelier' : 'Switched to Dev Atelier');
+    });
+  });
+
+  // ==========================================================================
+  // 3-Mode Switching (Render · Model · Details)
+  // ==========================================================================
+  function switchMode(nextMode) {
+    activeMode = nextMode;
+    document.querySelectorAll('.studio-mode-btn').forEach((b) => {
+      const on = b.dataset.mode === nextMode;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', String(on));
+    });
+    document.querySelectorAll('.studio-view').forEach((v) => {
+      v.classList.toggle('is-active', v.id === `view-${nextMode}`);
+    });
+    applyPortfolioSwitchUI();
+
+    if (nextMode === 'render') {
+      modelScene?.pause();
+      if (activePortfolio === 'dev') {
+        ensureRenderMode();
+        renderScene?.applySceneLayout(workspaceStore.sceneLayout);
+        renderScene?.updatePortfolioData(workspaceStore.content);
+        renderPanels?.updateData(workspaceStore.content);
+        setTimeout(() => { renderScene?.resize(); renderScene?.resume(); }, 40);
+      }
+    } else if (nextMode === 'model') {
+      renderScene?.pause();
+      if (activePortfolio === 'dev') {
+        ensureModelMode();
+        modelScene?.applySceneLayout(workspaceStore.sceneLayout);
+        setTimeout(() => { modelScene?.resize(); modelScene?.resume(); }, 40);
+      } else {
+        ensureModelEvents();
+      }
+      renderModelOutliner();
+      renderModelInspector();
+    } else {
+      renderScene?.pause();
+      modelScene?.pause();
+      renderDetailsRail();
+      renderDetailsStage();
+    }
+  }
+
+  document.querySelectorAll('.studio-mode-btn').forEach((btn) => {
+    btn.addEventListener('click', () => switchMode(btn.dataset.mode));
+  });
+
+  // Topbar Global Actions
+  document.getElementById('studio-save-btn')?.addEventListener('click', () => persistToSupabase('Manual Save'));
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      persistToSupabase('Manual Save');
+    }
+  });
+
+  document.getElementById('studio-history-btn')?.addEventListener('click', async () => {
+    try {
+      const revs = await workspaceStore.listRevisions();
+      openDialog('Snapshots', `
+        <div style="display:flex;gap:8px;">
+          <input class="st-input" id="snap-label" placeholder="Snapshot label…" />
+          <button type="button" class="st-icon-btn st-icon-btn--accent" id="snap-create" title="Create Snapshot">${ICO.plus}</button>
+        </div>
+        <div class="dt-list">
+          ${revs.length ? revs.map((r) => `
+            <div class="dt-card" style="padding:10px 12px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;">
+              <div>
+                <div style="font-size:0.84rem;font-weight:600;">${esc(r.label)}</div>
+                <div style="font-family:var(--font-mono);font-size:0.62rem;color:var(--ink-muted);">${new Date(r.created_at).toLocaleString()}</div>
+              </div>
+              <button type="button" class="st-icon-btn" data-restore="${r.id}" title="Restore">${ICO.reset}</button>
+            </div>
+          `).join('') : '<p style="font-size:0.8rem;color:var(--ink-muted);">No snapshots yet.</p>'}
+        </div>
+      `, (body, close) => {
+        body.querySelector('#snap-create')?.addEventListener('click', async () => {
+          const lbl = body.querySelector('#snap-label')?.value.trim() || 'Snapshot';
+          await persistToSupabase(lbl);
+          close();
+        });
+        body.querySelectorAll('[data-restore]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            if (!confirm('Restore this snapshot?')) return;
+            await workspaceStore.restoreRevision(parseInt(btn.dataset.restore, 10));
+            applyWorkspaceTheme(workspaceStore.sceneLayout, workspaceStore.content);
+            renderScene?.applySceneLayout(workspaceStore.sceneLayout);
+            modelScene?.applySceneLayout(workspaceStore.sceneLayout);
+            renderPanels?.updateData(workspaceStore.content);
+            if (activeMode === 'details') renderDetailsStage();
+            if (activeMode === 'model') renderModelInspector();
+            toast('Snapshot restored');
+            close();
+          });
+        });
+      });
+    } catch (err) {
+      toast('Could not load history: ' + err.message);
+    }
+  });
+
+  document.getElementById('studio-pass-btn')?.addEventListener('click', () => {
+    openDialog('Change Password', `
+      <form id="chg-pass-form" style="display:grid;gap:12px;">
+        <div class="st-field">
+          <label>New Supabase Password (min 8 chars)</label>
+          <input class="st-input" type="password" id="new-pass-inp" minlength="8" required />
+        </div>
+        <button type="submit" class="studio-primary-btn">Update Password</button>
+      </form>
+    `, (body, close) => {
+      body.querySelector('#chg-pass-form')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const val = body.querySelector('#new-pass-inp')?.value;
+        try {
+          await changeAdminPassword(val);
+          toast('Password updated in Supabase Auth');
+          close();
+        } catch (err) {
+          toast(err.message);
+        }
+      });
+    });
+  });
+
+  document.getElementById('studio-logout-btn')?.addEventListener('click', async () => {
+    await signOutAdmin();
+    window.location.href = 'index.html';
+  });
+
+  // Boot directly into Render Mode (clickable final preview, ready to flip to Model or Details)
+  switchMode('render');
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initStudio);
+} else {
+  initStudio();
+}

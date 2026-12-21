@@ -31,9 +31,9 @@ export const ATELIER_ROOMS = [
     label: 'Identity',
     objectName: 'Identity Cards',
     accent: '#93c5fd',
-    // Shifted +X so cards sit dead-center in the left 60% clear of right 40% panel
-    cameraPos: [2.42, 1.38, 1.72],
-    cameraTarget: [2.44, 0.44, 0.42],
+    // Pulled back cleanly so all 4 spread cards fit 100% inside the left 60% with zero edge cutoff
+    cameraPos: [2.46, 1.92, 2.68],
+    cameraTarget: [2.46, 0.42, 0.52],
     pinOffset: [1.96, 0.5, -0.18]
   },
   {
@@ -75,12 +75,22 @@ export const ATELIER_ROOMS = [
     pinOffset: [-1.62, 0.42, 0.34]
   },
   {
+    id: 'certifications',
+    label: 'Certifications',
+    objectName: 'Certificate Stand',
+    accent: '#6ee7b7',
+    cameraPos: [-2.10, 1.12, 1.02],
+    cameraTarget: [-2.56, 0.46, -1.06],
+    pinOffset: [-2.56, 1.14, -1.06]
+  },
+  {
     id: 'stack',
     label: 'Tech Stack',
     objectName: 'Machined Drawer',
     accent: '#7dd3fc',
-    cameraPos: [0.0, 2.75, 4.02],
-    cameraTarget: [0.0, -0.28, 2.46],
+    // Zoomed out & aimed slightly forward so all 28 cards sit centered & lifted clear of side panels
+    cameraPos: [0.0, 4.45, 5.75],
+    cameraTarget: [0.0, -0.58, 3.05],
     pinOffset: [0.0, -0.78, 2.55]
   },
   {
@@ -98,15 +108,44 @@ export const ATELIER_ROOMS = [
     label: 'Buy Me a Coffee',
     objectName: 'Espresso Cup',
     accent: '#d6a77a',
-    // Shifted +X so coffee cup & buzzing fly sit centered in the LEFT 60%
-    cameraPos: [-2.02, 1.25, 0.72],
-    cameraTarget: [-2.12, 0.26, -0.92],
-    pinOffset: [-2.52, 0.66, -0.92]
+    // Shifted +X relative to cup at (-3.48, -0.10) so cup & buzzing fly sit centered in the LEFT 60%
+    cameraPos: [-2.96, 1.25, 1.54],
+    cameraTarget: [-3.06, 0.26, -0.10],
+    pinOffset: [-3.48, 0.66, -0.10]
   }
 ];
 
 const DEFAULT_CAMERA_POS = { x: 0.0, y: 4.55, z: 7.35 };
 const DEFAULT_CAMERA_TARGET = { x: 0.0, y: -0.18, z: 0.14 };
+
+// Cached cross-origin image loader for live Supabase Storage covers on 3D surfaces
+const _imgCache = new Map();
+function drawCoverImage(ctx, url, x, y, w, h, onReady) {
+  if (!url) return false;
+  const cached = _imgCache.get(url);
+  if (cached === 'error') return false;
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    const scale = Math.max(w / cached.naturalWidth, h / cached.naturalHeight);
+    const dw = cached.naturalWidth * scale;
+    const dh = cached.naturalHeight * scale;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.drawImage(cached, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    ctx.restore();
+    return true;
+  }
+  if (!cached) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => { _imgCache.set(url, img); onReady?.(); };
+    img.onerror = () => { _imgCache.set(url, 'error'); };
+    _imgCache.set(url, img);
+    img.src = url;
+  }
+  return false;
+}
 
 const ALL_DRAWER_CARDS = [
   // Row 0 (Back - Tech Languages)
@@ -171,15 +210,14 @@ function createStudioEnvMap(THREE, renderer) {
   return envRT;
 }
 
-function createTiledFloorTexture(THREE, maxAniso) {
+function createTiledFloorTexture(THREE, maxAniso, isLight = false) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#07080c'; ctx.fillRect(0, 0, 512, 512);
-  // Subtle large architectural floor tiles with recessed dark grout lines
-  ctx.strokeStyle = 'rgba(255,255,255,0.032)'; ctx.lineWidth = 2;
+  ctx.fillStyle = isLight ? '#dde1ea' : '#07080c'; ctx.fillRect(0, 0, 512, 512);
+  ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.032)'; ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, 254, 254); ctx.strokeRect(257, 1, 254, 254);
   ctx.strokeRect(1, 257, 254, 254); ctx.strokeRect(257, 257, 254, 254);
-  ctx.fillStyle = 'rgba(255,255,255,0.012)';
+  ctx.fillStyle = isLight ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.012)';
   ctx.fillRect(2, 2, 252, 252); ctx.fillRect(258, 258, 252, 252);
 
   const tex = new THREE.CanvasTexture(c);
@@ -189,7 +227,7 @@ function createTiledFloorTexture(THREE, maxAniso) {
   return tex;
 }
 
-function createCheckeredSlateTextures(THREE, maxAniso) {
+function createCheckeredSlateTextures(THREE, maxAniso, isLight = false) {
   const w = 1024, h = 512;
   const albedo = document.createElement('canvas'); albedo.width = w; albedo.height = h;
   const ctx = albedo.getContext('2d');
@@ -200,14 +238,15 @@ function createCheckeredSlateTextures(THREE, maxAniso) {
   for (let y = 0; y < h; y += tile) {
     for (let x = 0; x < w; x += tile) {
       const alt = ((x / tile) + (y / tile)) % 2 === 0;
-      ctx.fillStyle = alt ? '#0a0b10' : '#0f1118'; ctx.fillRect(x, y, tile, tile);
+      ctx.fillStyle = isLight ? (alt ? '#eaeef5' : '#e0e5ef') : (alt ? '#0a0b10' : '#0f1118');
+      ctx.fillRect(x, y, tile, tile);
       bctx.fillStyle = alt ? '#7a7a7a' : '#868686'; bctx.fillRect(x, y, tile, tile);
     }
   }
-  ctx.strokeStyle = 'rgba(255,255,255,0.032)'; ctx.lineWidth = 1;
+  ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.032)'; ctx.lineWidth = 1;
   for (let x = 0; x <= w; x += tile) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, h); ctx.stroke(); }
   for (let y = 0; y <= h; y += tile) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); ctx.stroke(); }
-  ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1.5; ctx.strokeRect(48, 36, w - 96, h - 72);
+  ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1.5; ctx.strokeRect(48, 36, w - 96, h - 72);
 
   const map = new THREE.CanvasTexture(albedo); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = maxAniso;
   const bumpMap = new THREE.CanvasTexture(bump); bumpMap.anisotropy = maxAniso;
@@ -297,17 +336,20 @@ function createBookPageCanvas(THREE, maxAniso) {
     if (portrait) {
       ctx.fillStyle = 'rgba(10,11,16,0.92)'; ctx.fillRect(128, 148, 768, 840);
       ctx.strokeStyle = 'rgba(235,242,255,0.34)'; ctx.lineWidth = 2.5; ctx.strokeRect(128, 148, 768, 840);
-      const g = ctx.createRadialGradient(512, 460, 40, 512, 540, 320);
-      g.addColorStop(0, 'rgba(235,242,255,0.22)'); g.addColorStop(1, 'rgba(12,14,20,0)');
-      ctx.fillStyle = g; ctx.fillRect(130, 150, 764, 836);
-      ctx.strokeStyle = 'rgba(235,242,255,0.45)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(512, 430, 96, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(512, 740, 210, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      const drew = drawCoverImage(ctx, arguments[0]?.portraitImage, 130, 150, 764, 836, () => draw(arguments[0]));
+      if (!drew) {
+        const g = ctx.createRadialGradient(512, 460, 40, 512, 540, 320);
+        g.addColorStop(0, 'rgba(235,242,255,0.22)'); g.addColorStop(1, 'rgba(12,14,20,0)');
+        ctx.fillStyle = g; ctx.fillRect(130, 150, 764, 836);
+        ctx.strokeStyle = 'rgba(235,242,255,0.45)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(512, 430, 96, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(512, 740, 210, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+      }
       ctx.textAlign = 'center';
       ctx.fillStyle = '#f4f6fa'; ctx.font = '600 34px sans-serif';
-      ctx.fillText('RICKSMER CABATINGAN', 512, 1068);
+      ctx.fillText((arguments[0]?.name || 'RICKSMER CABATINGAN').toUpperCase(), 512, 1068);
       ctx.fillStyle = 'rgba(185,196,216,0.58)'; ctx.font = '400 22px monospace';
-      ctx.fillText('PORTRAIT PLACEHOLDER · CEBU CITY, PH', 512, 1114);
+      ctx.fillText(drew ? 'STUDIO PORTRAIT · CEBU CITY, PH' : 'PORTRAIT PLACEHOLDER · CEBU CITY, PH', 512, 1114);
       tex.needsUpdate = true;
       return;
     }
@@ -404,6 +446,42 @@ function createKeyboardTextures(THREE, maxAniso) {
   return { map, bumpMap };
 }
 
+// Fit image inside exact window frame with zero cropping (or cover if matching ratio)
+function drawContainImage(ctx, url, x, y, w, h, onReady) {
+  if (!url) return false;
+  const cached = _imgCache.get(url);
+  if (cached === 'error') return false;
+  if (cached && cached.complete && cached.naturalWidth > 0) {
+    const imgAspect = cached.naturalWidth / cached.naturalHeight;
+    const boxAspect = w / h;
+    // If ratios are close (e.g. 16:10 vs 16:10 or 16:9), fill cleanly without side bars; otherwise contain cleanly
+    const useCover = Math.abs(imgAspect - boxAspect) < 0.16;
+    const scale = useCover
+      ? Math.max(w / cached.naturalWidth, h / cached.naturalHeight)
+      : Math.min(w / cached.naturalWidth, h / cached.naturalHeight);
+    const dw = cached.naturalWidth * scale;
+    const dh = cached.naturalHeight * scale;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.fillStyle = '#090b10';
+    ctx.fillRect(x, y, w, h);
+    ctx.drawImage(cached, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    ctx.restore();
+    return true;
+  }
+  if (!cached) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => { _imgCache.set(url, img); onReady?.(); };
+    img.onerror = () => { _imgCache.set(url, 'error'); };
+    _imgCache.set(url, img);
+    img.src = url;
+  }
+  return false;
+}
+
 function createLiveLaptopScreen(THREE, maxAniso) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 640;
   const ctx = c.getContext('2d');
@@ -411,71 +489,172 @@ function createLiveLaptopScreen(THREE, maxAniso) {
   let activeProject = null;
   let needsStaticRedraw = true;
 
-  const drawProjectScreenshot = (proj) => {
-    ctx.fillStyle = '#090b10'; ctx.fillRect(0, 0, 1024, 640);
-    ctx.fillStyle = '#11141e'; ctx.fillRect(0, 0, 1024, 46);
-    ctx.strokeStyle = 'rgba(255,255,255,0.1)'; ctx.beginPath(); ctx.moveTo(0, 46); ctx.lineTo(1024, 46); ctx.stroke();
-    [26, 46, 66].forEach((cx) => { ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.beginPath(); ctx.arc(cx, 23, 5, 0, Math.PI * 2); ctx.fill(); });
-    ctx.fillStyle = 'rgba(210,220,238,0.55)'; ctx.font = '400 15px monospace'; ctx.textAlign = 'center';
-    ctx.fillText(`ricksmer.dev / ${proj.id}`, 512, 28);
+  const drawModernBlackSilverWallpaper = () => {
+    // Sleek modern obsidian-black & liquid-silver minimalist desktop wallpaper
+    const bg = ctx.createLinearGradient(0, 0, 1024, 640);
+    bg.addColorStop(0.0, '#07080c');
+    bg.addColorStop(0.45, '#13161f');
+    bg.addColorStop(0.75, '#0b0d14');
+    bg.addColorStop(1.0, '#050608');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 1024, 640);
 
-    ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(165,180,252,0.78)'; ctx.font = '500 15px monospace';
-    ctx.fillText(proj.kicker, 48, 104);
-    ctx.fillStyle = '#ffffff'; ctx.font = '700 44px sans-serif';
-    ctx.fillText(proj.name, 48, 156);
+    // Subtle sculptural liquid-silver diagonal sheen arcs
+    const glow1 = ctx.createRadialGradient(780, 130, 18, 760, 150, 420);
+    glow1.addColorStop(0, 'rgba(232, 238, 248, 0.22)');
+    glow1.addColorStop(0.45, 'rgba(176, 186, 206, 0.08)');
+    glow1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow1;
+    ctx.fillRect(0, 0, 1024, 640);
 
-    ctx.fillStyle = '#121622'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.roundRect(48, 186, 928, 344, 12); ctx.fill(); ctx.stroke();
+    const glow2 = ctx.createRadialGradient(210, 520, 16, 220, 520, 360);
+    glow2.addColorStop(0, 'rgba(210, 220, 238, 0.14)');
+    glow2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow2;
+    ctx.fillRect(0, 0, 1024, 640);
 
-    if (proj.id === 'sarismart') {
-      [110, 392, 674].forEach((mx, i) => {
-        ctx.fillStyle = '#090b11'; ctx.strokeStyle = 'rgba(230,238,252,0.45)';
-        ctx.beginPath(); ctx.roundRect(mx, 214, 198, 290, 22); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#f4f6fa'; ctx.font = '600 15px sans-serif';
-        ctx.fillText(['Inventory', 'POS Checkout', 'Daily Sales'][i], mx + 22, 256);
-        for (let r = 0; r < 4; r++) {
-          ctx.fillStyle = r === 0 ? 'rgba(165,180,252,0.26)' : 'rgba(255,255,255,0.08)';
-          ctx.fillRect(mx + 22, 278 + r * 48, 154, 34);
-        }
-      });
-    } else if (proj.id === 'marketplace') {
-      ctx.fillStyle = '#0b0d14'; ctx.fillRect(74, 212, 876, 44);
-      ctx.fillStyle = '#ffffff'; ctx.font = '600 16px sans-serif'; ctx.fillText('MARKETPLACE  ·  CATALOG', 96, 240);
-      for (let cIdx = 0; cIdx < 4; cIdx++) {
-        const cx = 74 + cIdx * 224;
-        ctx.fillStyle = '#0b0d14'; ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-        ctx.beginPath(); ctx.roundRect(cx, 276, 204, 228, 8); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = 'rgba(165,180,252,0.16)'; ctx.fillRect(cx + 14, 290, 176, 120);
-        ctx.fillStyle = '#eef2fa'; ctx.font = '500 14px sans-serif'; ctx.fillText(`Product 0${cIdx + 1}`, cx + 14, 438);
-        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.font = '400 13px monospace'; ctx.fillText('ADD TO CART +', cx + 14, 474);
-      }
-    } else if (proj.id === 'silentium') {
-      ctx.fillStyle = '#0a0c12'; ctx.fillRect(74, 212, 876, 290);
-      ['RAIN', 'WIND', 'LO-FI', 'BINAURAL', 'CAFE'].forEach((ch, idx) => {
-        const x = 138 + idx * 172;
-        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(x, 252); ctx.lineTo(x, 424); ctx.stroke();
-        const knobY = 280 + ((idx * 37) % 110);
-        ctx.fillStyle = '#f4f6fa'; ctx.beginPath(); ctx.arc(x, knobY, 13, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(210,220,238,0.72)'; ctx.font = '500 14px monospace'; ctx.textAlign = 'center';
-        ctx.fillText(ch, x, 466);
-      });
-      ctx.textAlign = 'left';
-    } else {
-      ctx.fillStyle = '#0a0c12'; ctx.fillRect(74, 212, 220, 290);
-      ctx.fillStyle = '#0a0c12'; ctx.fillRect(314, 212, 636, 136);
-      ctx.fillStyle = '#0a0c12'; ctx.fillRect(314, 366, 308, 136);
-      ctx.fillStyle = '#0a0c12'; ctx.fillRect(642, 366, 308, 136);
-      ctx.fillStyle = '#f4f6fa'; ctx.font = '600 18px sans-serif'; ctx.fillText(proj.name, 336, 256);
-      ctx.fillStyle = 'rgba(200,212,235,0.68)'; ctx.font = '400 15px monospace';
-      ctx.fillText((proj.tags || []).join('  ·  '), 336, 294);
+    // Delicate brushed-silver sweeping geometric curves
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const grad = ctx.createLinearGradient(40, 580 - i * 40, 980, 60 + i * 35);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.42, `rgba(226, 232, 244, ${0.14 - i * 0.035})`);
+      grad.addColorStop(0.62, `rgba(255, 255, 255, ${0.22 - i * 0.05})`);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = i === 0 ? 34 : (i === 1 ? 12 : 2);
+      ctx.beginPath();
+      ctx.moveTo(-40, 520 + i * 28);
+      ctx.bezierCurveTo(280, 380 - i * 26, 620, 220 + i * 22, 1064, 96 + i * 32);
+      ctx.stroke();
     }
+    ctx.restore();
 
-    ctx.fillStyle = 'rgba(200,210,230,0.72)'; ctx.font = '400 16px sans-serif';
-    ctx.fillText(proj.lead.slice(0, 88), 48, 578);
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.font = '400 14px monospace';
-    ctx.fillText('CLICK PROJECT TO OPEN FULL CHROMA CASE STUDY ↗', 48, 610);
+    // Minimalist top OS status bar
+    ctx.fillStyle = 'rgba(10, 12, 18, 0.55)';
+    ctx.fillRect(0, 0, 1024, 24);
+    ctx.fillStyle = 'rgba(228, 234, 244, 0.72)';
+    ctx.font = '600 11px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('ATELIER OS', 16, 16);
+    ctx.textAlign = 'right';
+    ctx.font = '400 11px monospace';
+    ctx.fillStyle = 'rgba(200, 210, 228, 0.65)';
+    ctx.fillText('100%  ·  CEBU', 1008, 16);
+
+    // Subtle glass dock pill at bottom of desktop
+    ctx.fillStyle = 'rgba(226, 232, 244, 0.08)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(382, 608, 260, 22, 11);
+    ctx.fill();
+    ctx.stroke();
+    for (let d = 0; d < 5; d++) {
+      ctx.fillStyle = d === 2 ? 'rgba(255,255,255,0.78)' : 'rgba(210,218,232,0.34)';
+      ctx.beginPath();
+      ctx.arc(440 + d * 36, 619, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+
+  const drawProjectScreenshot = (proj) => {
+    // 1. Clean modern black & silver desktop wallpaper (shown ONLY when Projects section is opened!)
+    drawModernBlackSilverWallpaper();
+
+    // 2. Minimized ~75% browser window matching exact 16:10 landing page aspect ratio (768 x 480 viewport)
+    const winW = 768;
+    const barH = 26;
+    const viewH = 480; // Exact 16:10 (matches 1440x900 landing page screenshots with ZERO cropping!)
+    const winH = barH + viewH;
+    const winX = Math.round((1024 - winW) / 2); // 128
+    const winY = Math.round((640 - winH) / 2) - 4; // 62
+
+    // Soft elevated desktop window shadow
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+    ctx.shadowBlur = 34;
+    ctx.shadowOffsetY = 14;
+    ctx.fillStyle = '#0c0e14';
+    ctx.beginPath();
+    ctx.roundRect(winX, winY, winW, winH, 10);
+    ctx.fill();
+    ctx.restore();
+
+    // Clip entire window to rounded corners
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(winX, winY, winW, winH, 10);
+    ctx.clip();
+
+    // Sleek dark-silver browser tab bar
+    const barGrad = ctx.createLinearGradient(winX, winY, winX, winY + barH);
+    barGrad.addColorStop(0, '#1c202c');
+    barGrad.addColorStop(1, '#12151e');
+    ctx.fillStyle = barGrad;
+    ctx.fillRect(winX, winY, winW, barH);
+
+    // Subtle monochrome window control dots
+    [16, 30, 44].forEach((ox, idx) => {
+      ctx.fillStyle = idx === 0 ? 'rgba(255,255,255,0.42)' : 'rgba(255,255,255,0.22)';
+      ctx.beginPath();
+      ctx.arc(winX + ox, winY + barH / 2, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Opened browser tab pill showing project name / URL
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.beginPath();
+    ctx.roundRect(winX + 64, winY + 4, 210, 18, 5);
+    ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(238, 242, 250, 0.88)';
+    ctx.font = '500 11px sans-serif';
+    ctx.fillText(String(proj.name || 'Preview').slice(0, 26), winX + 74, winY + 17);
+
+    // Clean address bar text right-aligned
+    const urlText = proj.liveUrl
+      ? proj.liveUrl.replace(/^https?:\/\//, '')
+      : (proj.repoUrl ? proj.repoUrl.replace(/^https?:\/\//, '') : `ricksmer.dev/${proj.id}`);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(180, 190, 210, 0.52)';
+    ctx.font = '400 10px monospace';
+    ctx.fillText(urlText.slice(0, 44), winX + winW - 14, winY + 17);
+
+    // Subtle divider under titlebar
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(winX, winY + barH);
+    ctx.lineTo(winX + winW, winY + barH);
+    ctx.stroke();
+
+    // Render full uncropped landing page inside the 768x480 window viewport
+    const customCover = proj.coverImage || (Array.isArray(proj.images) && proj.images[0]) || '';
+    const drewCover = drawContainImage(ctx, customCover, winX, winY + barH, winW, viewH, () => {
+      if (activeProject && activeProject.id === proj.id) { needsStaticRedraw = true; drawProjectScreenshot(proj); }
+    });
+
+    if (!drewCover) {
+      ctx.fillStyle = '#0d1018';
+      ctx.fillRect(winX, winY + barH, winW, viewH);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#f4f6fa';
+      ctx.font = '700 32px sans-serif';
+      ctx.fillText(proj.name || 'Project', winX + winW / 2, winY + barH + viewH / 2 - 8);
+      ctx.fillStyle = 'rgba(180, 192, 214, 0.65)';
+      ctx.font = '400 14px monospace';
+      ctx.fillText(proj.kicker || 'LOADING PREVIEW…', winX + winW / 2, winY + barH + viewH / 2 + 24);
+    }
+    ctx.restore();
+
+    // Crisp silver-chrome window rim border
+    ctx.strokeStyle = 'rgba(226, 234, 248, 0.34)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(winX, winY, winW, winH, 10);
+    ctx.stroke();
+
     tex.needsUpdate = true;
   };
 
@@ -580,23 +759,171 @@ function createDynamicFrameCanvas(THREE, maxAniso) {
     bg.addColorStop(0, '#0a0c12'); bg.addColorStop(0.5, '#191e2b'); bg.addColorStop(1, '#06070b');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, 768, 960);
 
-    const seed = item ? item.id.length * 17 : 0;
-    for (let i = 0; i < 6; i++) {
-      const r = 74 + i * 44;
-      const g = ctx.createLinearGradient(120, 180, 640, 740);
-      g.addColorStop(0, 'rgba(255,255,255,0.82)'); g.addColorStop(0.5, 'rgba(230,199,139,0.28)'); g.addColorStop(1, 'rgba(255,255,255,0.68)');
-      ctx.strokeStyle = g; ctx.lineWidth = i === 2 ? 14 : 3;
-      ctx.beginPath(); ctx.ellipse(384, 430, r, r * (0.62 + ((seed + i) % 3) * 0.14), (seed + i) * 0.35, 0, Math.PI * 2); ctx.stroke();
+    const coverUrl = item ? (item.coverImage || (Array.isArray(item.images) && item.images[0]) || '') : '';
+    const useContain = item?.imageOrientation === 'portrait' || item?.imageOrientation === 'square' || item?.aspect === 'portrait';
+    const drew = useContain
+      ? drawContainImage(ctx, coverUrl, 48, 36, 672, 728, () => draw(item))
+      : drawCoverImage(ctx, coverUrl, 48, 48, 672, 700, () => draw(item));
+    if (!drew) {
+      const seed = item ? item.id.length * 17 : 0;
+      for (let i = 0; i < 6; i++) {
+        const r = 74 + i * 44;
+        const g = ctx.createLinearGradient(120, 180, 640, 740);
+        g.addColorStop(0, 'rgba(255,255,255,0.82)'); g.addColorStop(0.5, 'rgba(230,199,139,0.28)'); g.addColorStop(1, 'rgba(255,255,255,0.68)');
+        ctx.strokeStyle = g; ctx.lineWidth = i === 2 ? 14 : 3;
+        ctx.beginPath(); ctx.ellipse(384, 430, r, r * (0.62 + ((seed + i) % 3) * 0.14), (seed + i) * 0.35, 0, Math.PI * 2); ctx.stroke();
+      }
+      const rad = ctx.createRadialGradient(340, 380, 12, 384, 430, 118);
+      rad.addColorStop(0, '#ffffff'); rad.addColorStop(0.35, '#9aa5ba'); rad.addColorStop(0.75, '#1b202e'); rad.addColorStop(1, 'rgba(220,232,250,0.65)');
+      ctx.fillStyle = rad; ctx.beginPath(); ctx.arc(384, 430, 115, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.strokeStyle = 'rgba(230,199,139,0.4)'; ctx.lineWidth = 3; ctx.strokeRect(48, 48, 672, 700);
     }
-    const rad = ctx.createRadialGradient(340, 380, 12, 384, 430, 118);
-    rad.addColorStop(0, '#ffffff'); rad.addColorStop(0.35, '#9aa5ba'); rad.addColorStop(0.75, '#1b202e'); rad.addColorStop(1, 'rgba(220,232,250,0.65)');
-    ctx.fillStyle = rad; ctx.beginPath(); ctx.arc(384, 430, 115, 0, Math.PI * 2); ctx.fill();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff'; ctx.font = '600 30px sans-serif';
     ctx.fillText(item ? item.title.slice(0, 26) : 'CHROMA SPECIMEN', 384, 818);
     ctx.fillStyle = 'rgba(230,199,139,0.82)'; ctx.font = '400 20px monospace';
     ctx.fillText(item ? item.tag : 'EXHIBITION ARCHIVE', 384, 862);
+    tex.needsUpdate = true;
+  };
+  draw(null);
+  return { texture: tex, draw };
+}
+
+function createOrbTopScreenCanvas(THREE, maxAniso) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+
+  const draw = (isActive = false) => {
+    ctx.clearRect(0, 0, 512, 512);
+    // Matte obsidian circular OLED screen fill
+    const bg = ctx.createRadialGradient(256, 224, 18, 256, 256, 256);
+    if (isActive) {
+      bg.addColorStop(0, '#161822');
+      bg.addColorStop(0.7, '#0b0d14');
+      bg.addColorStop(1, '#05060a');
+    } else {
+      bg.addColorStop(0, '#0c0e15');
+      bg.addColorStop(1, '#040508');
+    }
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.arc(256, 256, 254, 0, Math.PI * 2); ctx.fill();
+
+    // Subtle circular precision bezel track
+    ctx.strokeStyle = isActive ? 'rgba(240, 171, 203, 0.72)' : 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = isActive ? 5 : 2.5;
+    ctx.beginPath(); ctx.arc(256, 256, 226, 0, Math.PI * 2); ctx.stroke();
+
+    if (!isActive) {
+      // Minimal standby envelope glyph when idle on overview
+      ctx.strokeStyle = 'rgba(220, 228, 244, 0.28)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(202, 218, 108, 76);
+      ctx.beginPath(); ctx.moveTo(202, 222); ctx.lineTo(256, 264); ctx.lineTo(310, 222); ctx.stroke();
+      tex.needsUpdate = true;
+      return;
+    }
+
+    // Illuminated active state when Contact section is open
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.lineWidth = 6.5;
+    ctx.lineJoin = 'round';
+    ctx.strokeRect(204, 134, 104, 72);
+    ctx.beginPath(); ctx.moveTo(206, 138); ctx.lineTo(256, 178); ctx.lineTo(306, 138); ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 40px sans-serif';
+    ctx.fillText('SEND AN', 256, 274);
+    ctx.fillText('EMAIL', 256, 322);
+
+    ctx.fillStyle = 'rgba(240, 171, 203, 0.94)';
+    ctx.font = '600 22px monospace';
+    ctx.fillText('CLICK ORB ↗', 256, 378);
+
+    tex.needsUpdate = true;
+  };
+  draw(false);
+  return { texture: tex, draw };
+}
+
+function createDynamicCertificateCanvas(THREE, maxAniso) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 768;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+
+  const draw = (cert = null) => {
+    const bg = ctx.createLinearGradient(0, 0, 1024, 768);
+    bg.addColorStop(0, '#0a0d13'); bg.addColorStop(0.5, '#121822'); bg.addColorStop(1, '#080a0f');
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 1024, 768);
+
+    const coverUrl = cert ? (cert.coverImage || (Array.isArray(cert.images) && cert.images[0]) || '') : '';
+    const drew = drawContainImage(ctx, coverUrl, 36, 36, 952, 696, () => draw(cert));
+    if (drew) {
+      ctx.strokeStyle = 'rgba(110, 231, 183, 0.38)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(36, 36, 952, 696);
+      tex.needsUpdate = true;
+      return;
+    }
+
+    // Subtle double architectural certificate frame
+    ctx.strokeStyle = 'rgba(226, 236, 248, 0.28)'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(38, 38, 948, 692);
+    ctx.strokeStyle = 'rgba(110, 231, 183, 0.42)'; ctx.lineWidth = 1.5;
+    ctx.strokeRect(54, 54, 916, 660);
+
+    // Corner filigree ticks
+    [[54, 54, 1, 1], [970, 54, -1, 1], [54, 714, 1, -1], [970, 714, -1, -1]].forEach(([x, y, sx, sy]) => {
+      ctx.strokeStyle = 'rgba(244, 248, 255, 0.72)'; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, y + sy * 24); ctx.lineTo(x, y); ctx.lineTo(x + sx * 24, y);
+      ctx.stroke();
+    });
+
+    // Emerald-silver verification seal crest
+    ctx.strokeStyle = 'rgba(110, 231, 183, 0.85)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(512, 162, 42, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(512, 162, 27, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(498, 162); ctx.lineTo(508, 172); ctx.lineTo(527, 151); ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(110, 231, 183, 0.92)';
+    ctx.font = '600 22px monospace';
+    ctx.fillText(cert ? `${cert.year || '2026'}  ·  ${(cert.tag || 'CERTIFIED').toUpperCase()}` : 'VERIFIED CREDENTIALS', 512, 252);
+
+    // Wrapped certificate title
+    const title = cert ? (cert.title || 'Certification') : 'Certifications';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 46px sans-serif';
+    const words = title.split(' ');
+    const lines = []; let cur = '';
+    words.forEach((w) => {
+      const test = cur ? `${cur} ${w}` : w;
+      if (ctx.measureText(test).width > 760) { if (cur) lines.push(cur); cur = w; } else cur = test;
+    });
+    if (cur) lines.push(cur);
+    const titleStartY = lines.length > 1 ? 336 : 362;
+    lines.slice(0, 3).forEach((ln, i) => ctx.fillText(ln, 512, titleStartY + i * 58));
+
+    // Divider line
+    const divY = titleStartY + Math.min(lines.length, 3) * 58 + 26;
+    ctx.strokeStyle = 'rgba(110, 231, 183, 0.45)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(332, divY); ctx.lineTo(692, divY); ctx.stroke();
+
+    // Issuer / Meta line
+    ctx.fillStyle = 'rgba(226, 234, 248, 0.82)';
+    ctx.font = '500 24px sans-serif';
+    ctx.fillText(cert ? (cert.issuer || cert.meta || 'Credential Archive').slice(0, 56) : 'Technical Benchmarks & Official Accreditations', 512, divY + 52);
+
+    // Recipient signature strip
+    ctx.fillStyle = 'rgba(180, 194, 218, 0.56)';
+    ctx.font = '500 18px monospace';
+    ctx.fillText('AWARDED TO RICKSMER F. CABATINGAN', 512, 668);
+
     tex.needsUpdate = true;
   };
   draw(null);
@@ -633,20 +960,31 @@ function createDrawerLogoCardTexture(THREE, maxAniso, card) {
 function createCreativeSlideTexture(THREE, maxAniso, item, idx) {
   const c = document.createElement('canvas'); c.width = 768; c.height = 512;
   const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 768, 512);
-  g.addColorStop(0, '#0a0c16'); g.addColorStop(0.5, '#1d2238'); g.addColorStop(1, '#080910');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 768, 512);
-  ctx.strokeStyle = 'rgba(220,210,255,0.65)'; ctx.lineWidth = 4; ctx.strokeRect(18, 18, 732, 476);
-
-  for (let i = 0; i < 4; i++) {
-    ctx.strokeStyle = i === 1 ? 'rgba(255,255,255,0.92)' : 'rgba(196,181,253,0.4)';
-    ctx.lineWidth = i === 1 ? 6 : 2;
-    ctx.beginPath(); ctx.ellipse(384, 210, 90 + i * 38, 58 + i * 22, (idx + i) * 0.45, 0, Math.PI * 2); ctx.stroke();
-  }
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(216,204,255,0.78)'; ctx.font = '500 20px monospace'; ctx.fillText(item.category, 384, 386);
-  ctx.fillStyle = '#ffffff'; ctx.font = '600 40px sans-serif'; ctx.fillText(item.title, 384, 444);
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
+
+  const paint = () => {
+    const g = ctx.createLinearGradient(0, 0, 768, 512);
+    g.addColorStop(0, '#0a0c16'); g.addColorStop(0.5, '#1d2238'); g.addColorStop(1, '#080910');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 768, 512);
+    const drew = drawCoverImage(ctx, item.coverImage || '', 22, 22, 724, 336, paint);
+    if (!drew) {
+      for (let i = 0; i < 4; i++) {
+        ctx.strokeStyle = i === 1 ? 'rgba(255,255,255,0.92)' : 'rgba(196,181,253,0.4)';
+        ctx.lineWidth = i === 1 ? 6 : 2;
+        ctx.beginPath(); ctx.ellipse(384, 196, 90 + i * 38, 58 + i * 22, (idx + i) * 0.45, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else {
+      const fade = ctx.createLinearGradient(0, 240, 0, 360);
+      fade.addColorStop(0, 'rgba(10,12,22,0)'); fade.addColorStop(1, 'rgba(10,12,22,0.85)');
+      ctx.fillStyle = fade; ctx.fillRect(22, 240, 724, 120);
+    }
+    ctx.strokeStyle = 'rgba(220,210,255,0.65)'; ctx.lineWidth = 4; ctx.strokeRect(18, 18, 732, 476);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(216,204,255,0.78)'; ctx.font = '500 20px monospace'; ctx.fillText(item.category || '', 384, 392);
+    ctx.fillStyle = '#ffffff'; ctx.font = '600 40px sans-serif'; ctx.fillText((item.title || '').slice(0, 28), 384, 448);
+    tex.needsUpdate = true;
+  };
+  paint();
   return tex;
 }
 
@@ -656,18 +994,21 @@ function createClipboardPageCanvas(THREE, maxAniso) {
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
 
   const draw = (exp, index, total) => {
+    if (!exp) return;
     ctx.fillStyle = '#14161e'; ctx.fillRect(0, 0, 1024, 1280);
     ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 2; ctx.strokeRect(48, 48, 928, 1184);
 
     const pg = ctx.createLinearGradient(88, 112, 936, 520);
     pg.addColorStop(0, '#0b0d14'); pg.addColorStop(0.5, '#1a242b'); pg.addColorStop(1, '#090b10');
     ctx.fillStyle = pg; ctx.fillRect(88, 112, 848, 410);
+    const drew = drawCoverImage(ctx, exp.coverImage || (Array.isArray(exp.images) && exp.images[0]) || '', 90, 114, 844, 406, () => draw(exp, index, total));
+    if (!drew) {
+      ctx.strokeStyle = 'rgba(240,246,255,0.65)'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(512, 316, 98 + index * 14, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = '600 42px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText((exp.org || '').split(' ')[0], 512, 330);
+    }
     ctx.strokeStyle = 'rgba(125,211,200,0.34)'; ctx.strokeRect(88, 112, 848, 410);
-
-    ctx.strokeStyle = 'rgba(240,246,255,0.65)'; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.arc(512, 316, 98 + index * 14, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.82)'; ctx.font = '600 42px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(exp.org.split(' ')[0], 512, 330);
 
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(125,211,200,0.78)'; ctx.font = '500 24px monospace';
@@ -735,11 +1076,12 @@ function createIdentityCardTexture(THREE, maxAniso, heading, sub, bodyLines = []
   bg.addColorStop(0, '#0f1118'); bg.addColorStop(1, '#171a26');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, 1024, 640);
   ctx.strokeStyle = 'rgba(235,242,255,0.28)'; ctx.lineWidth = 3; ctx.strokeRect(28, 28, 968, 584);
-  ctx.fillStyle = 'rgba(147,197,253,0.75)'; ctx.font = '500 24px monospace'; ctx.fillText(sub.toUpperCase(), 68, 108);
-  ctx.fillStyle = '#f5f7fb'; ctx.font = '700 56px sans-serif'; ctx.fillText(heading, 68, 196);
-  ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.moveTo(68, 240); ctx.lineTo(956, 240); ctx.stroke();
-  ctx.fillStyle = 'rgba(218,224,238,0.82)'; ctx.font = '400 28px monospace';
-  bodyLines.forEach((l, i) => ctx.fillText(l.slice(0, 48), 68, 314 + i * 54));
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(147,197,253,0.78)'; ctx.font = '500 24px monospace'; ctx.fillText(sub.toUpperCase(), 68, 108);
+  ctx.fillStyle = '#f5f7fb'; ctx.font = '700 54px sans-serif'; ctx.fillText(heading, 68, 194);
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.moveTo(68, 238); ctx.lineTo(956, 238); ctx.stroke();
+  ctx.fillStyle = 'rgba(218,224,238,0.86)'; ctx.font = '400 26px monospace';
+  bodyLines.forEach((l, i) => ctx.fillText(String(l || '').slice(0, 46), 68, 312 + i * 56));
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = maxAniso;
   return tex;
 }
@@ -753,49 +1095,228 @@ export function initAtelierScene({
   pinsLayerEl,
   orbPromptEl,
   portfolioData,
+  sceneLayout = null,
+  initialTheme = 'dark',
+  mode = 'render', // 'render' | 'model'
   onSelectRoom,
   onHoverChange,
   onCardSwap,
   onCreativeIndexChange,
+  onModelSelect,
+  onLayoutChange,
+  onSafeClick,
+  onThemeChange,
   onReady
 }) {
   const THREE = window.THREE;
   if (!THREE || !hostEl) { onReady?.(); return null; }
 
-  const isCompact = window.innerWidth <= 768;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (isCompact || reducedMotion) {
+  const isModelMode = mode === 'model';
+  const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) <= 768;
+  const reducedMotion = !isModelMode && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reducedMotion) {
     onReady?.();
     return {
       pause: () => {}, resume: () => {}, focusRoom: (id) => onSelectRoom?.(id),
       resetCamera: () => {}, setExternalHover: () => {}, previewProject: () => {},
       previewAchievement: () => {}, setBookSpread: () => {}, setClipboardPage: () => {},
-      swapIdentityCard: () => {}, setCreativeSlide: () => {}, destroy: () => {}
+      swapIdentityCard: () => {}, setCreativeSlide: () => {}, applySceneLayout: () => {},
+      updatePortfolioData: () => {}, getCameraSnapshot: () => null, setCameraSnapshot: () => {},
+      selectModelObject: () => {}, resize: () => {}, destroy: () => {}
     };
   }
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.setSize(hostEl.clientWidth, hostEl.clientHeight);
+  let liveData = portfolioData;
+  let liveLayout = sceneLayout ? JSON.parse(JSON.stringify(sceneLayout)) : null;
+
+  const overviewCamPos = { ...DEFAULT_CAMERA_POS };
+  const overviewCamTarget = { ...DEFAULT_CAMERA_TARGET };
+
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !isTouchDevice || isModelMode,
+    alpha: true,
+    powerPreference: 'high-performance'
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.35 : 2));
+  renderer.setSize(Math.max(hostEl.clientWidth, 1), Math.max(hostEl.clientHeight, 1));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.24;
+  renderer.toneMappingExposure = isModelMode ? 1.05 : 1.24;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = !isModelMode;
+  renderer.shadowMap.type = isTouchDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   hostEl.appendChild(renderer.domElement);
 
-  const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const maxAniso = isTouchDevice ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : renderer.capabilities.getMaxAnisotropy();
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x050608, 0.036);
+  scene.fog = new THREE.FogExp2(isModelMode ? 0x090c14 : 0x050608, isModelMode ? 0.022 : 0.036);
   const envRT = createStudioEnvMap(THREE, renderer);
-  scene.environment = envRT.texture;
+  if (!isModelMode) scene.environment = envRT.texture;
 
-  const camera = new THREE.PerspectiveCamera(36, hostEl.clientWidth / hostEl.clientHeight, 0.1, 50);
-  camera.position.set(DEFAULT_CAMERA_POS.x, DEFAULT_CAMERA_POS.y, DEFAULT_CAMERA_POS.z);
-  const lookTarget = new THREE.Vector3(DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z);
+  const camera = new THREE.PerspectiveCamera(36, Math.max(hostEl.clientWidth, 1) / Math.max(hostEl.clientHeight, 1), 0.1, 60);
+  camera.position.set(overviewCamPos.x, overviewCamPos.y, overviewCamPos.z);
+  scene.add(camera);
+  const lookTarget = new THREE.Vector3(overviewCamTarget.x, overviewCamTarget.y, overviewCamTarget.z);
   camera.lookAt(lookTarget);
+
+  // =========================================================================
+  // First-Person POV Right Arm/Hand (World-Space Handle Contact!) + Floor Shadow
+  // =========================================================================
+  const createPovTransitionRig = () => {
+    const S = 2.45; // Matches Dev Atelier world scale (desk height = 2.92 units)
+    const rigRoot = new THREE.Group();
+    rigRoot.visible = false;
+    camera.add(rigRoot);
+
+    const matSleeve = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.78, metalness: 0.08 });
+    const matCuff = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.72, metalness: 0.02 });
+    const matSkin = new THREE.MeshStandardMaterial({ color: 0xd8b49a, roughness: 0.62, metalness: 0.02 });
+
+    // Forearm bridge stretches smoothly from camera-local wrist back to right shoulder!
+    const armBridge = new THREE.Group();
+    rigRoot.add(armBridge);
+    const sleeveMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.044 * S, 0.056 * S, 1.0, 16), matSleeve);
+    sleeveMesh.rotation.x = Math.PI / 2;
+    sleeveMesh.position.z = 0.54;
+    armBridge.add(sleeveMesh);
+    const cuffMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.040 * S, 0.044 * S, 0.038 * S, 16), matCuff);
+    cuffMesh.rotation.x = Math.PI / 2;
+    cuffMesh.position.z = 0.055 * S;
+    armBridge.add(cuffMesh);
+
+    // Sculpted hand centered near palm/grip so fingers wrap directly onto the 3D door handle!
+    const handGroup = new THREE.Group();
+    rigRoot.add(handGroup);
+    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.032 * S, 0.037 * S, 0.05 * S, 14), matSkin);
+    wrist.rotation.x = Math.PI / 2; wrist.position.z = 0.04 * S; handGroup.add(wrist);
+
+    const handPivot = new THREE.Group();
+    handGroup.add(handPivot);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.076 * S, 0.024 * S, 0.082 * S), matSkin);
+    palm.position.set(0, 0, -0.01 * S); handPivot.add(palm);
+
+    const fingerSpecs = [
+      { x: -0.026 * S, len: 0.056 * S, r: 0.0082 * S },
+      { x: -0.009 * S, len: 0.062 * S, r: 0.0085 * S },
+      { x: 0.009 * S, len: 0.058 * S, r: 0.0082 * S },
+      { x: 0.026 * S, len: 0.046 * S, r: 0.0072 * S }
+    ];
+    const fingerPivots = fingerSpecs.map((f) => {
+      const base = new THREE.Group();
+      base.position.set(f.x, 0, -0.048 * S); handPivot.add(base);
+      const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(f.r * 0.88, f.r, f.len * 0.56, 10), matSkin);
+      seg1.rotation.x = Math.PI / 2; seg1.position.z = -f.len * 0.28; base.add(seg1);
+      const tipPivot = new THREE.Group(); tipPivot.position.z = -f.len * 0.55; base.add(tipPivot);
+      const seg2 = new THREE.Mesh(new THREE.CylinderGeometry(f.r * 0.66, f.r * 0.86, f.len * 0.48, 10), matSkin);
+      seg2.rotation.x = Math.PI / 2; seg2.position.z = -f.len * 0.24; tipPivot.add(seg2);
+      return { base, tipPivot };
+    });
+
+    const thumbBase = new THREE.Group();
+    thumbBase.position.set(-0.040 * S, -0.004 * S, -0.01 * S);
+    thumbBase.rotation.set(0.18, 0.52, -0.15);
+    handPivot.add(thumbBase);
+    const thumbMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0076 * S, 0.0094 * S, 0.050 * S, 10), matSkin);
+    thumbMesh.rotation.x = Math.PI / 2; thumbMesh.position.z = -0.024 * S; thumbBase.add(thumbMesh);
+
+    const handFill = new THREE.PointLight(0xdce6f8, 1.4, 4.5, 1.8);
+    handFill.position.set(-0.22 * S, 0.25 * S, -0.18 * S);
+    handGroup.add(handFill);
+
+    // Feathered projected humanoid floor shadow (follows camera along the floor!)
+    const sc = document.createElement('canvas'); sc.width = 512; sc.height = 512;
+    const sctx = sc.getContext('2d');
+    sctx.filter = 'blur(18px)';
+    sctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+    sctx.beginPath(); sctx.arc(256, 118, 42, 0, Math.PI * 2); sctx.fill();
+    sctx.beginPath(); sctx.ellipse(256, 265, 96, 128, 0, 0, Math.PI * 2); sctx.fill();
+    sctx.beginPath(); sctx.ellipse(144, 295, 28, 86, 0.14, 0, Math.PI * 2); sctx.fill();
+    sctx.beginPath(); sctx.ellipse(368, 295, 28, 86, -0.14, 0, Math.PI * 2); sctx.fill();
+    sctx.filter = 'none';
+    const shadowTex = new THREE.CanvasTexture(sc);
+    const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, opacity: 0, depthWrite: false });
+    const shadowMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 5.4), shadowMat);
+    shadowMesh.rotation.x = -Math.PI / 2;
+    shadowMesh.position.set(0, -2.905, 0);
+    shadowMesh.visible = false;
+    scene.add(shadowMesh);
+
+    const shoulderLocal = new THREE.Vector3(0.36 * S, -0.44 * S, 0.18 * S);
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    const tmpDir = new THREE.Vector3();
+    const tmpHandleW = new THREE.Vector3();
+    const tmpBackW = new THREE.Vector3();
+    const tmpHandleL = new THREE.Vector3();
+    const tmpCurL = new THREE.Vector3();
+
+    const setCurl = (c) => {
+      fingerPivots.forEach(({ base, tipPivot }, idx) => {
+        const k = 0.85 + idx * 0.08;
+        base.rotation.x = -c * 0.78 * k;
+        tipPivot.rotation.x = -c * 0.90 * k;
+      });
+      thumbBase.rotation.y = 0.52 - c * 0.30;
+    };
+
+    const placeHand = (localPos, rx, ry, rz, curl) => {
+      handGroup.position.copy(localPos);
+      handPivot.rotation.set(rx, ry, rz);
+      setCurl(curl);
+      // Connect forearm cleanly from wrist back to right shoulder!
+      armBridge.position.copy(localPos);
+      tmpDir.copy(shoulderLocal).sub(localPos);
+      const len = Math.max(0.25 * S, tmpDir.length());
+      tmpDir.normalize();
+      armBridge.quaternion.setFromUnitVectors(zAxis, tmpDir);
+      sleeveMesh.scale.set(1, 1, len);
+      sleeveMesh.position.z = len * 0.5 + 0.04 * S;
+    };
+
+    const placeHandWithHandle = (idleLocalPos, handleObj, gripWeight, rx, ry, rz, curl) => {
+      if (gripWeight > 0.001 && handleObj) {
+        camera.updateMatrixWorld(true);
+        handleObj.updateWorldMatrix(true, false);
+        handleObj.getWorldPosition(tmpHandleW);
+        // Offset cleanly toward the camera by 0.24 units so palm & fingers wrap the handle WITHOUT clipping the door!
+        tmpBackW.copy(camera.position).sub(tmpHandleW).normalize().multiplyScalar(0.24);
+        tmpHandleW.add(tmpBackW);
+        tmpHandleL.copy(tmpHandleW);
+        camera.worldToLocal(tmpHandleL);
+        tmpCurL.copy(idleLocalPos).lerp(tmpHandleL, gripWeight);
+        // Aim hand forward along the reach vector from shoulder -> handle
+        placeHand(tmpCurL, rx, ry, rz, curl);
+      } else {
+        placeHand(idleLocalPos, rx, ry, rz, curl);
+      }
+    };
+
+    const updateShadow = (px, pz, lookX, lookZ, sway = 0) => {
+      const heading = Math.atan2(lookX - px, lookZ - pz);
+      shadowMesh.position.set(px + Math.sin(heading) * 1.15, -2.905, pz + Math.cos(heading) * 1.15);
+      shadowMesh.rotation.z = -heading + Math.PI + sway * 0.05;
+    };
+
+    return { rigRoot, shadowMesh, shadowMat, placeHand, placeHandWithHandle, updateShadow, S };
+  };
+  const povRig = createPovTransitionRig();
+
+  // Model Mode Architectural Coordinate Grids
+  let modelSelectionBox = null;
+  if (isModelMode) {
+    const floorGrid = new THREE.GridHelper(24, 48, 0x38bdf8, 0x1e293b);
+    floorGrid.position.y = -2.91;
+    floorGrid.material.opacity = 0.28;
+    floorGrid.material.transparent = true;
+    scene.add(floorGrid);
+
+    const deskGrid = new THREE.GridHelper(8.2, 32, 0x7dd3fc, 0x334155);
+    deskGrid.position.set(0, 0.004, 0);
+    deskGrid.scale.set(1, 1, 4.2 / 8.2);
+    deskGrid.material.opacity = 0.42;
+    deskGrid.material.transparent = true;
+    scene.add(deskGrid);
+  }
 
   // Centered Dramatic Architectural Lighting
   const ambient = new THREE.AmbientLight(0x131724, 0.65); scene.add(ambient);
@@ -805,7 +1326,7 @@ export function initAtelierScene({
   lampSpot.shadow.bias = -0.0008; lampSpot.shadow.radius = 3.5;
   scene.add(lampSpot); scene.add(lampSpot.target);
 
-  const sweepLight = new THREE.PointLight(0xb8d4ff, 8.2, 13, 1.45);
+  const sweepLight = new THREE.PointLight(0xb8d4ff, 2.6, 12, 1.6);
   sweepLight.position.set(0, 2.4, 2.2); scene.add(sweepLight);
 
   const rimDir = new THREE.DirectionalLight(0xc7d2fe, 1.15);
@@ -822,12 +1343,14 @@ export function initAtelierScene({
     group.traverse((child) => { if (child.isMesh || child.isLineSegments || child.isSprite) child.layers.set(layer); });
   };
 
-  // Shared PBR Materials
+  // Shared PBR Materials (Dark + Light Mode texture pair for instant smooth switching)
   const brushedBump = createBrushedMetalBump(THREE);
-  const slateTex = createCheckeredSlateTextures(THREE, maxAniso);
-  const tiledFloorTex = createTiledFloorTexture(THREE, maxAniso);
+  const slateTexDark = createCheckeredSlateTextures(THREE, maxAniso, false);
+  const slateTexLight = createCheckeredSlateTextures(THREE, maxAniso, true);
+  const tiledFloorDark = createTiledFloorTexture(THREE, maxAniso, false);
+  const tiledFloorLight = createTiledFloorTexture(THREE, maxAniso, true);
 
-  const matDeskSlate = new THREE.MeshStandardMaterial({ map: slateTex.map, bumpMap: slateTex.bumpMap, bumpScale: 0.007, roughness: 0.5, metalness: 0.2 });
+  const matDeskSlate = new THREE.MeshStandardMaterial({ map: slateTexDark.map, bumpMap: slateTexDark.bumpMap, bumpScale: 0.007, roughness: 0.5, metalness: 0.2 });
   const matAnodizedBlack = new THREE.MeshStandardMaterial({ color: 0x0f1118, bumpMap: brushedBump, bumpScale: 0.003, roughness: 0.34, metalness: 0.72, envMapIntensity: 1.25 });
   const matMatteObsidian = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.72, metalness: 0.12 });
   const matLiquidChrome = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.04, metalness: 1.0, envMapIntensity: 1.85 });
@@ -875,47 +1398,120 @@ export function initAtelierScene({
   const stretcher = new THREE.Mesh(new THREE.BoxGeometry(7.35, 0.065, 0.065), matAnodizedBlack);
   stretcher.position.set(0, -2.28, -1.66); deskGroup.add(stretcher);
 
-  // Plain dark tiled studio room floor
-  const studioFloor = new THREE.Mesh(
-    new THREE.PlaneGeometry(36, 36),
-    new THREE.MeshStandardMaterial({ map: tiledFloorTex, roughness: 0.72, metalness: 0.12 })
-  );
+  // Plain architectural tiled studio floor
+  const matStudioFloor = new THREE.MeshStandardMaterial({ map: tiledFloorDark, roughness: 0.72, metalness: 0.12 });
+  const studioFloor = new THREE.Mesh(new THREE.PlaneGeometry(36, 36), matStudioFloor);
   studioFloor.rotation.x = -Math.PI / 2; studioFloor.position.y = -2.92; studioFloor.receiveShadow = true; scene.add(studioFloor);
 
-  // Minimalist Dark Room Wall + Subtle Flush Architectural Door Directly Behind Desk
+  // Minimalist Room Wall + Subtle Flush Architectural Door Directly Behind Desk
   const wallGroup = new THREE.Group(); wallGroup.position.set(0, 1.2, -4.6); scene.add(wallGroup);
   const matWall = new THREE.MeshStandardMaterial({ color: 0x07080d, roughness: 0.88, metalness: 0.05 });
   const backWall = new THREE.Mesh(new THREE.PlaneGeometry(26, 10), matWall);
   wallGroup.add(backWall);
 
   // Subtle recessed baseboard molding
-  const baseboard = new THREE.Mesh(new THREE.BoxGeometry(26, 0.16, 0.06), matMatteObsidian);
+  const matBaseboard = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.72, metalness: 0.12 });
+  const baseboard = new THREE.Mesh(new THREE.BoxGeometry(26, 0.16, 0.06), matBaseboard);
   baseboard.position.set(0, -4.04, 0.03); wallGroup.add(baseboard);
 
-  // Subtle flush door directly behind center of desk (blends into wall with fine shadow-gap!)
-  const doorShadowGap = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.14, 5.14),
-    new THREE.MeshBasicMaterial({ color: 0x020204 })
-  );
+  // Subtle flush door directly behind center of desk (blends into wall with fine shadow-gap; swings open into Creative Studio!)
+  const matDoorGap = new THREE.MeshBasicMaterial({ color: 0x020204 });
+  const doorShadowGap = new THREE.Mesh(new THREE.PlaneGeometry(2.14, 5.14), matDoorGap);
   doorShadowGap.position.set(0, -1.55, 0.015); wallGroup.add(doorShadowGap);
 
-  const doorPanel = new THREE.Mesh(
-    new THREE.BoxGeometry(2.06, 5.08, 0.04),
-    new THREE.MeshStandardMaterial({ color: 0x08090f, roughness: 0.84, metalness: 0.07 })
-  );
-  doorPanel.position.set(0, -1.55, 0.03); wallGroup.add(doorPanel);
+  // Real 3D Sunlit Creative Studio Vestibule hidden behind the back door (revealed when walking into Creative Studio!)
+  const portalVestibule = new THREE.Group();
+  portalVestibule.position.set(0, -1.55, 0.018);
+  portalVestibule.visible = false;
+  wallGroup.add(portalVestibule);
 
-  // Tiny subtle brushed-chrome flush door lever handle
+  const vLinenMat = new THREE.MeshStandardMaterial({ color: 0xefe9de, emissive: 0xf6efe2, emissiveIntensity: 0.42, roughness: 0.88 });
+  const vOakMat = new THREE.MeshStandardMaterial({ color: 0xd6b489, emissive: 0xb89364, emissiveIntensity: 0.25, roughness: 0.65 });
+  const vDepth = 3.2;
+  const vFloor = new THREE.Mesh(new THREE.PlaneGeometry(2.4, vDepth), vOakMat);
+  vFloor.rotation.x = -Math.PI / 2; vFloor.position.set(0, -2.52, -vDepth / 2); portalVestibule.add(vFloor);
+  const vCeil = new THREE.Mesh(new THREE.PlaneGeometry(2.4, vDepth), vLinenMat);
+  vCeil.rotation.x = Math.PI / 2; vCeil.position.set(0, 2.52, -vDepth / 2); portalVestibule.add(vCeil);
+  const vLeft = new THREE.Mesh(new THREE.PlaneGeometry(vDepth, 5.08), vLinenMat);
+  vLeft.rotation.y = Math.PI / 2; vLeft.position.set(-1.06, 0, -vDepth / 2); portalVestibule.add(vLeft);
+  const vRight = new THREE.Mesh(new THREE.PlaneGeometry(vDepth, 5.08), vLinenMat);
+  vRight.rotation.y = -Math.PI / 2; vRight.position.set(1.06, 0, -vDepth / 2); portalVestibule.add(vRight);
+  const portalGlowMat = new THREE.MeshBasicMaterial({ color: 0xf7f1e5, transparent: true, opacity: 0 });
+  const portalGlowPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 5.15), portalGlowMat);
+  portalGlowPlane.position.set(0, 0, -vDepth); portalVestibule.add(portalGlowPlane);
+
+  const portalSunLight = new THREE.PointLight(0xffe7c2, 0, 12, 1.4);
+  portalSunLight.position.set(0, 0.35, -1.1);
+  portalVestibule.add(portalSunLight);
+
+  const backDoorPivot = new THREE.Group();
+  backDoorPivot.position.set(-1.03, -1.55, 0.03);
+  wallGroup.add(backDoorPivot);
+
+  const matDoorPanel = new THREE.MeshStandardMaterial({ color: 0x08090f, roughness: 0.84, metalness: 0.07 });
+  const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(2.06, 5.08, 0.04), matDoorPanel);
+  doorPanel.position.set(1.03, 0, 0); backDoorPivot.add(doorPanel);
+
+  // Tiny subtle brushed-chrome flush door lever handle (attached to swinging door leaf)
   const doorHandle = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.028, 0.06), matBrushedTitanium);
-  doorHandle.position.set(0.76, -1.75, 0.07); wallGroup.add(doorHandle);
+  doorHandle.position.set(1.79, -0.20, 0.04); backDoorPivot.add(doorHandle);
 
-  // Centered Architectural Cantilever Lamp
+  // Centered Architectural Cantilever Lamp — Clearly Visible in Atelier + Dangling Pull-Chain Switch!
   const lampGroup = new THREE.Group(); lampGroup.position.set(0, 0, -1.84); scene.add(lampGroup);
   const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.055, 32), matAnodizedBlack); lampBase.position.y = 0.028; lampGroup.add(lampBase);
-  const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 2.55, 16), matAnodizedBlack); lampPost.position.set(0, 1.28, -0.05); lampGroup.add(lampPost);
-  const lampBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 1.25, 16), matAnodizedBlack); lampBoom.rotation.x = Math.PI / 2 - 0.18; lampBoom.position.set(0, 2.66, 0.56); lampGroup.add(lampBoom);
-  const lampBar = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.048, 0.11), matAnodizedBlack); lampBar.position.set(0, 2.75, 1.15); lampGroup.add(lampBar);
-  const lampDiffuser = new THREE.Mesh(new THREE.PlaneGeometry(1.32, 0.072), new THREE.MeshBasicMaterial({ color: 0xfff6e8 })); lampDiffuser.rotation.x = Math.PI / 2; lampDiffuser.position.set(0, 2.724, 1.15); lampGroup.add(lampDiffuser);
+  const lampCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.068, 0.04, 20), matBrushedTitanium); lampCollar.position.set(0, 0.075, -0.04); lampGroup.add(lampCollar);
+  const lampPost = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 1.84, 16), matAnodizedBlack); lampPost.position.set(0, 0.96, -0.04); lampGroup.add(lampPost);
+  const lampElbow = new THREE.Mesh(new THREE.SphereGeometry(0.032, 16, 14), matBrushedTitanium); lampElbow.position.set(0, 1.88, -0.04); lampGroup.add(lampElbow);
+  const lampBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.022, 1.22, 16), matAnodizedBlack); lampBoom.rotation.x = Math.PI / 2 - 0.1; lampBoom.position.set(0, 1.94, 0.56); lampGroup.add(lampBoom);
+  const lampBar = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.052, 0.12), matAnodizedBlack); lampBar.position.set(0, 2.0, 1.16); lampGroup.add(lampBar);
+  const lampBarTrim = new THREE.Mesh(new THREE.BoxGeometry(1.49, 0.012, 0.124), matBrushedTitanium); lampBarTrim.position.set(0, 2.026, 1.16); lampGroup.add(lampBarTrim);
+  const lampDiffuserMat = new THREE.MeshBasicMaterial({ color: 0xfff6e8 });
+  const lampDiffuser = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.078), lampDiffuserMat); lampDiffuser.rotation.x = Math.PI / 2; lampDiffuser.position.set(0, 1.972, 1.16); lampGroup.add(lampDiffuser);
+
+  // Dangling Chrome Pull-Chain Light Switch (Toggles Dark <-> Light Workspace Mode!)
+  const switchChainPivot = new THREE.Group();
+  switchChainPivot.position.set(0.56, 1.97, 1.16);
+  lampGroup.add(switchChainPivot);
+
+  const switchSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.014, 0.024, 14), matBrushedTitanium);
+  switchSocket.position.y = -0.01;
+  switchChainPivot.add(switchSocket);
+
+  const switchPullGroup = new THREE.Group();
+  switchChainPivot.add(switchPullGroup);
+
+  const chainCord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.44, 8), matBrushedTitanium);
+  chainCord.position.y = -0.23;
+  switchPullGroup.add(chainCord);
+
+  // Fine metallic pull-chain beads
+  for (let b = 0; b < 10; b++) {
+    const bead = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 8), matLiquidChrome);
+    bead.position.y = -0.05 - b * 0.042;
+    switchPullGroup.add(bead);
+  }
+
+  // Weighted machined chrome pull fob at bottom tip
+  const pullWeight = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.025, 0.092, 18), matLiquidChrome);
+  pullWeight.position.y = -0.49;
+  switchPullGroup.add(pullWeight);
+
+  const switchRingMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8 });
+  const pullRing = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0045, 10, 20), switchRingMat);
+  pullRing.rotation.x = Math.PI / 2;
+  pullRing.position.y = -0.505;
+  switchPullGroup.add(pullRing);
+
+  const switchHitMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.28, 0.64, 0.28),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  switchHitMesh.position.set(0, -0.32, 0);
+  switchHitMesh.userData.skipLowPoly = true;
+  switchChainPivot.add(switchHitMesh);
+
+  // Align spotlight nicely right below the visible lamp head
+  lampSpot.position.set(0.0, 2.38, -0.68);
   enableShadows(lampGroup);
 
   const propsGroup = new THREE.Group(); scene.add(propsGroup);
@@ -930,26 +1526,63 @@ export function initAtelierScene({
   // =========================================================================
   const interactiveMap = new Map();
   const hitMeshes = [];
+  const basePositions = new Map();
+
+  const wireEdgeMat = isModelMode
+    ? new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.36 })
+    : null;
+  const lowPolyClayMat = isModelMode
+    ? new THREE.MeshStandardMaterial({ color: 0x1e2636, roughness: 0.78, metalness: 0.15, flatShading: true })
+    : null;
+
+  const stylizeLowPolyGroup = (group) => {
+    if (!isModelMode) return;
+    const meshes = [];
+    group.traverse((child) => {
+      if (child.isMesh && !child.userData.isOutline && !child.userData.skipLowPoly && child.material?.visible !== false) {
+        meshes.push(child);
+      }
+    });
+    meshes.forEach((m) => {
+      m.material = lowPolyClayMat;
+      try {
+        const edges = new THREE.EdgesGeometry(m.geometry, 26);
+        const line = new THREE.LineSegments(edges, wireEdgeMat);
+        line.userData.isWireframe = true;
+        m.add(line);
+      } catch { /* ignore non-indexed edge errors */ }
+    });
+  };
+
+  if (isModelMode) {
+    stylizeLowPolyGroup(deskGroup);
+    stylizeLowPolyGroup(lampGroup);
+    stylizeLowPolyGroup(propsGroup);
+  }
 
   const registerInteractive = (roomId, group, hitSize, hitOffset, animateFn) => {
-    const outlineMat = attachTrueSilhouetteOutline(group);
+    stylizeLowPolyGroup(group);
+    const outlineMat = isModelMode ? null : attachTrueSilhouetteOutline(group);
     const hitMesh = new THREE.Mesh(new THREE.BoxGeometry(hitSize[0], hitSize[1], hitSize[2]), new THREE.MeshBasicMaterial({ visible: false }));
     hitMesh.position.set(hitOffset[0], hitOffset[1], hitOffset[2]);
     hitMesh.userData.roomId = roomId;
+    hitMesh.userData.skipLowPoly = true;
     group.add(hitMesh);
     hitMeshes.push(hitMesh);
+    basePositions.set(roomId, { x: group.position.x, y: group.position.y, z: group.position.z, rotY: group.rotation.y, scale: 1 });
     interactiveMap.set(roomId, { group, hoverProgress: 0, focusProgress: 0, outlineMat, animateFn });
   };
 
   // =========================================================================
-  // 1. CENTERPIECE: ARCHIVUM Book
+  // 1. CENTERPIECE: ARCHIVUM Book (Zero-Jitter, Zero-Clipping Dual-Faced Page Flip)
   // =========================================================================
   const bookGroup = new THREE.Group(); bookGroup.position.set(0.0, 0, 0.44); scene.add(bookGroup);
   const coverTex = createMonographCoverTexture(THREE, maxAniso);
   const matBookCover = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.56, metalness: 0.12 });
   const leftPageCanvas = createBookPageCanvas(THREE, maxAniso);
   const rightPageCanvas = createBookPageCanvas(THREE, maxAniso);
-  const flipLeafCanvas = createBookPageCanvas(THREE, maxAniso);
+  const flipFrontCanvas = createBookPageCanvas(THREE, maxAniso);
+  const flipBackCanvas = createBookPageCanvas(THREE, maxAniso);
 
   const bookBack = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.032, 1.92), matAnodizedBlack); bookBack.position.y = 0.016; bookGroup.add(bookBack);
   const rightPageBlock = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.11, 1.84), matMatteObsidian); rightPageBlock.position.set(0.02, 0.088, 0); bookGroup.add(rightPageBlock);
@@ -967,16 +1600,46 @@ export function initAtelierScene({
   const leftPageMesh = new THREE.Mesh(leftPageGeo, new THREE.MeshStandardMaterial({ map: leftPageCanvas.texture, roughness: 0.84 }));
   leftPageMesh.position.set(0.76, -0.018, 0); leftPageMesh.userData.skipOutline = true; frontCoverPivot.add(leftPageMesh);
 
-  const bookLeafGeo = new THREE.PlaneGeometry(1.42, 1.82, 24, 1);
-  bookLeafGeo.rotateX(-Math.PI / 2); bookLeafGeo.translate(0.71, 0, 0);
-  const bookLeafBasePos = new Float32Array(bookLeafGeo.attributes.position.array);
-  const bookLeafMesh = new THREE.Mesh(bookLeafGeo, new THREE.MeshStandardMaterial({ map: flipLeafCanvas.texture, roughness: 0.82, side: THREE.DoubleSide }));
-  bookLeafMesh.position.set(-0.71, 0.152, 0); bookLeafMesh.visible = false; bookLeafMesh.userData.skipOutline = true; bookGroup.add(bookLeafMesh);
+  // Dual-faced curved paper leaf positioned strictly above BOTH opened pages (y = 0.176 > 0.168 & 0.145)
+  const bookLeafGroup = new THREE.Group();
+  bookLeafGroup.position.set(-0.72, 0.176, 0);
+  bookLeafGroup.visible = false;
+  bookGroup.add(bookLeafGroup);
+
+  const bookLeafFrontGeo = new THREE.PlaneGeometry(1.42, 1.82, 32, 1);
+  bookLeafFrontGeo.rotateX(-Math.PI / 2); bookLeafFrontGeo.translate(0.71, 0, 0);
+  const bookLeafBasePos = new Float32Array(bookLeafFrontGeo.attributes.position.array);
+  const bookLeafFrontMat = new THREE.MeshStandardMaterial({
+    map: flipFrontCanvas.texture, roughness: 0.82, side: THREE.FrontSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  });
+  const bookLeafFrontMesh = new THREE.Mesh(bookLeafFrontGeo, bookLeafFrontMat);
+  bookLeafFrontMesh.userData.skipOutline = true; bookLeafFrontMesh.renderOrder = 5;
+  bookLeafGroup.add(bookLeafFrontMesh);
+
+  // Back face of the same leaf (un-mirrored UVs so landing left page reads cleanly throughout the turn!)
+  const bookLeafBackGeo = new THREE.PlaneGeometry(1.42, 1.82, 32, 1);
+  bookLeafBackGeo.rotateX(-Math.PI / 2); bookLeafBackGeo.translate(0.71, 0, 0);
+  const backUv = bookLeafBackGeo.attributes.uv;
+  for (let i = 0; i < backUv.count; i++) backUv.setX(i, 1 - backUv.getX(i));
+  backUv.needsUpdate = true;
+  const bookLeafBackMat = new THREE.MeshStandardMaterial({
+    map: flipBackCanvas.texture, roughness: 0.82, side: THREE.BackSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+  });
+  const bookLeafBackMesh = new THREE.Mesh(bookLeafBackGeo, bookLeafBackMat);
+  bookLeafBackMesh.userData.skipOutline = true; bookLeafBackMesh.renderOrder = 5;
+  bookLeafGroup.add(bookLeafBackMesh);
+
+  let curBookLeft = null;
+  let curBookRight = null;
+  let activeBookFlipTween = null;
 
   enableShadows(bookGroup);
   registerInteractive('monograph', bookGroup, [1.66, 0.32, 2.04], [0, 0.16, 0], (h, f) => {
+    const bp = basePositions.get('monograph') || { x: 0 };
     frontCoverPivot.rotation.z = h * 0.14 + f * Math.PI;
-    bookGroup.position.x = f * 0.74;
+    if (!isModelMode) bookGroup.position.x = bp.x + f * 0.74;
   });
 
   // =========================================================================
@@ -994,13 +1657,22 @@ export function initAtelierScene({
   const lidPivot = new THREE.Group(); lidPivot.position.set(0, 0.064, -0.6); lidPivot.rotation.x = -0.2; laptopGroup.add(lidPivot);
   const lidShell = new THREE.Mesh(new THREE.BoxGeometry(1.88, 1.2, 0.034), matAnodizedBlack); lidShell.position.set(0, 0.6, -0.017); lidPivot.add(lidShell);
   const liveScreen = createLiveLaptopScreen(THREE, maxAniso);
-  const screenMat = new THREE.MeshStandardMaterial({ map: liveScreen.texture, emissive: new THREE.Color(0xdbe8ff), emissiveMap: liveScreen.texture, emissiveIntensity: 0.56, roughness: 0.08 });
+  const screenMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(0x06070a),
+    map: liveScreen.texture,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: liveScreen.texture,
+    emissiveIntensity: 0.82,
+    roughness: 0.98,
+    metalness: 0.0,
+    envMapIntensity: 0.02
+  });
   const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 1.1), screenMat); screenMesh.position.set(0, 0.6, 0.004); screenMesh.userData.skipOutline = true; lidPivot.add(screenMesh);
 
   enableShadows(laptopGroup);
   registerInteractive('projects', laptopGroup, [2.0, 1.4, 1.4], [0, 0.65, -0.1], (h, f) => {
     const active = Math.max(h, f);
-    screenMat.emissiveIntensity = 0.56 + active * 0.44;
+    screenMat.emissiveIntensity = 0.78 + active * 0.22;
     lidPivot.rotation.x = -0.2 + h * 0.04 - f * 0.06;
   });
 
@@ -1047,7 +1719,7 @@ export function initAtelierScene({
 
   const frameArtMat = new THREE.MeshStandardMaterial({
     map: frameCanvas.texture, emissive: new THREE.Color(0xdbe6ff), emissiveMap: frameCanvas.texture,
-    emissiveIntensity: 0.46, roughness: 0.14, transparent: true, opacity: 1
+    emissiveIntensity: 0.62, roughness: 0.76, metalness: 0.0, envMapIntensity: 0.1, transparent: true, opacity: 1
   });
   const frameArt = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 1.04), frameArtMat);
   frameArt.position.set(0.0, 0.6, -0.228); frameArt.rotation.x = -0.06; frameArt.userData.skipOutline = true; plaquesGroup.add(frameArt);
@@ -1107,8 +1779,8 @@ export function initAtelierScene({
 
   enableShadows(clipboardGroup);
   registerInteractive('experience', clipboardGroup, [1.26, 0.24, 1.6], [0, 0.12, 0], (h, f, t) => {
-    // Clipboard floats gracefully when clicked!
-    clipboardGroup.position.y = f * 0.28 + (f > 0.2 ? Math.sin(t * 1.8) * 0.014 * f : 0);
+    const bp = basePositions.get('experience') || { y: 0 };
+    if (!isModelMode) clipboardGroup.position.y = bp.y + f * 0.28 + (f > 0.2 ? Math.sin(t * 1.8) * 0.014 * f : 0);
     clipboardGroup.rotation.x = f * 0.22;
     stickyNote.position.x = 0.04 - f * 1.15;
     stickyNote.position.z = 0.08 + f * 0.25;
@@ -1236,17 +1908,18 @@ export function initAtelierScene({
   const updateCardTargets = (t) => {
     const sp = cardsAnim.spread;
     const fl = cardsAnim.float;
-    cardsGroup.position.y = fl * 0.44 + (fl > 0.2 ? Math.sin(t * 2.0) * 0.016 * fl : 0);
-    cardsGroup.rotation.x = fl * 0.34;
+    const bp = basePositions.get('about') || { y: 0 };
+    if (!isModelMode) cardsGroup.position.y = bp.y + fl * 0.36 + (fl > 0.2 ? Math.sin(t * 1.8) * 0.012 * fl : 0);
+    cardsGroup.rotation.x = fl * 0.32;
 
     cardOrder.forEach((meshIdx, stackPos) => {
       if (meshIdx === swappingMeshIdx) return;
       const m = cardMeshes[meshIdx];
       const ro = restOffsets[stackPos] || { x: 0, z: 0, rot: 0 };
-      const targetY = 0.012 + (cardOrder.length - 1 - stackPos) * (0.022 + sp * 0.008);
-      const targetX = ro.x * (1 - sp) + sp * (stackPos * 0.11);
-      const targetZ = ro.z * (1 - sp) + sp * (stackPos * 0.14);
-      const targetRot = ro.rot * (1 - sp) + sp * (-stackPos * 0.05);
+      const targetY = 0.012 + (cardOrder.length - 1 - stackPos) * (0.024 + sp * 0.01);
+      const targetX = ro.x * (1 - sp) + sp * (stackPos * 0.072);
+      const targetZ = ro.z * (1 - sp) + sp * (stackPos * 0.088);
+      const targetRot = ro.rot * (1 - sp) + sp * (-stackPos * 0.036);
       m.position.x += (targetX - m.position.x) * 0.16;
       m.position.y += (targetY - m.position.y) * 0.16;
       m.position.z += (targetZ - m.position.z) * 0.16;
@@ -1262,10 +1935,13 @@ export function initAtelierScene({
     const gsap = window.gsap;
     if (gsap && topMesh) {
       swappingMeshIdx = topIdx;
+      const backStackPos = cardOrder.length - 1;
+      const destX = backStackPos * 0.072;
+      const destZ = backStackPos * 0.088;
       const tl = gsap.timeline({ onComplete: () => { swappingMeshIdx = -1; } });
-      tl.to(topMesh.position, { x: -1.35, y: 0.18, duration: 0.22, ease: 'power2.out' })
-        .to(topMesh.position, { y: 0.012, z: 0.42, duration: 0.16, ease: 'power1.inOut' })
-        .to(topMesh.position, { x: 0.33, y: 0.012, z: 0.42, duration: 0.24, ease: 'power2.inOut' });
+      tl.to(topMesh.position, { x: -1.24, y: 0.16, duration: 0.22, ease: 'power2.out' })
+        .to(topMesh.position, { y: 0.004, z: destZ, duration: 0.16, ease: 'power1.inOut' })
+        .to(topMesh.position, { x: destX, y: 0.012, z: destZ, duration: 0.24, ease: 'power2.inOut' });
     }
     onCardSwap?.(cardOrder[0]);
     return cardOrder[0];
@@ -1329,27 +2005,68 @@ export function initAtelierScene({
 
   enableShadows(drawerGroup);
   registerInteractive('stack', drawerGroup, [3.16, 0.56, 0.75], [0, 0.02, 0.68], (h, f) => {
-    drawerGroup.position.z = DRAWER_CLOSED_Z + h * 0.14 + f * 1.56;
+    const bp = basePositions.get('stack') || { z: DRAWER_CLOSED_Z };
+    if (!isModelMode) drawerGroup.position.z = bp.z + h * 0.14 + f * 1.56;
   });
 
   // =========================================================================
-  // 8. CONTACT ORB (Right side clear of cards; centered in right 50% on focus)
+  // 8. CONTACT ORB (Right side clear of cards; recessed 3D OLED screen on top!)
   // =========================================================================
   const orbGroup = new THREE.Group(); orbGroup.position.set(3.08, 0, 0.88); scene.add(orbGroup);
   const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.41, 0.045, 40), matAnodizedBlack); coaster.position.y = 0.0225; orbGroup.add(coaster);
   const coasterRing = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.015, 12, 40), matLiquidChrome); coasterRing.rotation.x = Math.PI / 2; coasterRing.position.y = 0.046; orbGroup.add(coasterRing);
   const orbSphere = new THREE.Mesh(new THREE.SphereGeometry(0.27, 42, 42), matLiquidChrome); orbSphere.position.y = 0.38; orbGroup.add(orbSphere);
 
+  // Recessed circular 3D OLED display inlaid into the top crown of the chrome orb
+  const orbTopScreen = createOrbTopScreenCanvas(THREE, maxAniso);
+  const orbScreenGroup = new THREE.Group();
+  // Positioned cleanly on top-front crown of the sphere, angled toward the Contact camera
+  orbScreenGroup.position.set(-0.02, 0.21, 0.135);
+  orbScreenGroup.rotation.set(-0.88, -0.14, 0.0);
+  orbSphere.add(orbScreenGroup);
+
+  const orbBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.146, 0.156, 0.032, 36), matAnodizedBlack);
+  orbBezel.rotation.x = Math.PI / 2;
+  orbBezel.userData.skipOutline = true;
+  orbScreenGroup.add(orbBezel);
+
+  const orbBezelRing = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.0085, 12, 36), matBrushedTitanium);
+  orbBezelRing.position.z = 0.015;
+  orbBezelRing.userData.skipOutline = true;
+  orbScreenGroup.add(orbBezelRing);
+
+  const orbScreenMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(0x06070c),
+    map: orbTopScreen.texture,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: orbTopScreen.texture,
+    emissiveIntensity: 0.22,
+    roughness: 0.85,
+    metalness: 0.0,
+    envMapIntensity: 0.06
+  });
+  const orbScreenFace = new THREE.Mesh(new THREE.CircleGeometry(0.138, 36), orbScreenMat);
+  orbScreenFace.position.z = 0.017;
+  orbScreenFace.userData.skipOutline = true;
+  orbScreenGroup.add(orbScreenFace);
+
+  let orbScreenActive = false;
   enableShadows(orbGroup);
-  registerInteractive('contact', orbGroup, [0.92, 0.88, 0.92], [0, 0.4, 0], (h, f, t) => {
+  registerInteractive('contact', orbGroup, [0.92, 0.92, 0.92], [0, 0.42, 0], (h, f, t) => {
     const active = Math.max(h, f);
-    orbSphere.position.y = 0.38 + Math.sin(t * 2.1) * 0.024 + active * 0.12;
+    orbSphere.position.y = 0.38 + Math.sin(t * 2.1) * 0.022 + active * 0.12;
+    const wantOn = f > 0.18;
+    if (wantOn !== orbScreenActive) {
+      orbScreenActive = wantOn;
+      orbTopScreen.draw(wantOn);
+    }
+    orbScreenMat.emissiveIntensity = 0.22 + f * 0.78;
   });
 
   // =========================================================================
-  // 9. COFFEE CUP: Opening Lid + Animated 3D Buzzing Fly!
+  // 9. COFFEE CUP: Opening Lid + Animated 3D Buzzing Fly! (Outer-Left Clear of Stand)
   // =========================================================================
-  const cupGroup = new THREE.Group(); cupGroup.position.set(-2.52, 0, -0.92); scene.add(cupGroup);
+  const cupGroup = new THREE.Group(); cupGroup.position.set(-3.48, 0, -0.10); scene.add(cupGroup);
   const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.024, 28), matBrushedTitanium); saucer.position.y = 0.012; cupGroup.add(saucer);
   const cupBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.125, 0.28, 28), matMatteObsidian); cupBody.position.y = 0.16; cupGroup.add(cupBody);
   const cupRim = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.009, 10, 28), matLiquidChrome); cupRim.rotation.x = Math.PI / 2; cupRim.position.y = 0.3; cupGroup.add(cupRim);
@@ -1398,8 +2115,182 @@ export function initAtelierScene({
     }
   });
 
+  // =========================================================================
+  // 10. CERTIFICATIONS: Architectural Brushed-Chrome Certificate Stand (Left Behind Clipboard)
+  // =========================================================================
+  const certStandGroup = new THREE.Group();
+  certStandGroup.position.set(-2.56, 0, -1.06);
+  certStandGroup.rotation.y = 0.22;
+  scene.add(certStandGroup);
+
+  // Weighted stepped anodized base + chrome inlay bar
+  const certBaseBottom = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.044, 0.36), matAnodizedBlack);
+  certBaseBottom.position.set(0, 0.022, 0.02);
+  certStandGroup.add(certBaseBottom);
+  const certBaseLip = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.016, 0.05), matBrushedTitanium);
+  certBaseLip.position.set(0, 0.052, 0.16);
+  certStandGroup.add(certBaseLip);
+
+  // Twin vertical chrome stand risers & rear angled easel kickstand
+  [-0.28, 0.28].forEach((sx) => {
+    const riser = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.54, 14), matBrushedTitanium);
+    riser.position.set(sx, 0.31, -0.04);
+    riser.rotation.x = -0.22;
+    certStandGroup.add(riser);
+  });
+  const certKickstand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.02), matAnodizedBlack);
+  certKickstand.position.set(0, 0.26, -0.18);
+  certKickstand.rotation.x = 0.36;
+  certStandGroup.add(certKickstand);
+
+  // Tilted Landscape Architectural Certificate Frame
+  const certFramePivot = new THREE.Group();
+  certFramePivot.position.set(0, 0.45, 0.02);
+  certFramePivot.rotation.x = -0.22;
+  certStandGroup.add(certFramePivot);
+
+  const certFrameOuter = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.78, 0.042), matBrushedTitanium);
+  certFramePivot.add(certFrameOuter);
+  const certFrameBack = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.74, 0.02), matMatteObsidian);
+  certFrameBack.position.z = -0.014;
+  certFramePivot.add(certFrameBack);
+
+  const certCanvas = createDynamicCertificateCanvas(THREE, maxAniso);
+  const certFaceMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(0x0a0d12),
+    map: certCanvas.texture,
+    emissive: new THREE.Color(0xffffff),
+    emissiveMap: certCanvas.texture,
+    emissiveIntensity: 0.76,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.06,
+    transparent: true,
+    opacity: 1
+  });
+  const certFaceMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.69), certFaceMat);
+  certFaceMesh.position.z = 0.023;
+  certFaceMesh.userData.skipOutline = true;
+  certFramePivot.add(certFaceMesh);
+
+  enableShadows(certStandGroup);
+  registerInteractive('certifications', certStandGroup, [1.18, 0.96, 0.56], [0, 0.44, 0], (h, f) => {
+    const active = Math.max(h, f);
+    certFaceMat.emissiveIntensity = 0.74 + active * 0.2;
+    certFramePivot.rotation.x = -0.22 + f * 0.07;
+  });
+
+  let lastPreviewCertId = null;
+  const previewCertification = (cert) => {
+    const nextId = cert ? cert.id : '__default__';
+    if (nextId === lastPreviewCertId) return;
+    lastPreviewCertId = nextId;
+    const gsap = window.gsap;
+    if (gsap) {
+      gsap.killTweensOf(certFaceMat);
+      gsap.to(certFaceMat, {
+        opacity: 0, duration: 0.14, ease: 'power1.in',
+        onComplete: () => {
+          certCanvas.draw(cert || null);
+          gsap.to(certFaceMat, { opacity: 1, duration: 0.24, ease: 'power2.out' });
+        }
+      });
+    } else {
+      certCanvas.draw(cert || null);
+    }
+  };
+
+  // =========================================================================
+  // 11. STEALTH MINI 3D SAFE BOX (Tucked in Back-Right Corner — Subtle, Clickable, ZERO Hover Highlight)
+  // =========================================================================
+  const safeGroup = new THREE.Group();
+  safeGroup.position.set(3.54, 0, -1.62);
+  safeGroup.rotation.y = -0.22;
+  safeGroup.scale.set(0.86, 0.86, 0.86);
+  scene.add(safeGroup);
+
+  const matStealthMetal = new THREE.MeshStandardMaterial({
+    color: 0x2a2f3d,
+    roughness: 0.48,
+    metalness: 0.72,
+    envMapIntensity: 0.65
+  });
+
+  // Four low-profile machined feet
+  [[-0.17, -0.13], [0.17, -0.13], [-0.17, 0.13], [0.17, 0.13]].forEach(([fx, fz]) => {
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.018, 12), matMatteObsidian);
+    foot.position.set(fx, 0.009, fz);
+    safeGroup.add(foot);
+  });
+
+  // Heavy anodized obsidian safe chassis
+  const safeBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.30, 0.34), matMatteObsidian);
+  safeBody.position.set(0, 0.168, 0);
+  safeGroup.add(safeBody);
+
+  // Subtle dark-metal door recess trim & armored door plate
+  const safeTrim = new THREE.Mesh(new THREE.BoxGeometry(0.356, 0.236, 0.012), matStealthMetal);
+  safeTrim.position.set(0, 0.168, 0.169);
+  safeGroup.add(safeTrim);
+
+  const safeDoor = new THREE.Mesh(new THREE.BoxGeometry(0.336, 0.216, 0.018), matAnodizedBlack);
+  safeDoor.position.set(0, 0.168, 0.175);
+  safeGroup.add(safeDoor);
+
+  // Right-side twin barrel hinges
+  [0.225, 0.112].forEach((hy) => {
+    const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.042, 12), matStealthMetal);
+    hinge.position.set(0.178, hy, 0.178);
+    safeGroup.add(hinge);
+  });
+
+  // Subtle recessed dark-metal keyhole escutcheon (left-center of door)
+  const lockBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 0.014, 20), matStealthMetal);
+  lockBezel.rotation.x = Math.PI / 2;
+  lockBezel.position.set(-0.042, 0.172, 0.186);
+  safeGroup.add(lockBezel);
+
+  const lockInner = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.015, 18), matMatteObsidian);
+  lockInner.rotation.x = Math.PI / 2;
+  lockInner.position.set(-0.042, 0.172, 0.188);
+  safeGroup.add(lockInner);
+
+  // Keyhole silhouette (tiny dark bore + vertical key slot)
+  const matKeyVoid = new THREE.MeshBasicMaterial({ color: 0x020204 });
+  const keyHoleTop = new THREE.Mesh(new THREE.CircleGeometry(0.011, 14), matKeyVoid);
+  keyHoleTop.position.set(-0.042, 0.18, 0.197);
+  safeGroup.add(keyHoleTop);
+  const keyHoleSlot = new THREE.Mesh(new THREE.PlaneGeometry(0.010, 0.024), matKeyVoid);
+  keyHoleSlot.position.set(-0.042, 0.164, 0.197);
+  safeGroup.add(keyHoleSlot);
+
+  // Subtle dark-metal safe lever handle (right side of door)
+  const safeHandlePivot = new THREE.Group();
+  safeHandlePivot.position.set(0.088, 0.172, 0.188);
+  safeGroup.add(safeHandlePivot);
+  const handleHub = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.018, 14), matStealthMetal);
+  handleHub.rotation.x = Math.PI / 2;
+  safeHandlePivot.add(handleHub);
+  const handleArm = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.012, 0.012), matStealthMetal);
+  handleArm.position.set(0.022, 0, 0.01);
+  safeHandlePivot.add(handleArm);
+
+  enableShadows(safeGroup);
+  if (isModelMode) stylizeLowPolyGroup(safeGroup);
+
+  // Invisible click-only hit volume (NOT in hitMeshes, so ZERO hover highlight/veil/pin!)
+  const safeHitMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.52, 0.42, 0.46),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  safeHitMesh.position.set(0, 0.18, 0.04);
+  safeHitMesh.userData.skipLowPoly = true;
+  safeGroup.add(safeHitMesh);
+
   // Hover-Only Labels (Zero dash, Zero numbers)
   const pinElements = new Map();
+  let switchPinEl = null;
+  const switchAnchor = new THREE.Vector3(0.56, 1.32, -0.68);
   if (pinsLayerEl) {
     pinsLayerEl.innerHTML = '';
     ATELIER_ROOMS.forEach((room) => {
@@ -1409,10 +2300,120 @@ export function initAtelierScene({
       pinsLayerEl.appendChild(btn);
       pinElements.set(room.id, { el: btn, anchor: new THREE.Vector3(...room.pinOffset) });
     });
+    switchPinEl = document.createElement('button');
+    switchPinEl.type = 'button'; switchPinEl.className = 'atelier-pin';
+    switchPinEl.innerHTML = `<span class="atelier-pin-label">Light Mode</span>`;
+    pinsLayerEl.appendChild(switchPinEl);
   }
 
   // =========================================================================
-  // Raycasting, Drag Carousel & Choreographed Open / Close Timelines
+  // Dark <-> Light Workspace Theme Controller + Dangling Pull-Switch Physics
+  // =========================================================================
+  let isLightMode = initialTheme === 'light';
+  let isSwitchHovered = false;
+  let isPullingSwitch = false;
+  const switchSway = { amp: 0, phase: 0 };
+  const themeMix = { val: isLightMode ? 1 : 0 };
+
+  const darkCol = {
+    fog: new THREE.Color(0x050608),
+    ambient: new THREE.Color(0x131724),
+    wall: new THREE.Color(0x07080d),
+    door: new THREE.Color(0x08090f),
+    doorGap: new THREE.Color(0x020204),
+    baseboard: new THREE.Color(0x0b0c10),
+    diffuser: new THREE.Color(0xfff6e8),
+    ring: new THREE.Color(0xfff0c8),
+    veil: new THREE.Color(0x040509),
+    outline: new THREE.Color(0xeef4ff)
+  };
+  const lightCol = {
+    fog: new THREE.Color(0xe6eaf2),
+    ambient: new THREE.Color(0xf6f8fc),
+    wall: new THREE.Color(0xedf0f6),
+    door: new THREE.Color(0xe2e6f0),
+    doorGap: new THREE.Color(0xc5cddb),
+    baseboard: new THREE.Color(0xd2d8e4),
+    diffuser: new THREE.Color(0xdbe2ee),
+    ring: new THREE.Color(0x38bdf8),
+    veil: new THREE.Color(0xdbe1ec),
+    outline: new THREE.Color(0x0f172a)
+  };
+
+  const applyThemeMix = () => {
+    const v = themeMix.val;
+    if (!isModelMode) {
+      scene.fog.color.copy(darkCol.fog).lerp(lightCol.fog, v);
+      scene.fog.density = 0.036 - v * 0.017;
+      ambient.color.copy(darkCol.ambient).lerp(lightCol.ambient, v);
+      ambient.intensity = 0.65 + v * 1.45;
+      sweepLight.intensity = 2.6 - v * 1.1;
+      rimDir.intensity = 1.15 + v * 1.05;
+      matWall.color.copy(darkCol.wall).lerp(lightCol.wall, v);
+      matDoorPanel.color.copy(darkCol.door).lerp(lightCol.door, v);
+      matDoorGap.color.copy(darkCol.doorGap).lerp(lightCol.doorGap, v);
+      matBaseboard.color.copy(darkCol.baseboard).lerp(lightCol.baseboard, v);
+      lampDiffuserMat.color.copy(darkCol.diffuser).lerp(lightCol.diffuser, v);
+      switchRingMat.color.copy(darkCol.ring).lerp(lightCol.ring, v);
+      veilMat.color.copy(darkCol.veil).lerp(lightCol.veil, v);
+      renderer.toneMappingExposure = 1.24 - v * 0.14;
+      interactiveMap.forEach((entry) => {
+        if (entry.outlineMat) entry.outlineMat.color.copy(darkCol.outline).lerp(lightCol.outline, v);
+      });
+    }
+  };
+
+  const setLightMode = (light, animate = true) => {
+    isLightMode = Boolean(light);
+    if (switchPinEl) {
+      const lbl = switchPinEl.querySelector('.atelier-pin-label');
+      if (lbl) lbl.textContent = isLightMode ? 'Dark Mode' : 'Light Mode';
+    }
+    if (!isModelMode) {
+      matDeskSlate.map = isLightMode ? slateTexLight.map : slateTexDark.map;
+      matDeskSlate.needsUpdate = true;
+      matStudioFloor.map = isLightMode ? tiledFloorLight : tiledFloorDark;
+      matStudioFloor.needsUpdate = true;
+      renderer.shadowMap.needsUpdate = true;
+    }
+    const target = isLightMode ? 1 : 0;
+    if (animate && window.gsap) {
+      window.gsap.killTweensOf(themeMix);
+      window.gsap.to(themeMix, { val: target, duration: 0.62, ease: 'power2.inOut', onUpdate: applyThemeMix });
+    } else {
+      themeMix.val = target;
+      applyThemeMix();
+    }
+    onThemeChange?.(isLightMode ? 'light' : 'dark');
+  };
+
+  const pullLightSwitch = () => {
+    if (isPullingSwitch || isModelMode) return;
+    isPullingSwitch = true;
+    const gsap = window.gsap;
+    if (gsap) {
+      gsap.killTweensOf(switchPullGroup.position);
+      gsap.killTweensOf(switchSway);
+      const tl = gsap.timeline({ onComplete: () => { isPullingSwitch = false; } });
+      tl.to(switchPullGroup.position, {
+        y: -0.24, duration: 0.15, ease: 'power2.out',
+        onComplete: () => setLightMode(!isLightMode, true)
+      }).to(switchPullGroup.position, {
+        y: 0, duration: 0.34, ease: 'back.out(2.4)'
+      });
+      switchSway.amp = 0.22;
+      switchSway.phase = 0;
+      gsap.to(switchSway, { amp: 0, duration: 1.9, ease: 'power2.out' });
+    } else {
+      setLightMode(!isLightMode, false);
+      isPullingSwitch = false;
+    }
+  };
+
+  if (isLightMode) setLightMode(true, false);
+
+  // =========================================================================
+  // Raycasting, Drag Carousel, Model Mode Orbit/Drag & Choreographed Timelines
   // =========================================================================
   const raycaster = new THREE.Raycaster();
   const pointerNDC = new THREE.Vector2(-10, -10);
@@ -1421,9 +2422,176 @@ export function initAtelierScene({
   let hoveredDrawerCard = null;
   let externalHoverId = null;
   let focusedRoomId = null;
+  let selectedModelId = null;
   let isTransitioning = false;
   let isPaused = false;
   let rafId = null;
+
+  // Model Mode Orbit / Pan / Drag-on-Desk State
+  const modelOrbit = {
+    isOrbiting: false,
+    isPanning: false,
+    isDraggingObj: false,
+    dragRoomId: null,
+    dragPlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+    dragOffset: new THREE.Vector3(),
+    dragIntersect: new THREE.Vector3(),
+    lastX: 0,
+    lastY: 0,
+    downX: 0,
+    downY: 0,
+    spherical: new THREE.Spherical()
+  };
+
+  const syncOrbitFromCamera = () => {
+    const offset = camera.position.clone().sub(lookTarget);
+    modelOrbit.spherical.setFromVector3(offset);
+  };
+  syncOrbitFromCamera();
+
+  const updateSelectionBox = () => {
+    if (!isModelMode) return;
+    if (modelSelectionBox) {
+      scene.remove(modelSelectionBox);
+      modelSelectionBox.geometry?.dispose?.();
+      modelSelectionBox = null;
+    }
+    if (selectedModelId && interactiveMap.has(selectedModelId)) {
+      const grp = interactiveMap.get(selectedModelId).group;
+      modelSelectionBox = new THREE.BoxHelper(grp, 0x38bdf8);
+      scene.add(modelSelectionBox);
+    }
+  };
+
+  const selectModelObject = (roomId) => {
+    if (!isModelMode) return;
+    selectedModelId = roomId || null;
+    updateSelectionBox();
+    onModelSelect?.(selectedModelId);
+  };
+
+  const emitObjectTransform = (roomId) => {
+    const entry = interactiveMap.get(roomId);
+    if (!entry || !onLayoutChange) return;
+    const bp = basePositions.get(roomId) || { x: 0, y: 0, z: 0, rotY: 0, scale: 1 };
+    bp.x = Number(entry.group.position.x.toFixed(3));
+    bp.y = Number(entry.group.position.y.toFixed(3));
+    bp.z = Number(entry.group.position.z.toFixed(3));
+    bp.rotY = Number(entry.group.rotation.y.toFixed(3));
+    bp.scale = Number(entry.group.scale.x.toFixed(3));
+    basePositions.set(roomId, bp);
+    onLayoutChange({
+      type: 'object',
+      roomId,
+      transform: { ...bp }
+    });
+  };
+
+  const getRoomCamera = (roomId) => {
+    const room = ATELIER_ROOMS.find((r) => r.id === roomId);
+    if (!room) return null;
+    const override = liveLayout?.roomCameras?.[roomId];
+    return {
+      pos: override?.pos || room.cameraPos,
+      target: override?.target || room.cameraTarget
+    };
+  };
+
+  const rebuildCreativeSlides = (items) => {
+    const list = items || [];
+    while (carouselRing.children.length > 0) {
+      const ch = carouselRing.children[0];
+      ch.geometry?.dispose?.();
+      ch.material?.map?.dispose?.();
+      ch.material?.dispose?.();
+      carouselRing.remove(ch);
+    }
+    const count = Math.max(list.length, 1);
+    list.forEach((item, i) => {
+      const angle = (i / count) * Math.PI * 2;
+      const slideTex = createCreativeSlideTexture(THREE, maxAniso, item, i);
+      const slideMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.56, 0.38),
+        new THREE.MeshBasicMaterial({ map: slideTex, transparent: true, opacity: 0.92, blending: THREE.NormalBlending, side: THREE.DoubleSide })
+      );
+      slideMesh.position.set(Math.sin(angle) * carouselRadius, 0.06, Math.cos(angle) * carouselRadius);
+      slideMesh.rotation.y = angle;
+      slideMesh.userData.skipOutline = true;
+      carouselRing.add(slideMesh);
+    });
+  };
+
+  const applySceneLayout = (nextLayout) => {
+    if (!nextLayout) return;
+    liveLayout = JSON.parse(JSON.stringify(nextLayout));
+
+    if (nextLayout.overviewCamera) {
+      const ov = nextLayout.overviewCamera;
+      if (Array.isArray(ov.pos) && ov.pos.length === 3) {
+        overviewCamPos.x = ov.pos[0]; overviewCamPos.y = ov.pos[1]; overviewCamPos.z = ov.pos[2];
+      }
+      if (Array.isArray(ov.target) && ov.target.length === 3) {
+        overviewCamTarget.x = ov.target[0]; overviewCamTarget.y = ov.target[1]; overviewCamTarget.z = ov.target[2];
+      }
+      if (ov.fov && camera.fov !== ov.fov) {
+        camera.fov = Number(ov.fov) || 36;
+        camera.updateProjectionMatrix();
+      }
+      if (!focusedRoomId && !isModelMode) {
+        camera.position.set(overviewCamPos.x, overviewCamPos.y, overviewCamPos.z);
+        lookTarget.set(overviewCamTarget.x, overviewCamTarget.y, overviewCamTarget.z);
+      }
+    }
+
+    if (nextLayout.objects) {
+      Object.entries(nextLayout.objects).forEach(([roomId, cfg]) => {
+        const entry = interactiveMap.get(roomId);
+        if (!entry || !cfg) return;
+        const g = entry.group;
+        if (typeof cfg.x === 'number') g.position.x = cfg.x;
+        if (typeof cfg.y === 'number') g.position.y = cfg.y;
+        if (typeof cfg.z === 'number') g.position.z = cfg.z;
+        if (typeof cfg.rotY === 'number') g.rotation.y = cfg.rotY;
+        const sc = typeof cfg.scale === 'number' ? Math.max(0.35, Math.min(2.5, cfg.scale)) : 1;
+        g.scale.set(sc, sc, sc);
+        g.visible = cfg.visible !== false;
+        basePositions.set(roomId, { x: g.position.x, y: g.position.y, z: g.position.z, rotY: g.rotation.y, scale: sc });
+
+        const pin = pinElements.get(roomId);
+        if (pin) {
+          pin.anchor.set(g.position.x, g.position.y + (roomId === 'projects' ? 1.56 : roomId === 'achievements' ? 1.32 : roomId === 'stack' ? -0.34 : 0.64), g.position.z);
+          if (cfg.label) {
+            const lbl = pin.el.querySelector('.atelier-pin-label');
+            if (lbl) lbl.textContent = cfg.label;
+          }
+          pin.el.style.display = g.visible ? '' : 'none';
+        }
+      });
+      if (modelSelectionBox) modelSelectionBox.update();
+      renderer.shadowMap.needsUpdate = true;
+    }
+
+    if (nextLayout.theme?.deskTone && !isModelMode) {
+      try { matDeskSlate.color.set(nextLayout.theme.deskTone).offsetHSL(0, 0, 0.35); } catch {}
+    }
+  };
+
+  const updatePortfolioData = (nextData) => {
+    if (!nextData) return;
+    liveData = nextData;
+    if (nextData.experience?.[0]) {
+      currentClipExp = nextData.experience[0];
+      currentClipIdx = 0;
+      clipPageCanvas.draw(currentClipExp, 0, nextData.experience.length);
+    }
+    rebuildCreativeSlides(nextData.creativeShowcase || []);
+    if (focusedRoomId === 'projects' && nextData.projects?.[0]) {
+      liveScreen.setProject(nextData.projects[0]);
+      liveScreen.render(clock.getElapsedTime());
+    }
+  };
+
+  if (liveLayout) applySceneLayout(liveLayout);
 
   const updateHoverState = (nextId) => {
     if (hoveredRoomId === nextId) return;
@@ -1435,102 +2603,265 @@ export function initAtelierScene({
 
   function setExternalHover(roomId) { externalHoverId = roomId; updateHoverState(roomId); }
 
+  const getPointerNDC = (e) => {
+    const rect = renderer.domElement.getBoundingClientRect();
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+    return { nx, ny };
+  };
+
   let pointerDirty = false;
+  const onContextMenu = (e) => { if (isModelMode) e.preventDefault(); };
+
   const onPointerDown = (e) => {
+    if (isPaused) return;
+    const { nx, ny } = getPointerNDC(e);
+    pointerNDC.set(nx, ny);
+
+    if (isModelMode) {
+      modelOrbit.lastX = e.clientX;
+      modelOrbit.lastY = e.clientY;
+      modelOrbit.downX = e.clientX;
+      modelOrbit.downY = e.clientY;
+
+      if (e.button === 2 || e.shiftKey) {
+        modelOrbit.isPanning = true;
+        renderer.domElement.style.cursor = 'move';
+        return;
+      }
+
+      raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(hitMeshes, false);
+      if (hits.length) {
+        const rid = hits[0].object.userData.roomId;
+        selectModelObject(rid);
+        const grp = interactiveMap.get(rid)?.group;
+        if (grp) {
+          modelOrbit.isDraggingObj = true;
+          modelOrbit.dragRoomId = rid;
+          modelOrbit.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), grp.position);
+          if (raycaster.ray.intersectPlane(modelOrbit.dragPlane, modelOrbit.dragIntersect)) {
+            modelOrbit.dragOffset.copy(grp.position).sub(modelOrbit.dragIntersect);
+          }
+          renderer.domElement.style.cursor = 'grabbing';
+          return;
+        }
+      }
+
+      modelOrbit.isOrbiting = true;
+      syncOrbitFromCamera();
+      renderer.domElement.style.cursor = 'grabbing';
+      return;
+    }
+
     if (focusedRoomId === 'creative') {
       isDraggingCarousel = true; dragStartX = e.clientX; dragStartAngle = carouselAngle;
       renderer.domElement.style.cursor = 'grabbing';
     }
   };
+
   const onPointerUp = () => {
+    if (isModelMode) {
+      if (modelOrbit.isDraggingObj && modelOrbit.dragRoomId) {
+        emitObjectTransform(modelOrbit.dragRoomId);
+      }
+      modelOrbit.isOrbiting = false;
+      modelOrbit.isPanning = false;
+      modelOrbit.isDraggingObj = false;
+      modelOrbit.dragRoomId = null;
+      renderer.domElement.style.cursor = 'default';
+      return;
+    }
     if (isDraggingCarousel) {
       isDraggingCarousel = false;
       renderer.domElement.style.cursor = focusedRoomId === 'creative' ? 'grab' : 'default';
     }
   };
+
   const onPointerMove = (e) => {
     if (isPaused) return;
+    const { nx, ny } = getPointerNDC(e);
+    pointerNDC.set(nx, ny); pointerNorm.x = nx; pointerNorm.y = ny;
+
+    if (isModelMode) {
+      const dx = e.clientX - modelOrbit.lastX;
+      const dy = e.clientY - modelOrbit.lastY;
+      modelOrbit.lastX = e.clientX;
+      modelOrbit.lastY = e.clientY;
+
+      if (modelOrbit.isDraggingObj && modelOrbit.dragRoomId) {
+        raycaster.setFromCamera(pointerNDC, camera);
+        if (raycaster.ray.intersectPlane(modelOrbit.dragPlane, modelOrbit.dragIntersect)) {
+          const grp = interactiveMap.get(modelOrbit.dragRoomId)?.group;
+          if (grp) {
+            const nextX = Math.max(-3.9, Math.min(3.9, modelOrbit.dragIntersect.x + modelOrbit.dragOffset.x));
+            const nextZ = Math.max(-1.95, Math.min(2.15, modelOrbit.dragIntersect.z + modelOrbit.dragOffset.z));
+            grp.position.x = nextX;
+            grp.position.z = nextZ;
+            if (modelSelectionBox) modelSelectionBox.update();
+            emitObjectTransform(modelOrbit.dragRoomId);
+          }
+        }
+        return;
+      }
+
+      if (modelOrbit.isOrbiting) {
+        modelOrbit.spherical.theta -= dx * 0.007;
+        modelOrbit.spherical.phi = Math.max(0.18, Math.min(Math.PI * 0.48, modelOrbit.spherical.phi - dy * 0.007));
+        const offset = new THREE.Vector3().setFromSpherical(modelOrbit.spherical);
+        camera.position.copy(lookTarget).add(offset);
+        camera.lookAt(lookTarget);
+        return;
+      }
+
+      if (modelOrbit.isPanning) {
+        const panSpeed = modelOrbit.spherical.radius * 0.0014;
+        const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+        const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+        const delta = right.multiplyScalar(-dx * panSpeed).add(up.multiplyScalar(dy * panSpeed));
+        camera.position.add(delta);
+        lookTarget.add(delta);
+        camera.lookAt(lookTarget);
+        return;
+      }
+      return;
+    }
+
     if (isDraggingCarousel && focusedRoomId === 'creative') {
       carouselAngle = dragStartAngle + (e.clientX - dragStartX) * 0.008;
       return;
     }
-    const rect = renderer.domElement.getBoundingClientRect();
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-    pointerNDC.set(nx, ny); pointerNorm.x = nx; pointerNorm.y = ny;
-    pointerDirty = true;
+    if (!isTouchDevice) pointerDirty = true;
   };
 
-  const onPointerClick = () => {
+  const onWheel = (e) => {
+    if (!isModelMode || isPaused) return;
+    e.preventDefault();
+    syncOrbitFromCamera();
+    modelOrbit.spherical.radius = Math.max(2.0, Math.min(18.0, modelOrbit.spherical.radius * (1 + e.deltaY * 0.001)));
+    const offset = new THREE.Vector3().setFromSpherical(modelOrbit.spherical);
+    camera.position.copy(lookTarget).add(offset);
+    camera.lookAt(lookTarget);
+  };
+
+  const onPointerClick = (e) => {
     if (isPaused || isTransitioning) return;
-    if (focusedRoomId === 'about') {
+    if (isModelMode) {
+      const moved = Math.hypot(e.clientX - modelOrbit.downX, e.clientY - modelOrbit.downY);
+      if (moved > 5) return;
+      const { nx, ny } = getPointerNDC(e);
+      pointerNDC.set(nx, ny);
       raycaster.setFromCamera(pointerNDC, camera);
+      const hits = raycaster.intersectObjects(hitMeshes, false);
+      selectModelObject(hits.length ? hits[0].object.userData.roomId : null);
+      return;
+    }
+
+    const { nx, ny } = getPointerNDC(e);
+    pointerNDC.set(nx, ny);
+    raycaster.setFromCamera(pointerNDC, camera);
+
+    if (focusedRoomId === 'about') {
       const hits = raycaster.intersectObjects(hitMeshes, false);
       if (hits.length && hits[0].object.userData.roomId === 'about') swapIdentityCard();
       return;
     }
     if (focusedRoomId === 'contact') {
-      raycaster.setFromCamera(pointerNDC, camera);
       const hits = raycaster.intersectObjects(hitMeshes, false);
       if (hits.length && hits[0].object.userData.roomId === 'contact') {
-        window.location.href = portfolioData?.contact?.email || 'mailto:ricksmer.cabatingan@cit.edu';
+        window.location.href = liveData?.contact?.email || 'mailto:ricksmer.cabatingan@cit.edu';
       }
       return;
     }
-    if (focusedRoomId || !hoveredRoomId) return;
-    focusRoom(hoveredRoomId);
+    if (focusedRoomId) return;
+
+    // Dangling Lamp Pull-Chain Light Switch click check (pulls down & toggles Dark/Light Mode!)
+    const swHits = raycaster.intersectObject(switchHitMesh, false);
+    if (swHits.length) {
+      pullLightSwitch();
+      return;
+    }
+
+    // Stealth 3D Safe Box click check (triggers password prompt — no hover highlight!)
+    if (onSafeClick) {
+      const safeHits = raycaster.intersectObject(safeHitMesh, false);
+      if (safeHits.length) {
+        if (window.gsap) {
+          window.gsap.fromTo(safeHandlePivot.rotation, { z: 0 }, { z: -0.45, duration: 0.16, yoyo: true, repeat: 1, ease: 'power2.inOut' });
+        }
+        onSafeClick();
+        return;
+      }
+    }
+
+    // On touch devices, raycast directly on tap so mobile landscape needs no hover!
+    let targetRoom = hoveredRoomId;
+    if (!targetRoom) {
+      const hits = raycaster.intersectObjects(hitMeshes, false);
+      if (hits.length) targetRoom = hits[0].object.userData.roomId;
+    }
+    if (targetRoom) focusRoom(targetRoom);
   };
 
+  renderer.domElement.addEventListener('contextmenu', onContextMenu);
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointerup', onPointerUp);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
   renderer.domElement.addEventListener('click', onPointerClick);
 
   function focusRoom(roomId) {
-    const room = ATELIER_ROOMS.find((r) => r.id === roomId);
-    if (!room) return;
+    if (isModelMode) {
+      selectModelObject(roomId);
+      const cam = getRoomCamera(roomId);
+      if (cam && window.gsap) {
+        window.gsap.to(camera.position, { x: cam.pos[0], y: cam.pos[1], z: cam.pos[2], duration: 0.6, ease: 'power2.inOut', onUpdate: () => camera.lookAt(lookTarget), onComplete: syncOrbitFromCamera });
+        window.gsap.to(lookTarget, { x: cam.target[0], y: cam.target[1], z: cam.target[2], duration: 0.6, ease: 'power2.inOut' });
+      }
+      return;
+    }
+    const cam = getRoomCamera(roomId);
+    if (!cam) return;
     focusedRoomId = roomId;
     isTransitioning = true;
     renderer.domElement.style.cursor = roomId === 'creative' ? 'grab' : (roomId === 'about' || roomId === 'contact') ? 'pointer' : 'default';
     if (pinsLayerEl) pinsLayerEl.classList.add('is-hidden');
-    if (orbPromptEl) orbPromptEl.classList.toggle('is-visible', roomId === 'contact');
+    if (orbPromptEl) orbPromptEl.classList.remove('is-visible');
 
+    const orbRestX = basePositions.get('contact')?.x ?? 3.08;
     const gsap = window.gsap;
     if (gsap) {
       gsap.killTweensOf(camera.position); gsap.killTweensOf(lookTarget);
       gsap.killTweensOf(orbGroup.position); gsap.killTweensOf(penAnim);
       gsap.killTweensOf(cardsAnim); gsap.killTweensOf(coffeeAnim);
 
-      // Identity Cards: move orb aside FIRST, THEN float & spread cards!
       if (roomId === 'about') {
         const tl = gsap.timeline();
-        tl.to(orbGroup.position, { x: 4.55, duration: 0.42, ease: 'power2.inOut' })
+        tl.to(orbGroup.position, { x: orbRestX + 1.47, duration: 0.42, ease: 'power2.inOut' })
           .to(cardsAnim, { float: 1, spread: 1, duration: 0.5, ease: 'power3.out' }, '-=0.14');
       } else {
-        gsap.to(orbGroup.position, { x: 3.08, duration: 0.55, ease: 'power2.out' });
+        gsap.to(orbGroup.position, { x: orbRestX, duration: 0.55, ease: 'power2.out' });
       }
 
-      // Digital Pen: settle horizontally FIRST, THEN project carousel!
       if (roomId === 'creative') {
         const tl = gsap.timeline();
         tl.to(penAnim, { lift: 1, duration: 0.54, ease: 'power3.out' })
           .to(penAnim, { proj: 1, duration: 0.44, ease: 'back.out(1.2)' });
       }
 
-      // Coffee Cup: open lid FIRST, THEN fly emerges and buzzes!
       if (roomId === 'coffee') {
         const tl = gsap.timeline();
         tl.to(coffeeAnim, { lid: 1, duration: 0.42, ease: 'power2.out' })
           .to(coffeeAnim, { fly: 1, duration: 0.48, ease: 'power2.out' }, '-=0.1');
       }
 
-      gsap.to(camera.position, { x: room.cameraPos[0], y: room.cameraPos[1], z: room.cameraPos[2], duration: 0.78, ease: 'power3.inOut' });
+      gsap.to(camera.position, { x: cam.pos[0], y: cam.pos[1], z: cam.pos[2], duration: 0.78, ease: 'power3.inOut' });
       gsap.to(lookTarget, {
-        x: room.cameraTarget[0], y: room.cameraTarget[1], z: room.cameraTarget[2], duration: 0.78, ease: 'power3.inOut',
+        x: cam.target[0], y: cam.target[1], z: cam.target[2], duration: 0.78, ease: 'power3.inOut',
         onComplete: () => { isTransitioning = false; }
       });
     } else {
-      camera.position.set(...room.cameraPos); lookTarget.set(...room.cameraTarget); isTransitioning = false;
+      camera.position.set(...cam.pos); lookTarget.set(...cam.target); isTransitioning = false;
     }
     onSelectRoom?.(roomId);
   }
@@ -1542,82 +2873,133 @@ export function initAtelierScene({
     isTransitioning = true;
     liveScreen.setProject(null);
     previewAchievement(null);
+    previewCertification(null);
     if (pinsLayerEl) pinsLayerEl.classList.remove('is-hidden');
     if (orbPromptEl) orbPromptEl.classList.remove('is-visible');
 
+    const orbRestX = basePositions.get('contact')?.x ?? 3.08;
     const gsap = window.gsap;
     if (gsap) {
       gsap.killTweensOf(camera.position); gsap.killTweensOf(lookTarget);
       gsap.killTweensOf(orbGroup.position); gsap.killTweensOf(penAnim);
       gsap.killTweensOf(cardsAnim); gsap.killTweensOf(coffeeAnim);
 
-      // Identity close: fold cards back into neat stack FIRST, THEN orb returns!
       if (prevRoom === 'about') {
         const tl = gsap.timeline();
         tl.to(cardsAnim, { spread: 0, float: 0, duration: 0.44, ease: 'power2.inOut' })
-          .to(orbGroup.position, { x: 3.08, duration: 0.48, ease: 'power2.out' });
+          .to(orbGroup.position, { x: orbRestX, duration: 0.48, ease: 'power2.out' });
       } else {
         cardsAnim.spread = 0; cardsAnim.float = 0;
-        gsap.to(orbGroup.position, { x: 3.08, duration: 0.55, ease: 'power2.out' });
+        gsap.to(orbGroup.position, { x: orbRestX, duration: 0.55, ease: 'power2.out' });
       }
 
-      // Digital Pen close: deproject cards FIRST, THEN pen lowers!
       if (prevRoom === 'creative') {
         const tl = gsap.timeline();
         tl.to(penAnim, { proj: 0, duration: 0.3, ease: 'power2.in' })
           .to(penAnim, { lift: 0, duration: 0.46, ease: 'power2.inOut' });
       } else { penAnim.proj = 0; penAnim.lift = 0; }
 
-      // Coffee Cup close: fly zips back inside FIRST, THEN lid closes!
       if (prevRoom === 'coffee') {
         const tl = gsap.timeline();
         tl.to(coffeeAnim, { fly: 0, duration: 0.34, ease: 'power2.in' })
           .to(coffeeAnim, { lid: 0, duration: 0.38, ease: 'power2.inOut' });
       } else { coffeeAnim.fly = 0; coffeeAnim.lid = 0; }
 
-      gsap.to(camera.position, { x: DEFAULT_CAMERA_POS.x, y: DEFAULT_CAMERA_POS.y, z: DEFAULT_CAMERA_POS.z, duration: 0.72, ease: 'power3.out' });
+      gsap.to(camera.position, { x: overviewCamPos.x, y: overviewCamPos.y, z: overviewCamPos.z, duration: 0.72, ease: 'power3.out' });
       gsap.to(lookTarget, {
-        x: DEFAULT_CAMERA_TARGET.x, y: DEFAULT_CAMERA_TARGET.y, z: DEFAULT_CAMERA_TARGET.z, duration: 0.72, ease: 'power3.out',
-        onComplete: () => { isTransitioning = false; }
+        x: overviewCamTarget.x, y: overviewCamTarget.y, z: overviewCamTarget.z, duration: 0.72, ease: 'power3.out',
+        onComplete: () => { isTransitioning = false; syncOrbitFromCamera(); }
       });
     } else {
-      camera.position.set(DEFAULT_CAMERA_POS.x, DEFAULT_CAMERA_POS.y, DEFAULT_CAMERA_POS.z);
-      lookTarget.set(DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z);
+      camera.position.set(overviewCamPos.x, overviewCamPos.y, overviewCamPos.z);
+      lookTarget.set(overviewCamTarget.x, overviewCamTarget.y, overviewCamTarget.z);
       isTransitioning = false;
+      syncOrbitFromCamera();
     }
   }
 
-  // Real Paper-Curl Book Flip
+  // Silky-Smooth Dual-Faced Paper-Curl Book Flip (Zero Jitter, Zero Clipping!)
   const setBookSpread = (leftData, rightData, direction = 1, instant = false) => {
     const gsap = window.gsap;
-    if (!gsap || instant) { leftPageCanvas.draw(leftData); rightPageCanvas.draw(rightData); return; }
-    flipLeafCanvas.draw(direction > 0 ? rightData : leftData);
-    bookLeafMesh.visible = true;
-    const state = { p: direction > 0 ? 0 : 1 };
-    const posAttr = bookLeafGeo.attributes.position;
+    const enrichedLeft = leftData?.portrait
+      ? { ...leftData, portraitImage: liveData?.profile?.portraitImage || '', name: liveData?.profile?.name || 'Ricksmer Cabatingan' }
+      : leftData;
 
-    gsap.to(state, {
-      p: direction > 0 ? 1 : 0, duration: 0.66, ease: 'power2.inOut',
-      onUpdate: () => {
-        const angle = state.p * Math.PI;
-        const arch = Math.sin(state.p * Math.PI) * 0.28;
-        for (let i = 0; i < posAttr.count; i++) {
-          const bx = bookLeafBasePos[i * 3];
-          const bz = bookLeafBasePos[i * 3 + 2];
-          const u = bx / 1.42;
-          const lag = Math.sin(u * Math.PI * 0.85) * arch * (direction > 0 ? 1 : -1);
-          const localAngle = Math.max(0, Math.min(Math.PI, angle - lag));
-          const nx = Math.cos(localAngle) * bx;
-          const ny = Math.sin(localAngle) * bx + Math.sin(u * Math.PI) * arch * 0.55;
-          posAttr.setXYZ(i, nx, ny, bz);
-        }
-        posAttr.needsUpdate = true;
-      },
-      onComplete: () => { leftPageCanvas.draw(leftData); rightPageCanvas.draw(rightData); bookLeafMesh.visible = false; }
+    if (activeBookFlipTween) {
+      activeBookFlipTween.kill();
+      activeBookFlipTween = null;
+    }
+
+    if (!gsap || instant || !curBookLeft || !curBookRight) {
+      curBookLeft = enrichedLeft;
+      curBookRight = rightData;
+      leftPageCanvas.draw(enrichedLeft);
+      rightPageCanvas.draw(rightData);
+      bookLeafGroup.visible = false;
+      return;
+    }
+
+    const forward = direction > 0;
+    if (forward) {
+      // Forward turn: leaf carries outgoing RIGHT on front & incoming LEFT on back; reveal new RIGHT underneath immediately!
+      flipFrontCanvas.draw(curBookRight);
+      flipBackCanvas.draw(enrichedLeft);
+      rightPageCanvas.draw(rightData);
+    } else {
+      // Backward turn: leaf carries outgoing LEFT on back & incoming RIGHT on front; reveal new LEFT underneath immediately!
+      flipBackCanvas.draw(curBookLeft);
+      flipFrontCanvas.draw(rightData);
+      leftPageCanvas.draw(enrichedLeft);
+    }
+
+    curBookLeft = enrichedLeft;
+    curBookRight = rightData;
+
+    const frontPos = bookLeafFrontGeo.attributes.position;
+    const backPos = bookLeafBackGeo.attributes.position;
+    const applyBend = (p) => {
+      const clampedP = Math.max(0, Math.min(1, p));
+      const baseAngle = clampedP * Math.PI;
+      const lift = Math.sin(clampedP * Math.PI);
+      const arch = lift * 0.22;
+      // Gently clear both pages throughout the arc so zero clipping occurs at start or finish
+      const clearanceY = lift * 0.025;
+      for (let i = 0; i < frontPos.count; i++) {
+        const bx = bookLeafBasePos[i * 3];
+        const bz = bookLeafBasePos[i * 3 + 2];
+        const u = bx / 1.42;
+        const lag = Math.sin(u * Math.PI * 0.85) * arch * (forward ? 0.85 : -0.85);
+        const localAngle = Math.max(0, Math.min(Math.PI, baseAngle - lag));
+        const nx = Math.cos(localAngle) * bx;
+        const ny = Math.sin(localAngle) * bx + Math.sin(u * Math.PI) * arch * 0.42 + clearanceY;
+        frontPos.setXYZ(i, nx, ny, bz);
+        backPos.setXYZ(i, nx, ny, bz);
+      }
+      frontPos.needsUpdate = true;
+      backPos.needsUpdate = true;
+      bookLeafFrontGeo.computeVertexNormals();
+      bookLeafBackGeo.computeVertexNormals();
+    };
+
+    const state = { p: forward ? 0 : 1 };
+    applyBend(state.p);
+    bookLeafGroup.visible = true;
+
+    activeBookFlipTween = gsap.to(state, {
+      p: forward ? 1 : 0,
+      duration: 0.58,
+      ease: 'sine.inOut',
+      onUpdate: () => applyBend(state.p),
+      onComplete: () => {
+        leftPageCanvas.draw(curBookLeft);
+        rightPageCanvas.draw(curBookRight);
+        bookLeafGroup.visible = false;
+        activeBookFlipTween = null;
+      }
     });
   };
 
-  // Real Clipboard Paper Curl: current page curls UP & BEHIND the top of the clipboard, revealing next page!
+  // Real Clipboard Paper Curl
   const setClipboardPage = (exp, idx, total, instant = false) => {
     const gsap = window.gsap;
     if (!gsap || instant) {
@@ -1625,7 +3007,6 @@ export function initAtelierScene({
       clipPageCanvas.draw(exp, idx, total);
       return;
     }
-    // Paint outgoing page onto bending leaf, and immediately reveal incoming page underneath!
     if (currentClipExp) clipFlipCanvas.draw(currentClipExp, currentClipIdx, total);
     currentClipExp = exp; currentClipIdx = idx;
     clipPageCanvas.draw(exp, idx, total);
@@ -1636,7 +3017,6 @@ export function initAtelierScene({
     gsap.to(state, {
       p: 1, duration: 0.62, ease: 'power2.inOut',
       onUpdate: () => {
-        // Curls smoothly from 0° (flat on clipboard) up past 180° to tuck cleanly behind the board!
         const angle = state.p * Math.PI * 1.04;
         const curl = Math.sin(state.p * Math.PI) * 0.26;
         for (let i = 0; i < posAttr.count; i++) {
@@ -1669,18 +3049,25 @@ export function initAtelierScene({
     rafId = requestAnimationFrame(tick);
     const t = clock.getElapsedTime();
 
-    if (t - lastScreenDraw >= 0.05) { lastScreenDraw = t; liveScreen.render(t); }
+    if (isModelMode) {
+      camera.lookAt(lookTarget);
+      if (modelSelectionBox) modelSelectionBox.update();
+      renderer.render(scene, camera);
+      return;
+    }
+
+    if (t - lastScreenDraw >= (isTouchDevice ? 0.08 : 0.05)) { lastScreenDraw = t; liveScreen.render(t); }
 
     trophyKnot.rotation.y = t * 0.35;
 
-    // Clockwise auto-rotation on projected Creative Carousel + subtle shimmer on holographic glow
+    const liveCreativeCount = Math.max((liveData?.creativeShowcase || []).length, 1);
     if (focusedRoomId === 'creative' && penAnim.proj > 0.7) {
       if (!isDraggingCarousel) carouselAngle -= 0.0042;
       carouselRing.rotation.y += (carouselAngle - carouselRing.rotation.y) * 0.14;
       holoGlowSprite.material.opacity = 0.64 + Math.sin(t * 4.2) * 0.1;
 
       const norm = ((-carouselRing.rotation.y % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      const frontIdx = Math.round((norm / (Math.PI * 2)) * creativeCount) % creativeCount;
+      const frontIdx = Math.round((norm / (Math.PI * 2)) * liveCreativeCount) % liveCreativeCount;
       if (frontIdx !== lastReportedCreativeIdx) {
         lastReportedCreativeIdx = frontIdx;
         onCreativeIndexChange?.(frontIdx);
@@ -1691,19 +3078,29 @@ export function initAtelierScene({
     const sweepTargetZ = 1.8 + Math.cos(t * 0.35) * 1.2;
     sweepLight.position.x += (sweepTargetX - sweepLight.position.x) * 0.04;
     sweepLight.position.z += (sweepTargetZ - sweepLight.position.z) * 0.04;
-    lampSpot.intensity = 29.5 + Math.sin(t * 0.75) * 1.8;
+    const targetSweepIntensity = (2.6 - themeMix.val * 1.1) * (focusedRoomId === 'projects' ? 0.35 : 1.0);
+    sweepLight.intensity += (targetSweepIntensity - sweepLight.intensity) * 0.08;
+    const baseLampIntensity = 25.0 - themeMix.val * 13.5;
+    lampSpot.intensity = baseLampIntensity + Math.sin(t * 0.75) * (1.2 - themeMix.val * 0.7);
 
-    // More noticeable smooth mouse panning on landing page (not too much!)
+    // Natural gentle dangling pendulum sway + pull impulse on the lamp switch chain
+    switchSway.phase += 0.14;
+    switchChainPivot.rotation.z = Math.sin(t * 1.45) * 0.022 + Math.sin(switchSway.phase) * switchSway.amp;
+    switchChainPivot.rotation.x = Math.cos(t * 1.1) * 0.012 + Math.cos(switchSway.phase * 0.8) * switchSway.amp * 0.35;
+
     if (!isTransitioning) {
       if (!focusedRoomId) {
-        camera.position.x += (DEFAULT_CAMERA_POS.x + pointerNorm.x * 0.72 - camera.position.x) * 0.055;
-        camera.position.y += (DEFAULT_CAMERA_POS.y + pointerNorm.y * 0.3 - camera.position.y) * 0.055;
-        lookTarget.x += (DEFAULT_CAMERA_TARGET.x + pointerNorm.x * 0.16 - lookTarget.x) * 0.055;
+        const panScale = isTouchDevice ? 0 : 1;
+        camera.position.x += (overviewCamPos.x + pointerNorm.x * 0.72 * panScale - camera.position.x) * 0.055;
+        camera.position.y += (overviewCamPos.y + pointerNorm.y * 0.3 * panScale - camera.position.y) * 0.055;
+        lookTarget.x += (overviewCamTarget.x + pointerNorm.x * 0.16 * panScale - lookTarget.x) * 0.055;
       } else {
-        const room = ATELIER_ROOMS.find((r) => r.id === focusedRoomId);
-        if (room) {
-          camera.position.x += (room.cameraPos[0] + pointerNorm.x * 0.06 - camera.position.x) * 0.05;
-          camera.position.y += (room.cameraPos[1] + pointerNorm.y * 0.03 - camera.position.y) * 0.05;
+        const cam = getRoomCamera(focusedRoomId);
+        if (cam) {
+          // Keep Monograph Book & Identity Cards rock-steady when focused (zero micro-jitter while reading!)
+          const panScale = (isTouchDevice || focusedRoomId === 'monograph' || focusedRoomId === 'about') ? 0 : 1;
+          camera.position.x += (cam.pos[0] + pointerNorm.x * 0.06 * panScale - camera.position.x) * 0.08;
+          camera.position.y += (cam.pos[1] + pointerNorm.y * 0.03 * panScale - camera.position.y) * 0.08;
         }
       }
     }
@@ -1713,8 +3110,20 @@ export function initAtelierScene({
       pointerDirty = false;
       raycaster.setFromCamera(pointerNDC, camera);
       if (!focusedRoomId && !externalHoverId) {
-        const hits = raycaster.intersectObjects(hitMeshes, false);
-        updateHoverState(hits.length ? hits[0].object.userData.roomId : null);
+        const swHits = raycaster.intersectObject(switchHitMesh, false);
+        const nowSw = swHits.length > 0;
+        if (nowSw !== isSwitchHovered) {
+          isSwitchHovered = nowSw;
+          if (switchPinEl) switchPinEl.classList.toggle('is-hovered', nowSw);
+          pullWeight.scale.setScalar(nowSw ? 1.15 : 1.0);
+        }
+        if (nowSw) {
+          updateHoverState(null);
+          renderer.domElement.style.cursor = 'pointer';
+        } else {
+          const hits = raycaster.intersectObjects(hitMeshes, false);
+          updateHoverState(hits.length ? hits[0].object.userData.roomId : null);
+        }
       } else if (focusedRoomId === 'stack') {
         const cardHits = raycaster.intersectObjects(drawerCardMeshes, false);
         hoveredDrawerCard = cardHits.length ? cardHits[0].object : null;
@@ -1722,7 +3131,6 @@ export function initAtelierScene({
       }
     }
 
-    // Hovered 3D drawer cards lift & tilt TOWARD THE CAMERA
     if (focusedRoomId === 'stack') {
       drawerCardMeshes.forEach((card) => {
         const target = card === hoveredDrawerCard ? 1 : 0;
@@ -1748,7 +3156,6 @@ export function initAtelierScene({
     });
     if (shadowDirty) renderer.shadowMap.needsUpdate = true;
 
-    // Depth-Accurate WebGL Isolation Veil: active on hover AND during Pen Hologram Focus!
     const isPenDarkFocus = focusedRoomId === 'creative' && penAnim.proj > 0.05;
     const isHoverIsolating = Boolean(hoveredRoomId && !focusedRoomId);
     if (isPenDarkFocus) lastVeilRoomId = 'creative';
@@ -1765,7 +3172,7 @@ export function initAtelierScene({
       veilMat.opacity = veilAlpha;
       renderer.render(veilScene, veilCamera);
       if (isoEntry) {
-        if (isPenDarkFocus) renderer.clearDepth(); // Hologram pen & cards float cleanly above darkened room
+        if (isPenDarkFocus) renderer.clearDepth();
         setGroupLayer(isoEntry.group, 1);
         camera.layers.set(1);
         renderer.render(scene, camera);
@@ -1786,8 +3193,11 @@ export function initAtelierScene({
         projVec.copy(anchor).project(camera);
         el.style.transform = `translate3d(${((projVec.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-projVec.y * 0.5 + 0.5) * h).toFixed(1)}px, 0) translate(-50%, -50%)`;
       });
+      if (switchPinEl) {
+        projVec.copy(switchAnchor).project(camera);
+        switchPinEl.style.transform = `translate3d(${((projVec.x * 0.5 + 0.5) * w + 56).toFixed(1)}px, ${((-projVec.y * 0.5 + 0.5) * h).toFixed(1)}px, 0) translate(0, -50%)`;
+      }
     } else if (focusedRoomId === 'contact' && orbPromptEl) {
-      // Position the "Send an email" screen directly ON the floating chrome orb!
       orbCenterVec.set(orbGroup.position.x, orbSphere.position.y, orbGroup.position.z).project(camera);
       orbPromptEl.style.transform = `translate3d(${((orbCenterVec.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-orbCenterVec.y * 0.5 + 0.5) * h).toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
@@ -1795,28 +3205,244 @@ export function initAtelierScene({
 
   const pause = () => { isPaused = true; if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } };
   const resume = () => { if (!isPaused) return; isPaused = false; clock.getDelta(); tick(); };
-  const onResize = () => {
+  const resize = () => {
     if (!hostEl) return;
-    camera.aspect = hostEl.clientWidth / hostEl.clientHeight;
+    const w = Math.max(hostEl.clientWidth, 1);
+    const h = Math.max(hostEl.clientHeight, 1);
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setSize(hostEl.clientWidth, hostEl.clientHeight);
+    renderer.setSize(w, h);
   };
-  window.addEventListener('resize', onResize);
+  const getCameraSnapshot = () => ({
+    pos: [Number(camera.position.x.toFixed(3)), Number(camera.position.y.toFixed(3)), Number(camera.position.z.toFixed(3))],
+    target: [Number(lookTarget.x.toFixed(3)), Number(lookTarget.y.toFixed(3)), Number(lookTarget.z.toFixed(3))],
+    fov: Math.round(camera.fov)
+  });
+  const setCameraSnapshot = ({ pos, target, fov } = {}) => {
+    if (Array.isArray(pos) && pos.length === 3) camera.position.set(pos[0], pos[1], pos[2]);
+    if (Array.isArray(target) && target.length === 3) lookTarget.set(target[0], target[1], target[2]);
+    if (fov) { camera.fov = Number(fov); camera.updateProjectionMatrix(); }
+    camera.lookAt(lookTarget);
+    syncOrbitFromCamera();
+  };
+
+  // 3D Back-Wall Door Portal Transition -> Grounded Human POV: Walk AROUND Desk, Look at Handle, Grab & Open Door, Walk Through!
+  const openCreativeDoorPortal = (onComplete) => {
+    focusedRoomId = null;
+    isTransitioning = true;
+    updateHoverState(null);
+    if (pinsLayerEl) pinsLayerEl.classList.add('is-hidden');
+    if (orbPromptEl) orbPromptEl.classList.remove('is-visible');
+    portalVestibule.visible = true;
+
+    const gsap = window.gsap;
+    if (gsap) {
+      gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(lookTarget);
+      gsap.killTweensOf(penAnim);
+
+      // Walk calmly AROUND the right side of the desk at grounded eye level to stand at arm's reach in front of the door handle!
+      const walkPosCurve = new THREE.CatmullRomCurve3([
+        camera.position.clone(),
+        new THREE.Vector3(1.25, 1.55, 4.10),
+        new THREE.Vector3(4.95, 1.24, 2.65),
+        new THREE.Vector3(5.28, 1.15, -0.45),
+        new THREE.Vector3(3.55, 1.12, -3.15),
+        new THREE.Vector3(0.42, 0.88, -2.62)
+      ], false, 'catmullrom', 0.45);
+
+      // Gaze naturally ahead while walking, then lock directly DOWN onto the brushed-chrome door handle (0.76, -0.55, -4.53)!
+      const walkLookCurve = new THREE.CatmullRomCurve3([
+        lookTarget.clone(),
+        new THREE.Vector3(3.1, 0.25, 1.2),
+        new THREE.Vector3(4.85, 0.25, -1.2),
+        new THREE.Vector3(2.2, 0.15, -3.6),
+        new THREE.Vector3(0.65, -0.10, -4.55),
+        new THREE.Vector3(0.76, -0.48, -4.53)
+      ], false, 'catmullrom', 0.45);
+
+      const S = povRig.S;
+      const walkState = { t: 0 };
+      const hs = { yOff: -0.52 * S, grip: 0, rx: 0.10, ry: -0.10, rz: 0.06, curl: 0.28, shOp: 0, swing: 0, env: 0 };
+      const ptPos = new THREE.Vector3(), ptLook = new THREE.Vector3();
+      const idleLocal = new THREE.Vector3();
+
+      povRig.rigRoot.visible = true;
+      povRig.shadowMesh.visible = true;
+
+      const syncHandFrame = () => {
+        camera.lookAt(lookTarget);
+        idleLocal.set(0.30 * S, hs.yOff + Math.abs(hs.swing) * 0.022 * S * hs.env, -0.46 * S - hs.swing * 0.048 * S * hs.env);
+        povRig.placeHandWithHandle(idleLocal, doorHandle, hs.grip, hs.rx, hs.ry, hs.rz, hs.curl);
+        povRig.shadowMat.opacity = hs.shOp;
+      };
+      syncHandFrame();
+
+      const tl = gsap.timeline();
+      // 1. Calmly deproject Digital Pen & bring up relaxed walking hand + floor shadow
+      tl.to(penAnim, { proj: 0, lift: 0, duration: 0.65, ease: 'power2.inOut' }, 0)
+        .to(hs, { yOff: -0.34 * S, shOp: 0.42, duration: 0.85, ease: 'power2.out', onUpdate: syncHandFrame }, 0.35)
+        // 2. Unhurried grounded walk AROUND the desk right up to arm's reach of the door handle
+        .to(walkState, {
+          t: 1,
+          duration: 3.65,
+          ease: 'power1.inOut',
+          onUpdate: () => {
+            walkPosCurve.getPoint(walkState.t, ptPos);
+            walkLookCurve.getPoint(walkState.t, ptLook);
+            hs.env = Math.sin(walkState.t * Math.PI);
+            hs.swing = Math.sin(walkState.t * Math.PI * 12);
+            camera.position.set(ptPos.x, ptPos.y + hs.swing * 0.044 * hs.env, ptPos.z);
+            lookTarget.copy(ptLook);
+            syncHandFrame();
+            povRig.updateShadow(ptPos.x, ptPos.z, ptLook.x, ptLook.z, hs.swing * hs.env);
+          }
+        }, 0.35)
+        // 3. Look closely at door handle & reach hand directly onto the 3D handle (exact world-space contact!)
+        .to(hs, { grip: 1, rx: -0.05, ry: 0.08, rz: 0.06, curl: 0.82, duration: 0.72, ease: 'power2.out', onUpdate: syncHandFrame }, 4.05)
+        // 4. Press & turn the handle down with your hand locked onto it!
+        .to(doorHandle.rotation, { z: -0.30, duration: 0.32, ease: 'power2.out', onUpdate: syncHandFrame }, 4.82)
+        .to(hs, { rz: -0.32, duration: 0.32, ease: 'power2.out', onUpdate: syncHandFrame }, 4.82)
+        .to(doorHandle.rotation, { z: 0, duration: 0.38, ease: 'power2.inOut', onUpdate: syncHandFrame }, 5.18)
+        // 5. Push the door wide open while your hand stays physically attached to the swinging handle!
+        .to(backDoorPivot.rotation, { y: -1.52, duration: 1.65, ease: 'power2.inOut', onUpdate: syncHandFrame }, 5.12)
+        .to(portalGlowMat, { opacity: 1, duration: 1.15, ease: 'power2.out' }, 5.12)
+        .to(portalSunLight, { intensity: 5.4, duration: 1.25, ease: 'power2.out' }, 5.12)
+        // Look up from the handle into the sunlit room as the door swings open!
+        .to(lookTarget, { x: 0.0, y: 0.45, z: -8.6, duration: 1.35, ease: 'power2.inOut', onUpdate: syncHandFrame }, 5.45)
+        // Release the handle smoothly once the door swings past arm's reach (~60% open) so hand NEVER clips!
+        .to(hs, { grip: 0, yOff: -0.40 * S, curl: 0.25, rz: 0.04, duration: 0.72, ease: 'power2.inOut', onUpdate: syncHandFrame }, 5.95)
+        // 6. Step calmly forward THROUGH the open doorway into the sunlit Creative Studio
+        .to(camera.position, {
+          x: 0.0, y: 0.86, z: -6.10, duration: 1.75, ease: 'power1.inOut',
+          onUpdate: () => {
+            syncHandFrame();
+            povRig.updateShadow(camera.position.x, camera.position.z, lookTarget.x, lookTarget.z, 0);
+          }
+        }, 6.18)
+        .to(hs, { shOp: 0.08, duration: 0.9, ease: 'power2.in', onUpdate: syncHandFrame }, 6.75)
+        .add(() => onComplete?.(), 7.12);
+    } else {
+      onComplete?.();
+    }
+  };
+
+  // Grounded First-Person Human Walk-In Arrival (Steady Eye-Level Walking Around Desk — NO Drone Flying!)
+  const playDoorArrival = () => {
+    focusedRoomId = null;
+    isTransitioning = true;
+    updateHoverState(null);
+    portalVestibule.visible = true;
+    portalGlowMat.opacity = 0.85;
+    portalSunLight.intensity = 3.2;
+    backDoorPivot.rotation.y = -1.48;
+    camera.position.set(0.0, 1.08, -4.45);
+    lookTarget.set(0.0, 0.25, -1.2);
+    camera.lookAt(lookTarget);
+
+    const gsap = window.gsap;
+    if (gsap) {
+      gsap.killTweensOf(camera.position);
+      gsap.killTweensOf(lookTarget);
+
+      // Phase A: Grounded standing eye-level walk (y stays ~1.12–1.25 — NO flying up into mid-air!)
+      const arrivePosCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.0, 1.08, -4.45),
+        new THREE.Vector3(3.15, 1.12, -3.35),
+        new THREE.Vector3(5.25, 1.16, -0.35),
+        new THREE.Vector3(4.65, 1.22, 2.95),
+        new THREE.Vector3(1.85, 1.38, 4.95),
+        new THREE.Vector3(0.0, 1.55, 5.45)
+      ], false, 'catmullrom', 0.45);
+
+      const arriveLookCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.0, 0.25, -1.2),
+        new THREE.Vector3(2.2, 0.20, -1.4),
+        new THREE.Vector3(2.4, 0.12, 0.6),
+        new THREE.Vector3(0.8, 0.05, 0.5),
+        new THREE.Vector3(0.0, -0.05, 0.2),
+        new THREE.Vector3(DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z)
+      ], false, 'catmullrom', 0.45);
+
+      const S = povRig.S;
+      const st = { t: 0 };
+      const arrHand = { yOff: -0.34 * S, shOp: 0.40 };
+      const pPos = new THREE.Vector3(), pLook = new THREE.Vector3();
+      const idleLocal = new THREE.Vector3();
+
+      povRig.rigRoot.visible = true;
+      povRig.shadowMesh.visible = true;
+
+      const tl = gsap.timeline({
+        onComplete: () => {
+          portalVestibule.visible = false;
+          povRig.rigRoot.visible = false;
+          povRig.shadowMesh.visible = false;
+          isTransitioning = false;
+          syncOrbitFromCamera();
+        }
+      });
+
+      // 1. Slow, steady, grounded human walk out of doorway & around the desk (4.4s)
+      tl.to(st, {
+        t: 1,
+        duration: 4.40,
+        ease: 'power1.inOut',
+        onUpdate: () => {
+          arrivePosCurve.getPoint(st.t, pPos);
+          arriveLookCurve.getPoint(st.t, pLook);
+          const env = Math.sin(st.t * Math.PI);
+          const swing = Math.sin(st.t * Math.PI * 14);
+          camera.position.set(pPos.x, pPos.y + swing * 0.042 * env, pPos.z);
+          lookTarget.copy(pLook);
+          camera.lookAt(lookTarget);
+          idleLocal.set(0.30 * S, arrHand.yOff + Math.abs(swing) * 0.022 * S * env, -0.46 * S - swing * 0.048 * S * env);
+          povRig.placeHand(idleLocal, 0.08 + swing * 0.07 * env, -0.10, 0.06, 0.28);
+          povRig.shadowMat.opacity = arrHand.shOp;
+          povRig.updateShadow(pPos.x, pPos.z, pLook.x, pLook.z, swing * env);
+        }
+      }, 0.15)
+        // Door swings quietly shut behind you as you walk away
+        .to(backDoorPivot.rotation, { y: 0, duration: 1.55, ease: 'power2.inOut' }, 0.85)
+        .to(portalSunLight, { intensity: 0, duration: 1.15, ease: 'power2.in' }, 0.85)
+        .to(portalGlowMat, { opacity: 0, duration: 1.10, ease: 'power2.in' }, 0.85)
+        // Tuck hand & shadow cleanly away once you finish walking to the front of the desk
+        .to(arrHand, { yOff: -0.68 * S, shOp: 0, duration: 0.75, ease: 'power2.in' }, 3.85)
+        // 2. Calm final step back/settle into the interactive desk view AFTER your walk ends
+        .to(camera.position, { x: DEFAULT_CAMERA_POS.x, y: DEFAULT_CAMERA_POS.y, z: DEFAULT_CAMERA_POS.z, duration: 1.45, ease: 'power2.inOut' }, 4.55)
+        .to(lookTarget, { x: DEFAULT_CAMERA_TARGET.x, y: DEFAULT_CAMERA_TARGET.y, z: DEFAULT_CAMERA_TARGET.z, duration: 1.45, ease: 'power2.inOut' }, 4.55);
+    } else {
+      backDoorPivot.rotation.y = 0;
+      portalVestibule.visible = false;
+      camera.position.set(DEFAULT_CAMERA_POS.x, DEFAULT_CAMERA_POS.y, DEFAULT_CAMERA_POS.z);
+      lookTarget.set(DEFAULT_CAMERA_TARGET.x, DEFAULT_CAMERA_TARGET.y, DEFAULT_CAMERA_TARGET.z);
+      isTransitioning = false;
+    }
+  };
+
+  window.addEventListener('resize', resize);
   tick();
   onReady?.();
 
   return {
-    pause, resume, focusRoom, resetCamera, setExternalHover,
+    pause, resume, resize, focusRoom, resetCamera, setExternalHover,
+    applySceneLayout, updatePortfolioData, selectModelObject,
+    getCameraSnapshot, setCameraSnapshot, setLightMode, pullLightSwitch,
+    openCreativeDoorPortal, playDoorArrival,
     previewProject: (proj) => { liveScreen.setProject(proj); liveScreen.render(clock.getElapsedTime()); },
     previewAchievement,
+    previewCertification,
     setBookSpread, setClipboardPage, swapIdentityCard, setCreativeSlide,
     destroy: () => {
       pause();
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('resize', resize);
       window.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('wheel', onWheel);
       renderer.domElement.removeEventListener('click', onPointerClick);
+      if (renderer.domElement.parentNode === hostEl) hostEl.removeChild(renderer.domElement);
       envRT.dispose(); renderer.dispose();
     }
   };

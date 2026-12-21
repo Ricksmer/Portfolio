@@ -14,18 +14,47 @@ export const SECTION_ACCENTS = {
   about: '#93c5fd',
   projects: '#818cf8',
   achievements: '#e6c78b',
+  certifications: '#6ee7b7',
   experience: '#7dd3c8',
   creative: '#c4b5fd',
   stack: '#7dd3fc',
   contact: '#f0abcb',
   coffee: '#d6a77a',
   project: '#818cf8',
-  achievement: '#e6c78b'
+  achievement: '#e6c78b',
+  certification: '#6ee7b7'
 };
 
-function applySectionAccent(key) {
-  const color = SECTION_ACCENTS[key] || '#cbd5e1';
+function applySectionAccent(key, data) {
+  const metaColor = data?.sectionsMeta?.[key]?.accent;
+  const color = metaColor || SECTION_ACCENTS[key] || '#cbd5e1';
   document.documentElement.style.setProperty('--section-accent', color);
+}
+
+function renderGalleryImages(item) {
+  const urls = [];
+  if (item?.coverImage) urls.push(item.coverImage);
+  if (Array.isArray(item?.images)) {
+    item.images.forEach((u) => { if (typeof u === 'string' && u && !urls.includes(u)) urls.push(u); });
+  }
+  if (!urls.length) return '';
+  const isPortrait = item?.imageOrientation === 'portrait' || item?.aspect === 'portrait';
+  const isSquare = item?.imageOrientation === 'square';
+  const gridStyle = isPortrait
+    ? 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,360px));justify-content:center;gap:18px;margin:24px 0;'
+    : isSquare
+      ? 'display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:24px 0;'
+      : 'display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:24px 0;';
+  const imgStyle = isPortrait
+    ? 'display:block;width:100%;aspect-ratio:2/3;object-fit:contain;background:#090b10;'
+    : isSquare
+      ? 'display:block;width:100%;aspect-ratio:1/1;object-fit:contain;background:#090b10;'
+      : 'display:block;width:100%;aspect-ratio:16/10;object-fit:cover;';
+  return `
+    <div class="chroma-gallery-grid" style="${gridStyle}">
+      ${urls.map((u) => `<figure style="margin:0;border:var(--workspace-border-w,1px) solid var(--border-hairline,rgba(255,255,255,0.14));border-radius:var(--workspace-radius,0px);overflow:hidden;background:#090b10;"><img src="${escapeHtml(u)}" alt="" loading="lazy" style="${imgStyle}" /></figure>`).join('')}
+    </div>
+  `;
 }
 
 function escapeHtml(str = '') {
@@ -192,6 +221,22 @@ export function renderLightweightSummary(data = PORTFOLIO_DATA) {
         </div>
       </section>
 
+      ${(data.certifications || []).length ? `
+      <section class="summary-section">
+        <h2 class="summary-sec-title">Certifications</h2>
+        <div class="summary-list">
+          ${(data.certifications || []).map((cert) => `
+            <div class="summary-row">
+              <div class="summary-row-year">${escapeHtml(cert.year)}</div>
+              <div>
+                <h3>${escapeHtml(cert.title)}</h3>
+                <p>${escapeHtml(cert.issuer || cert.meta)}</p>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      </section>` : ''}
+
       <section class="summary-section">
         <h2 class="summary-sec-title">Experience</h2>
         <div class="summary-list">
@@ -228,9 +273,27 @@ export function renderLightweightSummary(data = PORTFOLIO_DATA) {
           <a href="${escapeHtml(contact.email)}">${escapeHtml(contact.emailDisplay)} &#8599;</a>
           <a href="${escapeHtml(contact.github)}" target="_blank" rel="noopener noreferrer">github.com/Ricksmer &#8599;</a>
           <a href="${escapeHtml(contact.phone)}">${escapeHtml(contact.phoneDisplay)}</a>
-          <a href="https://buymeacoffee.com/ricksmer" target="_blank" rel="noopener noreferrer">Buy Me a Coffee &#8599;</a>
+          <a href="${escapeHtml(contact.buyMeACoffee || 'https://buymeacoffee.com/ricksmer')}" target="_blank" rel="noopener noreferrer">Buy Me a Coffee &#8599;</a>
         </div>
       </section>
+
+      ${(data.customSections || []).filter((s) => s.visible !== false).map((sec) => `
+        <section class="summary-section">
+          <h2 class="summary-sec-title">${escapeHtml(sec.title)}</h2>
+          ${sec.description ? `<p class="summary-body" style="margin-bottom:18px;">${escapeHtml(sec.description)}</p>` : ''}
+          <div class="summary-grid">
+            ${(sec.items || []).map((it) => `
+              <article class="summary-card">
+                ${it.image ? `<img src="${escapeHtml(it.image)}" alt="" style="width:100%;aspect-ratio:16/10;object-fit:cover;margin-bottom:8px;" />` : ''}
+                ${it.kicker ? `<div class="summary-card-kicker">${escapeHtml(it.kicker)}</div>` : ''}
+                <h3>${escapeHtml(it.title)}</h3>
+                <p>${escapeHtml(it.description)}</p>
+                ${it.url ? `<a class="summary-card-link" href="${escapeHtml(it.url)}" target="_blank" rel="noopener noreferrer">Open &#8599;</a>` : ''}
+              </article>
+            `).join('')}
+          </div>
+        </section>
+      `).join('')}
     </div>
   `;
 }
@@ -267,13 +330,28 @@ function renderAwardCard(a) {
   `;
 }
 
+function renderCertCard(cert) {
+  return `
+    <button type="button" class="focus-project-card" data-open-detail="certification:${escapeHtml(cert.id)}" data-preview-certification="${escapeHtml(cert.id)}">
+      <div class="focus-item-kicker">${escapeHtml(cert.year)} &middot; ${escapeHtml(cert.tag || 'CERTIFIED')}</div>
+      <div class="focus-item-title">${escapeHtml(cert.title)}</div>
+      <div class="focus-item-sub">${escapeHtml(cert.issuer || cert.meta || '')}</div>
+      <div class="focus-project-foot">
+        <span class="focus-item-meta">Inspect Credential</span>
+        <span class="focus-project-arrow" aria-hidden="true">&#8599;</span>
+      </div>
+    </button>
+  `;
+}
+
 function renderDualProjects(data) {
   const half = Math.ceil(data.projects.length / 2);
+  const meta = data.sectionsMeta?.projects || {};
   return {
     leftHtml: `
       <div class="focus-header">
-        <div class="focus-kicker">STUDIO LAPTOP</div>
-        <h2 class="focus-title text-chrome">Selected Works</h2>
+        <div class="focus-kicker">${escapeHtml(meta.kicker || 'STUDIO LAPTOP')}</div>
+        <h2 class="focus-title text-chrome">${escapeHtml(meta.title || 'Selected Works')}</h2>
         <p class="focus-hint">Hover any project to preview it live on the display. Click for its CHROMA case study.</p>
       </div>
       <div class="focus-card-stack">${data.projects.slice(0, half).map(renderProjectCard).join('')}</div>
@@ -291,22 +369,47 @@ function renderDualProjects(data) {
 
 function renderDualAchievements(data) {
   const half = Math.ceil(data.achievements.length / 2);
+  const meta = data.sectionsMeta?.achievements || {};
   return {
     leftHtml: `
       <div class="focus-header">
-        <div class="focus-kicker">PLAQUE &amp; GALLERY FRAME</div>
-        <h2 class="focus-title text-chrome">Honors &amp; Awards</h2>
+        <div class="focus-kicker">${escapeHtml(meta.kicker || 'PLAQUE & GALLERY FRAME')}</div>
+        <h2 class="focus-title text-chrome">${escapeHtml(meta.title || 'Honors & Awards')}</h2>
         <p class="focus-hint">Hover an honor to sync both the curved chrome plaque and framed artwork.</p>
       </div>
       <div class="focus-card-stack">${data.achievements.slice(0, half).map(renderAwardCard).join('')}</div>
     `,
     rightHtml: `
       <div class="focus-header">
-        <div class="focus-kicker">CERTIFICATIONS &amp; MERIT</div>
+        <div class="focus-kicker">RECOGNITION &amp; MERIT</div>
         <h2 class="focus-title text-chrome">Distinctions</h2>
-        <p class="focus-hint">National benchmark certifications and scholarship recognitions.</p>
+        <p class="focus-hint">Regional showcases, hackathons, and national scholarship recognitions.</p>
       </div>
       <div class="focus-card-stack">${data.achievements.slice(half).map(renderAwardCard).join('')}</div>
+    `
+  };
+}
+
+function renderDualCertifications(data) {
+  const certs = data.certifications || [];
+  const half = Math.ceil(certs.length / 2);
+  const meta = data.sectionsMeta?.certifications || {};
+  return {
+    leftHtml: `
+      <div class="focus-header">
+        <div class="focus-kicker">${escapeHtml(meta.kicker || 'CERTIFICATE STAND')}</div>
+        <h2 class="focus-title text-chrome">${escapeHtml(meta.title || 'Certifications')}</h2>
+        <p class="focus-hint">Hover any credential to display it live on the desk certificate stand.</p>
+      </div>
+      <div class="focus-card-stack">${certs.slice(0, half).map(renderCertCard).join('') || '<p class="focus-hint">Add certifications in Studio Editor.</p>'}</div>
+    `,
+    rightHtml: `
+      <div class="focus-header">
+        <div class="focus-kicker">VERIFIED CREDENTIALS</div>
+        <h2 class="focus-title text-chrome">Accreditations</h2>
+        <p class="focus-hint">Official programming benchmarks, technical evaluations, and verified licenses.</p>
+      </div>
+      <div class="focus-card-stack">${certs.slice(half).map(renderCertCard).join('')}</div>
     `
   };
 }
@@ -475,16 +578,18 @@ function renderWideIdentityCards(data, activeCardIdx) {
   `;
 }
 
-function renderCoffeeSupportPanel() {
+function renderCoffeeSupportPanel(data) {
+  const meta = data?.sectionsMeta?.coffee || {};
+  const bmc = data?.contact?.buyMeACoffee || 'https://buymeacoffee.com/ricksmer';
   return `
     <div class="focus-header">
-      <div class="focus-kicker">STUDIO ESPRESSO</div>
-      <h2 class="focus-title text-chrome">Buy Me a Coffee</h2>
+      <div class="focus-kicker">${escapeHtml(meta.kicker || 'STUDIO ESPRESSO')}</div>
+      <h2 class="focus-title text-chrome">${escapeHtml(meta.title || 'Buy Me a Coffee')}</h2>
       <p class="focus-hint">Fuel late-night software engineering, open-source tools, and creative WebGL experiments.</p>
     </div>
     <p class="focus-lead">Enjoyed exploring the Obsidian Atelier?</p>
     <p class="focus-prose">If any of my projects, open-source components, or design experiments inspired you, you can support my work with a cup of espresso.</p>
-    <a class="chrome-cta-btn" href="https://buymeacoffee.com/ricksmer" target="_blank" rel="noopener noreferrer" style="margin-top: 22px;">
+    <a class="chrome-cta-btn" href="${escapeHtml(bmc)}" target="_blank" rel="noopener noreferrer" style="margin-top: 22px;">
       BUY ME A COFFEE &#8599;
     </a>
   `;
@@ -515,6 +620,7 @@ function renderDetailPage(type, id, data) {
       html: `
         <div class="case-study-wrap">
           ${renderChromaMasthead({ kicker: project.kicker, title: project.name, curatorial: project.lead })}
+          ${renderGalleryImages(project)}
           <div class="case-study-body">${(project.body || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div>
           ${project.takeaway ? `<div class="case-study-takeaway"><h4>${escapeHtml(project.takeaway.title)}</h4><p>${escapeHtml(project.takeaway.body)}</p></div>` : ''}
           <div class="case-study-tags">${(project.tags || []).map((t) => `<span class="chrome-tag">${escapeHtml(t)}</span>`).join('')}</div>
@@ -531,7 +637,15 @@ function renderDetailPage(type, id, data) {
     if (!ach) return null;
     return {
       breadcrumb: `HONORS // ${ach.title.toUpperCase()}`,
-      html: `<div class="case-study-wrap">${renderChromaMasthead({ kicker: `${ach.year} · ${ach.tag}`, title: ach.title, curatorial: ach.meta })}<div class="case-study-body">${(ach.body || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div></div>`
+      html: `<div class="case-study-wrap">${renderChromaMasthead({ kicker: `${ach.year} · ${ach.tag}`, title: ach.title, curatorial: ach.meta })}${renderGalleryImages(ach)}<div class="case-study-body">${(ach.body || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div></div>`
+    };
+  }
+  if (type === 'certification') {
+    const cert = (data.certifications || []).find((c) => c.id === id);
+    if (!cert) return null;
+    return {
+      breadcrumb: `CERTIFICATIONS // ${cert.title.toUpperCase()}`,
+      html: `<div class="case-study-wrap">${renderChromaMasthead({ kicker: `${cert.year} · ${cert.tag || 'CERTIFIED'}`, title: cert.title, curatorial: cert.issuer || cert.meta || '' })}${renderGalleryImages(cert)}<div class="case-study-body">${(cert.body || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div>${cert.credentialUrl ? `<div class="case-study-actions"><a class="chrome-cta-btn" href="${escapeHtml(cert.credentialUrl)}" target="_blank" rel="noopener noreferrer">VERIFY CREDENTIAL &#8599;</a></div>` : ''}</div>`
     };
   }
   if (type === 'experience') {
@@ -539,7 +653,7 @@ function renderDetailPage(type, id, data) {
     if (!exp) return null;
     return {
       breadcrumb: `EXPERIENCE // ${exp.role.toUpperCase()}`,
-      html: `<div class="case-study-wrap">${renderChromaMasthead({ kicker: `${exp.period} · ${exp.org}`, title: exp.role, curatorial: exp.org })}<div class="case-study-body">${(exp.body || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div></div>`
+      html: `<div class="case-study-wrap">${renderChromaMasthead({ kicker: `${exp.period} · ${exp.org}`, title: exp.role, curatorial: exp.org })}${renderGalleryImages(exp)}<div class="case-study-body">${(exp.body || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div></div>`
     };
   }
   if (type === 'creative') {
@@ -547,7 +661,7 @@ function renderDetailPage(type, id, data) {
     if (!item) return null;
     return {
       breadcrumb: `CREATIVE // ${item.title.toUpperCase()}`,
-      html: `<div class="case-study-wrap">${renderChromaMasthead({ kicker: `${item.category} · ${item.aspect}`, title: item.title, curatorial: item.previewText })}<div class="case-study-actions"><a class="chrome-cta-btn" href="${escapeHtml(data.contact.creativePortfolio)}" target="_blank" rel="noopener noreferrer">OPEN EXTERNAL ARCHIVE &#8599;</a></div></div>`
+      html: `<div class="case-study-wrap">${renderChromaMasthead({ kicker: `${item.category} · ${item.aspect}`, title: item.title, curatorial: item.previewText })}${renderGalleryImages(item)}<div class="case-study-actions"><a class="chrome-cta-btn" href="${escapeHtml(data.contact.creativePortfolio)}" target="_blank" rel="noopener noreferrer">OPEN EXTERNAL ARCHIVE &#8599;</a></div></div>`
     };
   }
   if (type === 'about') {
@@ -565,6 +679,8 @@ function renderDetailPage(type, id, data) {
 // ============================================================================
 
 export function initChromaPanels({
+  portfolioData = PORTFOLIO_DATA,
+  syncHash = true,
   leftPanelEl,
   rightPanelEl,
   bookBarEl,
@@ -577,6 +693,7 @@ export function initChromaPanels({
   onDetailClose,
   onProjectHover,
   onAchievementHover,
+  onCertificationHover,
   onBookFlip,
   onClipboardFlip,
   onSwapCard,
@@ -594,20 +711,26 @@ export function initChromaPanels({
   const penCatEl = penPanelEl?.querySelector('#pen-item-cat');
   const penTitleEl = penPanelEl?.querySelector('#pen-item-title');
   const penDescEl = penPanelEl?.querySelector('#pen-item-desc');
+  const penPortfolioBtn = penPanelEl?.querySelector('#pen-portfolio-btn');
 
   const detailContentEl = detailOverlayEl?.querySelector('#chroma-panel-content');
   const detailScrollEl = detailOverlayEl?.querySelector('#chroma-panel-scroll');
   const detailBreadcrumbEl = detailOverlayEl?.querySelector('#chroma-breadcrumb-room');
   const detailBackBtn = detailOverlayEl?.querySelector('#chroma-back-btn');
 
-  const bookSpreads = getBookSpreads(PORTFOLIO_DATA);
-  const creativeItems = PORTFOLIO_DATA.creativeShowcase || [];
+  let liveData = portfolioData || PORTFOLIO_DATA;
+  let bookSpreads = getBookSpreads(liveData);
+  let creativeItems = liveData.creativeShowcase || [];
   let activeRoom = null;
   let activeDetail = null;
   let bookSpreadIdx = 0;
   let clipPageIdx = 0;
   let identityCardIdx = 0;
   let creativeIdx = 0;
+
+  if (penPortfolioBtn && liveData.contact?.creativePortfolio) {
+    penPortfolioBtn.href = liveData.contact.creativePortfolio;
+  }
 
   const updateBookButtons = () => {
     if (bookPrevBtn) bookPrevBtn.disabled = bookSpreadIdx === 0;
@@ -634,9 +757,9 @@ export function initChromaPanels({
     }
   };
 
-  function openFocus(roomId, pushHash = true) {
+  function openFocus(roomId, pushHash = syncHash) {
     activeRoom = roomId;
-    applySectionAccent(roomId);
+    applySectionAccent(roomId, liveData);
     leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack');
     rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack');
     bookBarEl?.classList.remove('is-open');
@@ -655,60 +778,67 @@ export function initChromaPanels({
       updatePenText(false);
       penPanelEl?.classList.add('is-open');
     } else if (roomId === 'projects') {
-      const { leftHtml, rightHtml } = renderDualProjects(PORTFOLIO_DATA);
+      const { leftHtml, rightHtml } = renderDualProjects(liveData);
       if (leftContentEl) { leftContentEl.innerHTML = leftHtml; leftContentEl.scrollTop = 0; }
       if (rightContentEl) { rightContentEl.innerHTML = rightHtml; rightContentEl.scrollTop = 0; }
       leftPanelEl?.classList.add('is-open');
       rightPanelEl?.classList.add('is-open');
-      onProjectHover?.(PORTFOLIO_DATA.projects[0]);
+      if (liveData.projects?.[0]) onProjectHover?.(liveData.projects[0]);
     } else if (roomId === 'achievements') {
-      const { leftHtml, rightHtml } = renderDualAchievements(PORTFOLIO_DATA);
+      const { leftHtml, rightHtml } = renderDualAchievements(liveData);
       if (leftContentEl) { leftContentEl.innerHTML = leftHtml; leftContentEl.scrollTop = 0; }
       if (rightContentEl) { rightContentEl.innerHTML = rightHtml; rightContentEl.scrollTop = 0; }
       leftPanelEl?.classList.add('is-open');
       rightPanelEl?.classList.add('is-open');
+    } else if (roomId === 'certifications') {
+      const { leftHtml, rightHtml } = renderDualCertifications(liveData);
+      if (leftContentEl) { leftContentEl.innerHTML = leftHtml; leftContentEl.scrollTop = 0; }
+      if (rightContentEl) { rightContentEl.innerHTML = rightHtml; rightContentEl.scrollTop = 0; }
+      leftPanelEl?.classList.add('is-open');
+      rightPanelEl?.classList.add('is-open');
+      if (liveData.certifications?.[0]) onCertificationHover?.(liveData.certifications[0]);
     } else if (roomId === 'stack') {
-      const { leftHtml, rightHtml } = renderDualStack(PORTFOLIO_DATA);
+      const { leftHtml, rightHtml } = renderDualStack(liveData);
       if (leftContentEl) { leftContentEl.innerHTML = leftHtml; leftContentEl.scrollTop = 0; }
       if (rightContentEl) { rightContentEl.innerHTML = rightHtml; rightContentEl.scrollTop = 0; }
       leftPanelEl?.classList.add('is-open', 'is-compact-stack');
       rightPanelEl?.classList.add('is-open', 'is-compact-stack');
     } else if (roomId === 'contact') {
       if (leftContentEl) {
-        leftContentEl.innerHTML = renderLeftHalfContact(PORTFOLIO_DATA);
+        leftContentEl.innerHTML = renderLeftHalfContact(liveData);
         leftContentEl.scrollTop = 0;
       }
       leftPanelEl?.classList.add('is-open', 'is-half-screen');
     } else if (roomId === 'experience') {
       clipPageIdx = 0;
       if (rightContentEl) {
-        rightContentEl.innerHTML = renderWideClipboardExperience(PORTFOLIO_DATA, clipPageIdx);
+        rightContentEl.innerHTML = renderWideClipboardExperience(liveData, clipPageIdx);
         rightContentEl.scrollTop = 0;
       }
       rightPanelEl?.classList.add('is-open', 'is-wide-single');
-      onClipboardFlip?.(PORTFOLIO_DATA.experience[0], 0, PORTFOLIO_DATA.experience.length, true);
+      if (liveData.experience?.[0]) onClipboardFlip?.(liveData.experience[0], 0, liveData.experience.length, true);
     } else if (roomId === 'about') {
       if (rightContentEl) {
-        rightContentEl.innerHTML = renderWideIdentityCards(PORTFOLIO_DATA, identityCardIdx);
+        rightContentEl.innerHTML = renderWideIdentityCards(liveData, identityCardIdx);
         rightContentEl.scrollTop = 0;
       }
       rightPanelEl?.classList.add('is-open', 'is-wide-single');
     } else if (roomId === 'coffee') {
       if (rightContentEl) {
-        rightContentEl.innerHTML = renderCoffeeSupportPanel();
+        rightContentEl.innerHTML = renderCoffeeSupportPanel(liveData);
         rightContentEl.scrollTop = 0;
       }
       rightPanelEl?.classList.add('is-open', 'is-wide-single');
     }
 
-    if (pushHash) {
+    if (pushHash && syncHash) {
       const target = `#${roomId}`;
       if (window.location.hash !== target) history.pushState(null, '', target);
     }
     onFocusOpen?.(roomId);
   }
 
-  function closeFocus(pushHash = true) {
+  function closeFocus(pushHash = syncHash) {
     if (!activeRoom) return;
     activeRoom = null;
     leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack');
@@ -718,35 +848,36 @@ export function initChromaPanels({
     globalBackBtn?.classList.remove('is-visible');
     onProjectHover?.(null);
     onAchievementHover?.(null);
-    if (pushHash && window.location.hash) {
+    onCertificationHover?.(null);
+    if (pushHash && syncHash && window.location.hash) {
       history.pushState(null, '', window.location.pathname + window.location.search);
     }
     onFocusClose?.();
   }
 
-  function openDetail(type, id, pushHash = true) {
-    const rendered = renderDetailPage(type, id, PORTFOLIO_DATA);
+  function openDetail(type, id, pushHash = syncHash) {
+    const rendered = renderDetailPage(type, id, liveData);
     if (!rendered || !detailOverlayEl || !detailContentEl) return;
-    applySectionAccent(type);
+    applySectionAccent(type, liveData);
     activeDetail = { type, id };
     detailContentEl.innerHTML = rendered.html;
     if (detailBreadcrumbEl) detailBreadcrumbEl.textContent = rendered.breadcrumb;
     if (detailScrollEl) detailScrollEl.scrollTop = 0;
     detailOverlayEl.classList.add('is-open');
     detailOverlayEl.setAttribute('aria-hidden', 'false');
-    if (pushHash) {
+    if (pushHash && syncHash) {
       const target = `#detail/${type}/${id}`;
       if (window.location.hash !== target) history.pushState(null, '', target);
     }
     onDetailOpen?.(type, id);
   }
 
-  function closeDetail(pushHash = true) {
+  function closeDetail(pushHash = syncHash) {
     if (!activeDetail) return;
     activeDetail = null;
     detailOverlayEl?.classList.remove('is-open');
     detailOverlayEl?.setAttribute('aria-hidden', 'true');
-    if (pushHash) {
+    if (pushHash && syncHash) {
       const target = activeRoom ? `#${activeRoom}` : window.location.pathname + window.location.search;
       history.pushState(null, '', target);
     }
@@ -765,39 +896,45 @@ export function initChromaPanels({
       const clipFlip = e.target.closest('[data-clip-flip]');
       if (clipFlip) {
         const delta = parseInt(clipFlip.dataset.clipFlip, 10);
-        const total = PORTFOLIO_DATA.experience.length;
+        const total = Math.max(liveData.experience.length, 1);
         clipPageIdx = (clipPageIdx + delta + total) % total;
-        rightContentEl.innerHTML = renderWideClipboardExperience(PORTFOLIO_DATA, clipPageIdx);
-        onClipboardFlip?.(PORTFOLIO_DATA.experience[clipPageIdx], clipPageIdx, total, false);
+        rightContentEl.innerHTML = renderWideClipboardExperience(liveData, clipPageIdx);
+        onClipboardFlip?.(liveData.experience[clipPageIdx], clipPageIdx, total, false);
         return;
       }
       const clipJump = e.target.closest('[data-clip-jump]');
       if (clipJump) {
         clipPageIdx = parseInt(clipJump.dataset.clipJump, 10);
-        const total = PORTFOLIO_DATA.experience.length;
-        rightContentEl.innerHTML = renderWideClipboardExperience(PORTFOLIO_DATA, clipPageIdx);
-        onClipboardFlip?.(PORTFOLIO_DATA.experience[clipPageIdx], clipPageIdx, total, false);
+        const total = Math.max(liveData.experience.length, 1);
+        rightContentEl.innerHTML = renderWideClipboardExperience(liveData, clipPageIdx);
+        onClipboardFlip?.(liveData.experience[clipPageIdx], clipPageIdx, total, false);
         return;
       }
       const swapBtn = e.target.closest('[data-swap-card]');
       if (swapBtn) {
         const nextIdx = onSwapCard?.();
         identityCardIdx = typeof nextIdx === 'number' ? nextIdx : (identityCardIdx + 1) % 4;
-        rightContentEl.innerHTML = renderWideIdentityCards(PORTFOLIO_DATA, identityCardIdx);
+        rightContentEl.innerHTML = renderWideIdentityCards(liveData, identityCardIdx);
       }
     });
 
     container.addEventListener('pointerover', (e) => {
       const projCard = e.target.closest('[data-preview-project]');
       if (projCard) {
-        const proj = PORTFOLIO_DATA.projects.find((p) => p.id === projCard.dataset.previewProject);
+        const proj = liveData.projects.find((p) => p.id === projCard.dataset.previewProject);
         if (proj) onProjectHover?.(proj);
         return;
       }
       const achCard = e.target.closest('[data-preview-achievement]');
       if (achCard) {
-        const ach = PORTFOLIO_DATA.achievements.find((a) => a.id === achCard.dataset.previewAchievement);
+        const ach = liveData.achievements.find((a) => a.id === achCard.dataset.previewAchievement);
         if (ach) onAchievementHover?.(ach);
+        return;
+      }
+      const certCard = e.target.closest('[data-preview-certification]');
+      if (certCard) {
+        const cert = (liveData.certifications || []).find((c) => c.id === certCard.dataset.previewCertification);
+        if (cert) onCertificationHover?.(cert);
       }
     });
   };
@@ -825,12 +962,14 @@ export function initChromaPanels({
   });
 
   penPrevBtn?.addEventListener('click', () => {
+    if (!creativeItems.length) return;
     creativeIdx = (creativeIdx - 1 + creativeItems.length) % creativeItems.length;
     onCreativeSlide?.(creativeIdx);
     updatePenText(true);
   });
 
   penNextBtn?.addEventListener('click', () => {
+    if (!creativeItems.length) return;
     creativeIdx = (creativeIdx + 1) % creativeItems.length;
     onCreativeSlide?.(creativeIdx);
     updatePenText(true);
@@ -855,6 +994,7 @@ export function initChromaPanels({
   });
 
   const syncFromHash = () => {
+    if (!syncHash) return;
     const raw = window.location.hash.replace(/^#/, '');
     if (!raw) {
       if (activeDetail) closeDetail(false);
@@ -868,14 +1008,26 @@ export function initChromaPanels({
     }
     openFocus(raw, false);
   };
-  window.addEventListener('hashchange', syncFromHash);
+  if (syncHash) window.addEventListener('hashchange', syncFromHash);
+
+  const updateData = (nextData) => {
+    if (!nextData) return;
+    liveData = nextData;
+    bookSpreads = getBookSpreads(liveData);
+    creativeItems = liveData.creativeShowcase || [];
+    if (penPortfolioBtn && liveData.contact?.creativePortfolio) {
+      penPortfolioBtn.href = liveData.contact.creativePortfolio;
+    }
+    if (activeRoom) openFocus(activeRoom, false);
+    if (activeDetail) openDetail(activeDetail.type, activeDetail.id, false);
+  };
 
   return {
-    openFocus, closeFocus, openDetail, closeDetail, syncFromHash,
+    openFocus, closeFocus, openDetail, closeDetail, syncFromHash, updateData,
     refreshIdentityCard: (idx) => {
       identityCardIdx = idx;
       if (activeRoom === 'about' && rightContentEl) {
-        rightContentEl.innerHTML = renderWideIdentityCards(PORTFOLIO_DATA, identityCardIdx);
+        rightContentEl.innerHTML = renderWideIdentityCards(liveData, identityCardIdx);
       }
     },
     syncCreativeIndex: (idx) => {
