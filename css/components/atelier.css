@@ -1330,10 +1330,10 @@
   }
 }
 
-/* Mobile Landscape Optimization — Smooth 3D Desk + Compact Panels */
+/* Mobile Landscape Optimization — Smooth 3D Desk + Compact Safe-Area Panels */
 @media (max-height: 540px) and (orientation: landscape), (max-width: 920px) and (orientation: landscape) {
   .atelier-topbar {
-    padding: 12px 18px;
+    padding: 10px max(18px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left));
   }
   .atelier-wordmark {
     font-size: 1.05rem;
@@ -1344,9 +1344,9 @@
   }
   .atelier-global-back {
     top: 12px;
-    left: 12px;
-    width: 34px;
-    height: 34px;
+    left: max(12px, env(safe-area-inset-left));
+    width: 38px;
+    height: 38px;
   }
   .atelier-focus-panel {
     width: min(300px, 37vw);
@@ -1354,64 +1354,81 @@
   }
   .atelier-focus-panel--right.is-wide-single {
     width: 42vw;
-    min-width: 260px;
+    min-width: 250px;
   }
   .atelier-focus-panel--left.is-half-screen {
-    width: 48vw;
-    min-width: 260px;
+    width: 46vw;
+    min-width: 250px;
   }
   .atelier-focus-panel.is-compact-stack {
     width: 30vw;
-    min-width: 195px;
+    min-width: 190px;
   }
   .atelier-focus-body {
-    padding: 54px 16px 36px;
+    padding: 52px max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    -webkit-overflow-scrolling: touch;
   }
   .focus-header {
-    padding-bottom: 12px;
-    margin-bottom: 14px;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
   }
   .focus-title {
-    font-size: 1.15rem;
+    font-size: 1.12rem;
   }
   .focus-hint,
   .focus-item-sub,
   .focus-prose {
-    font-size: 0.76rem;
-    line-height: 1.48;
+    font-size: 0.75rem;
+    line-height: 1.46;
   }
   .focus-project-card {
-    padding: 12px 14px;
+    padding: 10px 12px;
   }
   .focus-item-title {
-    font-size: 0.98rem;
+    font-size: 0.96rem;
     margin-bottom: 4px;
   }
   .pen-carousel-panel {
-    padding: 18px 20px 14px;
-    gap: 8px;
+    padding: 14px max(20px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    gap: 6px;
   }
   .pen-item-title {
-    font-size: 1.12rem;
+    font-size: 1.08rem;
     margin-bottom: 2px;
   }
   .pen-item-desc {
-    font-size: 0.75rem;
+    font-size: 0.72rem;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .pen-portfolio-btn {
+    padding: 8px 16px;
+    font-size: 0.64rem;
   }
   .book-side-btn {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
   }
+  .book-side-btn--left { left: max(12px, env(safe-area-inset-left)); }
+  .book-side-btn--right { right: max(12px, env(safe-area-inset-right)); }
   .landing-headline {
     font-size: clamp(1.5rem, 4.4vw, 2.6rem);
   }
 }
 
-/* Mobile Portrait Landing & Summary Fit */
+/* Mobile Portrait Landing, Rotate Gate & Summary Fit */
 @media (max-width: 640px) and (orientation: portrait) {
+  .atelier-landing,
+  .landscape-gate {
+    min-height: 100dvh;
+    padding: max(24px, env(safe-area-inset-top)) 20px max(28px, env(safe-area-inset-bottom));
+  }
   .landing-headline {
     white-space: normal;
-    font-size: clamp(1.8rem, 8vw, 2.6rem);
+    font-size: clamp(1.85rem, 8.2vw, 2.6rem);
+    line-height: 1.12;
   }
   .summary-row {
     grid-template-columns: 1fr;

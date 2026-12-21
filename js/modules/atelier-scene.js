@@ -1137,8 +1137,9 @@ export function initAtelierScene({
     alpha: true,
     powerPreference: 'high-performance'
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.35 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.25 : 2));
   renderer.setSize(Math.max(hostEl.clientWidth, 1), Math.max(hostEl.clientHeight, 1));
+  renderer.domElement.style.touchAction = 'none';
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = isModelMode ? 1.05 : 1.24;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -2806,6 +2807,7 @@ export function initAtelierScene({
   renderer.domElement.addEventListener('contextmenu', onContextMenu);
   renderer.domElement.addEventListener('pointerdown', onPointerDown);
   window.addEventListener('pointerup', onPointerUp);
+  window.addEventListener('pointercancel', onPointerUp);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
   renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
   renderer.domElement.addEventListener('click', onPointerClick);
@@ -3205,14 +3207,34 @@ export function initAtelierScene({
 
   const pause = () => { isPaused = true; if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; } };
   const resume = () => { if (!isPaused) return; isPaused = false; clock.getDelta(); tick(); };
+  let baseDesktopFov = 36;
+  const applyResponsiveFov = (w, h) => {
+    const aspect = w / Math.max(h, 1);
+    const mobileWideBoost = (!isModelMode && aspect > 1.92 && h < 540)
+      ? Math.min(7, (aspect - 1.82) * 14)
+      : 0;
+    camera.fov = baseDesktopFov + mobileWideBoost;
+    camera.aspect = aspect;
+    camera.updateProjectionMatrix();
+  };
   const resize = () => {
     if (!hostEl) return;
     const w = Math.max(hostEl.clientWidth, 1);
     const h = Math.max(hostEl.clientHeight, 1);
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
+    applyResponsiveFov(w, h);
     renderer.setSize(w, h);
   };
+  applyResponsiveFov(Math.max(hostEl.clientWidth, 1), Math.max(hostEl.clientHeight, 1));
+
+  let pausedByHidden = false;
+  const onVisChange = () => {
+    if (document.hidden) {
+      if (!isPaused) { pausedByHidden = true; pause(); }
+    } else if (pausedByHidden) {
+      pausedByHidden = false; resume();
+    }
+  };
+  document.addEventListener('visibilitychange', onVisChange);
   const getCameraSnapshot = () => ({
     pos: [Number(camera.position.x.toFixed(3)), Number(camera.position.y.toFixed(3)), Number(camera.position.z.toFixed(3))],
     target: [Number(lookTarget.x.toFixed(3)), Number(lookTarget.y.toFixed(3)), Number(lookTarget.z.toFixed(3))],
@@ -3437,6 +3459,8 @@ export function initAtelierScene({
       pause();
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+      document.removeEventListener('visibilitychange', onVisChange);
       renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
