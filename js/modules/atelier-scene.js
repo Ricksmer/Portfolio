@@ -1148,14 +1148,14 @@ export function initAtelierScene({
     alpha: true,
     powerPreference: 'high-performance'
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.25 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.2 : 1.35));
   renderer.setSize(Math.max(hostEl.clientWidth, 1), Math.max(hostEl.clientHeight, 1));
   renderer.domElement.style.touchAction = 'none';
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = isModelMode ? 1.05 : 1.24;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = !isModelMode;
-  renderer.shadowMap.type = isTouchDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   hostEl.appendChild(renderer.domElement);
@@ -3070,7 +3070,7 @@ export function initAtelierScene({
       return;
     }
 
-    if (t - lastScreenDraw >= (isTouchDevice ? 0.08 : 0.05)) { lastScreenDraw = t; liveScreen.render(t); }
+    if (t - lastScreenDraw >= (isTouchDevice ? 0.14 : 0.12)) { lastScreenDraw = t; liveScreen.render(t); }
 
     trophyKnot.rotation.y = t * 0.35;
 
@@ -3162,7 +3162,8 @@ export function initAtelierScene({
       const fTarget = roomId === focusedRoomId ? 1 : 0;
       const dh = hTarget - entry.hoverProgress;
       const df = fTarget - entry.focusProgress;
-      if (Math.abs(dh) > 0.002 || Math.abs(df) > 0.002) shadowDirty = true;
+      // Only re-render shadow map when geometry actually opens/moves (focus changes), not on every mouse hover!
+      if (Math.abs(df) > 0.005) shadowDirty = true;
       entry.hoverProgress += dh * 0.14;
       entry.focusProgress += df * 0.1;
       if (entry.outlineMat) entry.outlineMat.opacity = entry.hoverProgress * 0.82;
@@ -3203,11 +3204,12 @@ export function initAtelierScene({
 
     const w = hostEl.clientWidth, h = hostEl.clientHeight;
     if (!focusedRoomId) {
-      pinElements.forEach(({ el, anchor }) => {
+      // Only project & position the currently hovered pin (avoids 10 invisible DOM layout writes every frame!)
+      if (hoveredRoomId && pinElements.has(hoveredRoomId)) {
+        const { el, anchor } = pinElements.get(hoveredRoomId);
         projVec.copy(anchor).project(camera);
         el.style.transform = `translate3d(${((projVec.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-projVec.y * 0.5 + 0.5) * h).toFixed(1)}px, 0) translate(-50%, -50%)`;
-      });
-      if (switchPinEl) {
+      } else if (isSwitchHovered && switchPinEl) {
         projVec.copy(switchAnchor).project(camera);
         switchPinEl.style.transform = `translate3d(${((projVec.x * 0.5 + 0.5) * w + 56).toFixed(1)}px, ${((-projVec.y * 0.5 + 0.5) * h).toFixed(1)}px, 0) translate(0, -50%)`;
       }
