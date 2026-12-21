@@ -928,7 +928,7 @@ function createGaeoFaceCanvas(THREE, maxAniso) {
       ctx.fillStyle = mood === 'shield' ? 'rgba(255,190,79,0.52)' : 'rgba(69,245,255,0.44)';
       ctx.font = '600 15px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('GAEO // PORTFOLIO COMPANION', 256, 392);
+      ctx.fillText('DEV-GAEO // OBSIDIAN ATELIER', 256, 392);
     }
 
     tex.needsUpdate = true;
@@ -1536,28 +1536,36 @@ export function initAtelierScene({
     const matCuff = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.72, metalness: 0.02 });
     const matSkin = new THREE.MeshStandardMaterial({ color: 0xd8b49a, roughness: 0.62, metalness: 0.02 });
 
-    // Forearm bridge stretches smoothly from camera-local wrist back to right shoulder!
+    // Forearm bridge: baked +Z geometry [0 -> 1] so scaling Z stretches length cleanly behind cuff with ZERO overlap!
     const armBridge = new THREE.Group();
     rigRoot.add(armBridge);
-    const sleeveMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.044 * S, 0.056 * S, 1.0, 16), matSleeve);
-    sleeveMesh.rotation.x = Math.PI / 2;
-    sleeveMesh.position.z = 0.54;
+    const sleeveGeo = new THREE.CylinderGeometry(0.040 * S, 0.052 * S, 1.0, 18);
+    sleeveGeo.rotateX(Math.PI / 2);
+    sleeveGeo.translate(0, 0, 0.5);
+    const sleeveMesh = new THREE.Mesh(sleeveGeo, matSleeve);
+    sleeveMesh.position.z = 0.072 * S;
     armBridge.add(sleeveMesh);
-    const cuffMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.040 * S, 0.044 * S, 0.038 * S, 16), matCuff);
-    cuffMesh.rotation.x = Math.PI / 2;
-    cuffMesh.position.z = 0.055 * S;
+    const cuffGeo = new THREE.CylinderGeometry(0.036 * S, 0.041 * S, 0.036 * S, 18);
+    cuffGeo.rotateX(Math.PI / 2);
+    const cuffMesh = new THREE.Mesh(cuffGeo, matCuff);
+    cuffMesh.position.z = 0.056 * S;
     armBridge.add(cuffMesh);
 
-    // Sculpted hand centered near palm/grip so fingers wrap directly onto the 3D door handle!
+    // Sculpted natural hand centered near palm/grip so fingers wrap cleanly onto the 3D door handle!
     const handGroup = new THREE.Group();
     rigRoot.add(handGroup);
-    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.032 * S, 0.037 * S, 0.05 * S, 14), matSkin);
-    wrist.rotation.x = Math.PI / 2; wrist.position.z = 0.04 * S; handGroup.add(wrist);
+    const wristGeo = new THREE.CylinderGeometry(0.028 * S, 0.033 * S, 0.044 * S, 16);
+    wristGeo.rotateX(Math.PI / 2);
+    const wrist = new THREE.Mesh(wristGeo, matSkin);
+    wrist.position.z = 0.034 * S; handGroup.add(wrist);
 
     const handPivot = new THREE.Group();
     handGroup.add(handPivot);
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.076 * S, 0.024 * S, 0.082 * S), matSkin);
-    palm.position.set(0, 0, -0.01 * S); handPivot.add(palm);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.072 * S, 0.022 * S, 0.076 * S), matSkin);
+    palm.position.set(0, 0, -0.012 * S); handPivot.add(palm);
+    const palmBack = new THREE.Mesh(new THREE.SphereGeometry(0.036 * S, 14, 10), matSkin);
+    palmBack.scale.set(1.04, 0.34, 1.06);
+    palmBack.position.set(0, 0.004 * S, -0.010 * S); handPivot.add(palmBack);
 
     const fingerSpecs = [
       { x: -0.026 * S, len: 0.056 * S, r: 0.0082 * S },
@@ -1623,17 +1631,18 @@ export function initAtelierScene({
     };
 
     const placeHand = (localPos, rx, ry, rz, curl) => {
-      handGroup.position.copy(localPos);
+      // Keep hand cleanly beyond near clip plane so fingers/wrist never get cut off!
+      const clampedZ = Math.min(-0.34 * S, localPos.z);
+      handGroup.position.set(localPos.x, localPos.y, clampedZ);
       handPivot.rotation.set(rx, ry, rz);
       setCurl(curl);
-      // Connect forearm cleanly from wrist back to right shoulder!
-      armBridge.position.copy(localPos);
-      tmpDir.copy(shoulderLocal).sub(localPos);
-      const len = Math.max(0.25 * S, tmpDir.length());
+      // Orient forearm smoothly from wrist strictly BACKWARD toward right shoulder (zero palm/sleeve overlap!)
+      armBridge.position.set(localPos.x, localPos.y, clampedZ);
+      tmpDir.copy(shoulderLocal).sub(armBridge.position);
+      const len = Math.max(0.28 * S, tmpDir.length());
       tmpDir.normalize();
       armBridge.quaternion.setFromUnitVectors(zAxis, tmpDir);
       sleeveMesh.scale.set(1, 1, len);
-      sleeveMesh.position.z = len * 0.5 + 0.04 * S;
     };
 
     const placeHandWithHandle = (idleLocalPos, handleObj, gripWeight, rx, ry, rz, curl) => {
@@ -3294,10 +3303,10 @@ export function initAtelierScene({
       pinsLayerEl.appendChild(btn);
       pinElements.set(room.id, { el: btn, anchor: new THREE.Vector3(...room.pinOffset) });
     });
-    // Companion hover label for GAEO (not in ATELIER_ROOMS)
+    // Companion hover label for Dev-Gaeo (not in ATELIER_ROOMS)
     const gaeoPinBtn = document.createElement('button');
     gaeoPinBtn.type = 'button'; gaeoPinBtn.className = 'atelier-pin'; gaeoPinBtn.dataset.room = 'gaeo';
-    gaeoPinBtn.innerHTML = '<span class="atelier-pin-label">GAEO</span>';
+    gaeoPinBtn.innerHTML = '<span class="atelier-pin-label">Dev-Gaeo</span>';
     gaeoPinBtn.addEventListener('click', () => { if (!focusedRoomId && !isTransitioning) focusRoom('gaeo'); });
     pinsLayerEl.appendChild(gaeoPinBtn);
     pinElements.set('gaeo', { el: gaeoPinBtn, anchor: new THREE.Vector3(-3.46, 0.94, 1.62) });
@@ -4316,8 +4325,8 @@ export function initAtelierScene({
     syncOrbitFromCamera();
   };
 
-  // Realistic First-Person Human Eyelid Blink Overlay (soft curved feathered upper & lower lids)
-  const triggerPovBlink = (closeDur = 0.11, holdDur = 0.045, openDur = 0.165) => {
+  // Unmistakable First-Person Human Eye-Blink Overlay (z-index above all veils, solid curved lids + socket vignette)
+  const triggerPovBlink = (closeDur = 0.16, holdDur = 0.085, openDur = 0.22) => {
     const gsap = window.gsap;
     if (!gsap) return;
     let wrap = document.getElementById('pov-blink-overlay');
@@ -4325,25 +4334,33 @@ export function initAtelierScene({
       wrap = document.createElement('div');
       wrap.id = 'pov-blink-overlay';
       wrap.setAttribute('aria-hidden', 'true');
-      wrap.style.cssText = 'position:fixed;inset:0;z-index:96;pointer-events:none;overflow:hidden;';
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:10050;pointer-events:none;overflow:hidden;';
+      const vig = document.createElement('div');
+      vig.className = 'pov-lid-vig';
+      vig.style.cssText = 'position:absolute;inset:0;background:radial-gradient(ellipse 72% 58% at 50% 50%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.92) 100%);opacity:0;';
       const topLid = document.createElement('div');
       topLid.className = 'pov-lid-top';
-      topLid.style.cssText = 'position:absolute;left:-8vw;right:-8vw;top:0;height:66vh;background:linear-gradient(180deg,#020306 0%,#030408 72%,rgba(3,4,8,0.86) 87%,rgba(3,4,8,0) 100%);border-bottom-left-radius:50% 18%;border-bottom-right-radius:50% 18%;will-change:transform;transform:translate3d(0,-104%,0);';
+      topLid.style.cssText = 'position:absolute;left:-10vw;right:-10vw;top:0;height:66vh;background:linear-gradient(180deg,#000000 0%,#020306 82%,rgba(2,3,6,0.92) 93%,rgba(2,3,6,0) 100%);border-bottom-left-radius:50% 22%;border-bottom-right-radius:50% 22%;will-change:transform;';
       const botLid = document.createElement('div');
       botLid.className = 'pov-lid-bot';
-      botLid.style.cssText = 'position:absolute;left:-8vw;right:-8vw;bottom:0;height:56vh;background:linear-gradient(0deg,#020306 0%,#030408 70%,rgba(3,4,8,0.84) 86%,rgba(3,4,8,0) 100%);border-top-left-radius:50% 18%;border-top-right-radius:50% 18%;will-change:transform;transform:translate3d(0,104%,0);';
-      wrap.append(topLid, botLid);
+      botLid.style.cssText = 'position:absolute;left:-10vw;right:-10vw;bottom:0;height:62vh;background:linear-gradient(0deg,#000000 0%,#020306 80%,rgba(2,3,6,0.92) 92%,rgba(2,3,6,0) 100%);border-top-left-radius:50% 22%;border-top-right-radius:50% 22%;will-change:transform;';
+      wrap.append(vig, topLid, botLid);
       document.body.appendChild(wrap);
+      gsap.set(topLid, { yPercent: -108 });
+      gsap.set(botLid, { yPercent: 108 });
     }
+    const vig = wrap.querySelector('.pov-lid-vig');
     const topLid = wrap.querySelector('.pov-lid-top');
     const botLid = wrap.querySelector('.pov-lid-bot');
     if (!topLid || !botLid) return;
-    gsap.killTweensOf([topLid, botLid]);
+    gsap.killTweensOf([vig, topLid, botLid]);
     const btl = gsap.timeline();
-    btl.fromTo(topLid, { yPercent: -104 }, { yPercent: 0, duration: closeDur, ease: 'power2.in' }, 0)
-      .fromTo(botLid, { yPercent: 104 }, { yPercent: 8, duration: closeDur, ease: 'power2.in' }, 0)
-      .to(topLid, { yPercent: -104, duration: openDur, ease: 'power2.out' }, closeDur + holdDur)
-      .to(botLid, { yPercent: 104, duration: openDur, ease: 'power2.out' }, closeDur + holdDur);
+    btl.fromTo(topLid, { yPercent: -108 }, { yPercent: 4, duration: closeDur, ease: 'power2.in' }, 0)
+      .fromTo(botLid, { yPercent: 108 }, { yPercent: -4, duration: closeDur, ease: 'power2.in' }, 0)
+      .fromTo(vig, { opacity: 0 }, { opacity: 0.9, duration: closeDur, ease: 'power1.in' }, 0)
+      .to(topLid, { yPercent: -108, duration: openDur, ease: 'power2.out' }, closeDur + holdDur)
+      .to(botLid, { yPercent: 108, duration: openDur, ease: 'power2.out' }, closeDur + holdDur)
+      .to(vig, { opacity: 0, duration: openDur, ease: 'power1.out' }, closeDur + holdDur);
   };
 
   // 3D Back-Wall Door Portal Transition -> Grounded Human POV: Blink, Walk AROUND Desk, Look at Handle, Grab & Open Door, Walk Through!
@@ -4399,10 +4416,10 @@ export function initAtelierScene({
       syncHandFrame();
 
       const tl = gsap.timeline();
-      // 0. Natural human blink just before starting to walk toward the door + mid-walk & doorway blinks!
-      tl.add(() => triggerPovBlink(0.11, 0.045, 0.165), 0.06)
-        .add(() => triggerPovBlink(0.10, 0.04, 0.155), 2.38)
-        .add(() => triggerPovBlink(0.11, 0.045, 0.17), 5.28)
+      // 0. Clear natural human blink JUST BEFORE walking toward the door + mid-walk & doorway blinks!
+      tl.add(() => triggerPovBlink(0.16, 0.085, 0.22), 0.06)
+        .add(() => triggerPovBlink(0.14, 0.07, 0.20), 2.52)
+        .add(() => triggerPovBlink(0.15, 0.075, 0.21), 5.34)
         // 1. Calmly deproject Digital Pen & bring up relaxed walking hand + floor shadow
         .to(penAnim, { proj: 0, lift: 0, duration: 0.65, ease: 'power2.inOut' }, 0)
         .to(hs, { yOff: -0.34 * S, shOp: 0.42, duration: 0.85, ease: 'power2.out', onUpdate: syncHandFrame }, 0.35)
@@ -4507,9 +4524,9 @@ export function initAtelierScene({
         }
       });
 
-      // 1. Slow, steady, grounded human walk out of doorway & around the desk (4.4s) + natural POV blinks!
-      tl.add(() => triggerPovBlink(0.10, 0.04, 0.16), 0.62)
-        .add(() => triggerPovBlink(0.10, 0.04, 0.155), 3.12)
+      // 1. Slow, steady, grounded human walk out of doorway & around the desk (4.4s) + clear POV blinks!
+      tl.add(() => triggerPovBlink(0.15, 0.075, 0.21), 0.92)
+        .add(() => triggerPovBlink(0.14, 0.07, 0.20), 3.18)
         .to(st, {
         t: 1,
         duration: 4.40,

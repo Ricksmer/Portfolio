@@ -246,7 +246,7 @@ class WorkspaceStore {
       const [wsRes, assetRes, revRes] = await Promise.all([
         sb.from('portfolio_workspace').select('content, scene_layout, updated_at').eq('id', 'main').maybeSingle(),
         sb.from('portfolio_assets').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
-        sb.from('peer_reviews').select('*').eq('status', 'approved').order('featured_order', { ascending: true }).order('created_at', { ascending: false })
+        sb.from('peer_reviews').select('*').eq('portfolio', 'dev').eq('status', 'approved').order('featured_order', { ascending: true }).order('created_at', { ascending: false })
       ]);
 
       if (wsRes.data) {
@@ -305,6 +305,7 @@ class WorkspaceStore {
       const { data, error } = await sb
         .from('peer_reviews')
         .select('*')
+        .eq('portfolio', 'dev')
         .eq('status', 'approved')
         .order('featured_order', { ascending: true })
         .order('created_at', { ascending: false });
@@ -368,11 +369,12 @@ class WorkspaceStore {
     return urlData?.publicUrl || '';
   }
 
-  async submitPeerReview({ reviewer_name, organization = '', position = '', review_text, avatarFile = null, avatar_url = '' }) {
+  async submitPeerReview({ reviewer_name, organization = '', position = '', review_text, avatarFile = null, avatar_url = '', portfolio = 'dev' }) {
     const cleanName = String(reviewer_name || '').trim().slice(0, 80);
     const cleanOrg = String(organization || '').trim().slice(0, 120);
     const cleanPos = String(position || '').trim().slice(0, 120);
     const cleanText = String(review_text || '').trim().slice(0, 500);
+    const targetPortfolio = portfolio === 'art' ? 'art' : 'dev';
     if (!cleanName) throw new Error('Please enter your name.');
     if (cleanText.length < 5) throw new Error('Please write at least a short review (5+ characters).');
 
@@ -389,6 +391,7 @@ class WorkspaceStore {
       position: cleanPos,
       avatar_url: finalAvatar,
       review_text: cleanText,
+      portfolio: targetPortfolio,
       status: 'pending'
     }]);
     if (error) throw error;
@@ -418,7 +421,7 @@ class WorkspaceStore {
     return data;
   }
 
-  async addAdminPeerReview({ reviewer_name, organization = '', position = '', review_text, avatar_url = '', status = 'approved' }) {
+  async addAdminPeerReview({ reviewer_name, organization = '', position = '', review_text, avatar_url = '', status = 'approved', portfolio = 'dev' }) {
     const sb = getSupabase();
     const { data, error } = await sb
       .from('peer_reviews')
@@ -428,6 +431,7 @@ class WorkspaceStore {
         position: String(position || '').trim().slice(0, 120),
         avatar_url: String(avatar_url || '').trim().slice(0, 500),
         review_text: String(review_text || 'Great collaborator to work with.').trim().slice(0, 500),
+        portfolio: portfolio === 'art' ? 'art' : 'dev',
         status
       }])
       .select('*')

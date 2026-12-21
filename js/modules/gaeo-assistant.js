@@ -52,7 +52,7 @@ export function createGaeoSession() {
     {
       role: 'gaeo',
       mood: 'happy',
-      text: "Hey! I'm GAEO — Ricksmer's Obsidian Atelier desk companion. Ask me anything about Ricksmer, his projects, tech stack, awards, experience, or how to explore this 3D workspace. (Session-only chat — nothing is saved or shared.)"
+      text: "Hey! I'm Dev-Gaeo — Ricksmer's Obsidian Dev Atelier desk companion. Ask me anything about Ricksmer, his engineering projects, tech stack, awards, team reviews, or how to explore this 3D workspace. (Session-only chat — nothing is saved or shared.)"
     }
   ];
 
@@ -143,10 +143,10 @@ function generatePortfolioReply(q, data, lastTopic = null) {
     };
   }
 
-  if (/\b(who\s+are\s+you|what\s+are\s+you|about\s+gaeo|your\s+name|tell\s+me\s+about\s+yourself)\b/.test(low)) {
+  if (/\b(who\s+are\s+you|what\s+are\s+you|about\s+(dev[-\s]*)?gaeo|your\s+name|tell\s+me\s+about\s+yourself)\b/.test(low)) {
     return {
       mood: 'happy',
-      text: "I'm GAEO — Ricksmer's 3D desk companion robot! I live right here on the Dev Atelier desk to help visitors explore Ricksmer's work, background, and interactive props. I only carry knowledge about this portfolio and keep every chat private to your current session."
+      text: "I'm Dev-Gaeo — Ricksmer's 3D engineering desk companion! I live right here on the Obsidian Dev Atelier desk to help visitors explore Ricksmer's software builds, background, and interactive props (my twin Art-Gaeo lives in the Creative Edition room!). I only carry knowledge about this portfolio and keep every chat private to your session."
     };
   }
 

@@ -8,7 +8,7 @@
  */
 
 import { PORTFOLIO_DATA } from '../data/portfolioData.js';
-import { createGaeoSession, GAEO_QUICK_PROMPTS } from './gaeo-assistant.js?v=3';
+import { createGaeoSession, GAEO_QUICK_PROMPTS } from './gaeo-assistant.js?v=4';
 
 export const SECTION_ACCENTS = {
   monograph: '#e6dfd5',
@@ -1045,7 +1045,7 @@ export function initChromaPanels({
       <div class="gaeo-chat-head-row">
         <div>
           <div class="focus-kicker">DESK COMPANION &middot; SESSION ONLY</div>
-          <h2 class="focus-title" style="margin-bottom:4px;">GAEO</h2>
+          <h2 class="focus-title" style="margin-bottom:4px;">Dev-Gaeo</h2>
         </div>
         <button type="button" class="icon-circle-btn gaeo-reset-btn" id="gaeo-reset-btn" title="Clear session chat" aria-label="Clear session chat">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
@@ -1073,7 +1073,7 @@ export function initChromaPanels({
 
         const meta = document.createElement('div');
         meta.className = 'gaeo-msg-meta';
-        meta.textContent = msg.role === 'user' ? 'YOU' : (msg.mood === 'shield' ? 'GAEO · SHIELD' : 'GAEO');
+        meta.textContent = msg.role === 'user' ? 'YOU' : (msg.mood === 'shield' ? 'DEV-GAEO · SHIELD' : 'DEV-GAEO');
         bubble.appendChild(meta);
 
         const body = document.createElement('div');
@@ -1087,7 +1087,7 @@ export function initChromaPanels({
       if (showTyping) {
         const typing = document.createElement('div');
         typing.className = 'gaeo-msg gaeo-msg--gaeo gaeo-msg--typing';
-        typing.innerHTML = '<div class="gaeo-msg-meta">GAEO</div><div class="gaeo-typing-dots"><span></span><span></span><span></span></div>';
+        typing.innerHTML = '<div class="gaeo-msg-meta">DEV-GAEO</div><div class="gaeo-typing-dots"><span></span><span></span><span></span></div>';
         logEl.appendChild(typing);
       }
 
@@ -1115,7 +1115,7 @@ export function initChromaPanels({
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'gaeo-chat-input';
-    input.placeholder = 'Ask about Ricksmer or this Atelier…';
+    input.placeholder = 'Ask Dev-Gaeo about Ricksmer or this Atelier…';
     input.maxLength = 260;
     input.setAttribute('aria-label', 'Message GAEO');
 
@@ -1146,7 +1146,7 @@ export function initChromaPanels({
         bubble.className = `gaeo-msg gaeo-msg--${msg.role}${msg.mood === 'shield' ? ' gaeo-msg--shield' : ''}`;
         const meta = document.createElement('div');
         meta.className = 'gaeo-msg-meta';
-        meta.textContent = msg.role === 'user' ? 'YOU' : (msg.mood === 'shield' ? 'GAEO · SHIELD' : 'GAEO');
+        meta.textContent = msg.role === 'user' ? 'YOU' : (msg.mood === 'shield' ? 'DEV-GAEO · SHIELD' : 'DEV-GAEO');
         const body = document.createElement('div');
         body.className = 'gaeo-msg-text';
         body.textContent = msg.text;

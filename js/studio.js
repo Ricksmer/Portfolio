@@ -11,9 +11,9 @@ import {
   signOutAdmin,
   changeAdminPassword,
   createDefaultSceneLayout
-} from './modules/supabase-client.js?v=27';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=40';
-import { initChromaPanels } from './modules/chroma-panels.js?v=29';
+} from './modules/supabase-client.js?v=28';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=41';
+import { initChromaPanels } from './modules/chroma-panels.js?v=30';
 
 // ============================================================================
 // Crisp Minimal SVG Icons
@@ -99,6 +99,7 @@ const ART_DETAILS_TABS = [
   { id: 'art-branding', label: 'Brand Systems', icon: ICO.palette },
   { id: 'art-motion', label: 'Motion & Reels', icon: ICO.film },
   { id: 'art-artifacts', label: 'Visual Artifacts', icon: ICO.layers },
+  { id: 'art-reviews', label: 'Creative Peer Reviews', icon: ICO.sticky },
   { id: 'identity', label: 'Identity, Portrait & Contact', icon: ICO.user }
 ];
 
@@ -1087,13 +1088,17 @@ async function mountStudioShell() {
     if (!rail) return;
     const tabs = activePortfolio === 'art' ? ART_DETAILS_TABS : DETAILS_TABS;
     if (!tabs.some((t) => t.id === activeDetailsTab)) activeDetailsTab = tabs[1]?.id || tabs[0].id;
-    const pendingCount = adminPeerReviews.filter((r) => r.status === 'pending').length;
-    rail.innerHTML = tabs.map((t) => `
-      <button type="button" class="rail-btn ${activeDetailsTab === t.id ? 'is-active' : ''}" data-dt-tab="${t.id}" title="${esc(t.label)}" aria-label="${esc(t.label)}">
-        ${t.icon}
-        ${t.id === 'reviews' && pendingCount > 0 ? `<span class="rail-badge">${pendingCount}</span>` : ''}
-      </button>
-    `).join('');
+    const devPending = adminPeerReviews.filter((r) => (r.portfolio || 'dev') === 'dev' && r.status === 'pending').length;
+    const artPending = adminPeerReviews.filter((r) => r.portfolio === 'art' && r.status === 'pending').length;
+    rail.innerHTML = tabs.map((t) => {
+      const badge = t.id === 'reviews' ? devPending : (t.id === 'art-reviews' ? artPending : 0);
+      return `
+        <button type="button" class="rail-btn ${activeDetailsTab === t.id ? 'is-active' : ''}" data-dt-tab="${t.id}" title="${esc(t.label)}" aria-label="${esc(t.label)}">
+          ${t.icon}
+          ${badge > 0 ? `<span class="rail-badge">${badge}</span>` : ''}
+        </button>
+      `;
+    }).join('');
   }
 
   const selectedByTab = {
@@ -1103,6 +1108,7 @@ async function mountStudioShell() {
     certifications: null,
     experience: null,
     reviews: null,
+    'art-reviews': null,
     creative: null,
     stack: null,
     'art-pubmats': null,
@@ -1805,20 +1811,22 @@ async function mountStudioShell() {
       return;
     }
 
-    // 5B. PEER REVIEWS MODERATION (Pending -> Approve / Reject / Edit / Add Directly)
-    if (activeDetailsTab === 'reviews') {
+    // 5B. PEER REVIEWS MODERATION (Separate Dev Team Reviews vs Creative/Art Reviews!)
+    if (activeDetailsTab === 'reviews' || activeDetailsTab === 'art-reviews') {
+      const targetPort = activeDetailsTab === 'art-reviews' ? 'art' : 'dev';
+      const scopedReviews = adminPeerReviews.filter((r) => (r.portfolio || 'dev') === targetPort);
       const counts = {
-        pending: adminPeerReviews.filter((r) => r.status === 'pending').length,
-        approved: adminPeerReviews.filter((r) => r.status === 'approved').length,
-        rejected: adminPeerReviews.filter((r) => r.status === 'rejected').length,
-        all: adminPeerReviews.length
+        pending: scopedReviews.filter((r) => r.status === 'pending').length,
+        approved: scopedReviews.filter((r) => r.status === 'approved').length,
+        rejected: scopedReviews.filter((r) => r.status === 'rejected').length,
+        all: scopedReviews.length
       };
       const filtered = activeReviewFilter === 'all'
-        ? adminPeerReviews
-        : adminPeerReviews.filter((r) => r.status === activeReviewFilter);
+        ? scopedReviews
+        : scopedReviews.filter((r) => r.status === activeReviewFilter);
 
-      let selRev = filtered.find((r) => r.id === selectedByTab.reviews) || filtered[0] || null;
-      selectedByTab.reviews = selRev?.id || null;
+      let selRev = filtered.find((r) => r.id === selectedByTab[activeDetailsTab]) || filtered[0] || null;
+      selectedByTab[activeDetailsTab] = selRev?.id || null;
 
       const filterSub = `
         <div class="dt-filter-row">
@@ -1835,10 +1843,10 @@ async function mountStudioShell() {
 
       stage.innerHTML = renderSideShell({
         icon: ICO.sticky,
-        title: 'Peer Reviews',
+        title: targetPort === 'art' ? 'Creative Reviews' : 'Dev Peer Reviews',
         count: counts.all,
         subHtml: filterSub,
-        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-admin-rev-btn" title="Add Approved Peer Review">${ICO.plus}</button>`,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-admin-rev-btn" title="Add Approved ${targetPort === 'art' ? 'Creative' : 'Dev'} Review">${ICO.plus}</button>`,
         itemsHtml: filtered.length ? filtered.map((r) => `
           <button type="button" class="dt-side-item ${selRev?.id === r.id ? 'is-selected' : ''}" data-pick-rev="${esc(r.id)}">
             ${r.avatar_url
@@ -1907,7 +1915,7 @@ async function mountStudioShell() {
 
       stage.querySelectorAll('[data-pick-rev]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          selectedByTab.reviews = btn.dataset.pickRev;
+          selectedByTab[activeDetailsTab] = btn.dataset.pickRev;
           renderDetailsStage();
         });
       });
@@ -1915,16 +1923,19 @@ async function mountStudioShell() {
       stage.querySelector('#add-admin-rev-btn')?.addEventListener('click', async () => {
         try {
           const created = await workspaceStore.addAdminPeerReview({
-            reviewer_name: 'New Peer Reviewer',
-            position: 'Teammate',
+            reviewer_name: targetPort === 'art' ? 'New Creative Peer' : 'New Dev Teammate',
+            position: targetPort === 'art' ? 'Co-Designer' : 'Teammate',
             organization: 'GDGoC CIT-U',
-            review_text: 'Working with Ricksmer was seamless — sharp technical execution paired with strong visual direction.',
+            review_text: targetPort === 'art'
+              ? 'Ricksmer brings clean Swiss taste, strong visual hierarchy, and reliable art direction to every campaign.'
+              : 'Working with Ricksmer on engineering builds was seamless — sharp technical execution paired with strong visual polish.',
+            portfolio: targetPort,
             status: 'approved'
           });
           activeReviewFilter = 'approved';
-          selectedByTab.reviews = created.id;
+          selectedByTab[activeDetailsTab] = created.id;
           await refreshAdminPeerReviews();
-          toast('Added approved peer review');
+          toast(`Added approved ${targetPort === 'art' ? 'creative' : 'dev'} review`);
         } catch (err) {
           toast('Failed to add review: ' + err.message);
         }
@@ -1979,7 +1990,7 @@ async function mountStudioShell() {
           if (!confirm(`Delete peer review from "${selRev.reviewer_name}" permanently?`)) return;
           try {
             await workspaceStore.deletePeerReview(selRev.id);
-            selectedByTab.reviews = null;
+            selectedByTab[activeDetailsTab] = null;
             await refreshAdminPeerReviews();
             toast('Peer review deleted');
           } catch (err) {
