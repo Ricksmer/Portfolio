@@ -1598,7 +1598,10 @@ export function initAtelierScene({
 
   const bookBack = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.032, 1.92), matAnodizedBlack); bookBack.position.y = 0.016; bookGroup.add(bookBack);
   const rightPageBlock = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.11, 1.84), matMatteObsidian); rightPageBlock.position.set(0.02, 0.088, 0); bookGroup.add(rightPageBlock);
-  const rightPageMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.42, 1.82), new THREE.MeshStandardMaterial({ map: rightPageCanvas.texture, roughness: 0.84 }));
+  const rightPageMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.42, 1.82),
+    new THREE.MeshStandardMaterial({ map: rightPageCanvas.texture, color: 0xb4bac6, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.06 })
+  );
   rightPageMesh.rotation.x = -Math.PI / 2; rightPageMesh.position.set(0.02, 0.145, 0); rightPageMesh.userData.skipOutline = true; bookGroup.add(rightPageMesh);
 
   const bookSpine = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 1.92, 20, 1, false, Math.PI, Math.PI), matAnodizedBlack);
@@ -1609,7 +1612,10 @@ export function initAtelierScene({
   frontCover.position.set(0.76, 0, 0); frontCoverPivot.add(frontCover);
 
   const leftPageGeo = new THREE.PlaneGeometry(1.42, 1.82); leftPageGeo.rotateZ(Math.PI); leftPageGeo.rotateX(Math.PI / 2);
-  const leftPageMesh = new THREE.Mesh(leftPageGeo, new THREE.MeshStandardMaterial({ map: leftPageCanvas.texture, roughness: 0.84 }));
+  const leftPageMesh = new THREE.Mesh(
+    leftPageGeo,
+    new THREE.MeshStandardMaterial({ map: leftPageCanvas.texture, color: 0xb4bac6, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.06 })
+  );
   leftPageMesh.position.set(0.76, -0.018, 0); leftPageMesh.userData.skipOutline = true; frontCoverPivot.add(leftPageMesh);
 
   // Dual-faced curved paper leaf positioned strictly above BOTH opened pages (y = 0.176 > 0.168 & 0.145)
@@ -1622,7 +1628,7 @@ export function initAtelierScene({
   bookLeafFrontGeo.rotateX(-Math.PI / 2); bookLeafFrontGeo.translate(0.71, 0, 0);
   const bookLeafBasePos = new Float32Array(bookLeafFrontGeo.attributes.position.array);
   const bookLeafFrontMat = new THREE.MeshStandardMaterial({
-    map: flipFrontCanvas.texture, roughness: 0.82, side: THREE.FrontSide,
+    map: flipFrontCanvas.texture, color: 0xb4bac6, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.06, side: THREE.FrontSide,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   });
   const bookLeafFrontMesh = new THREE.Mesh(bookLeafFrontGeo, bookLeafFrontMat);
@@ -1636,7 +1642,7 @@ export function initAtelierScene({
   for (let i = 0; i < backUv.count; i++) backUv.setX(i, 1 - backUv.getX(i));
   backUv.needsUpdate = true;
   const bookLeafBackMat = new THREE.MeshStandardMaterial({
-    map: flipBackCanvas.texture, roughness: 0.82, side: THREE.BackSide,
+    map: flipBackCanvas.texture, color: 0xb4bac6, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.06, side: THREE.BackSide,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
   });
   const bookLeafBackMesh = new THREE.Mesh(bookLeafBackGeo, bookLeafBackMat);
@@ -3092,10 +3098,11 @@ export function initAtelierScene({
     const sweepTargetZ = 1.8 + Math.cos(t * 0.35) * 1.2;
     sweepLight.position.x += (sweepTargetX - sweepLight.position.x) * 0.04;
     sweepLight.position.z += (sweepTargetZ - sweepLight.position.z) * 0.04;
-    const targetSweepIntensity = (2.6 - themeMix.val * 1.1) * (focusedRoomId === 'projects' ? 0.35 : 1.0);
+    const targetSweepIntensity = (2.6 - themeMix.val * 1.1) * ((focusedRoomId === 'projects' || focusedRoomId === 'monograph') ? 0.28 : 1.0);
     sweepLight.intensity += (targetSweepIntensity - sweepLight.intensity) * 0.08;
-    const baseLampIntensity = 25.0 - themeMix.val * 13.5;
-    lampSpot.intensity = baseLampIntensity + Math.sin(t * 0.75) * (1.2 - themeMix.val * 0.7);
+    const bookLampDim = focusedRoomId === 'monograph' ? 0.52 : 1.0;
+    const targetLampIntensity = (25.0 - themeMix.val * 13.5) * bookLampDim + Math.sin(t * 0.75) * (1.2 - themeMix.val * 0.7) * bookLampDim;
+    lampSpot.intensity += (targetLampIntensity - lampSpot.intensity) * 0.1;
 
     // Natural gentle dangling pendulum sway + pull impulse on the lamp switch chain
     switchSway.phase += 0.14;
