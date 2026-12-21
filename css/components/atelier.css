@@ -233,9 +233,9 @@
     opacity var(--t-med) var(--ease-editorial);
 }
 
-/* Single-panel sections: clean 40% of screen width */
+/* Single-panel sections: exact 50/50 desktop split with the 3D item */
 .atelier-focus-panel--right.is-wide-single {
-  width: 40vw;
+  width: 50vw;
   min-width: 440px;
 }
 
@@ -2347,82 +2347,101 @@ html[data-theme="light"] .reviews-char-count {
   .atelier-focus-panel {
     width: min(35vw, 310px);
   }
-  .atelier-focus-panel.is-wide-single {
-    width: min(49vw, 440px);
-  }
-  .atelier-focus-panel.is-half-screen {
-    width: min(52vw, 460px);
+  .atelier-focus-panel--right.is-wide-single,
+  .atelier-focus-panel--left.is-half-screen {
+    width: 60vw !important;
+    min-width: 0 !important;
   }
   .atelier-focus-panel.is-compact-stack {
     width: min(30vw, 250px);
+    min-width: 0;
   }
   .atelier-focus-body {
-    padding: 18px 16px 24px;
+    padding: 46px 16px 24px;
   }
-  .atelier-focus-panel--left .atelier-focus-body {
-    padding-left: max(16px, env(safe-area-inset-left));
-    padding-right: 26px;
+  .atelier-focus-panel--left .atelier-focus-body,
+  .atelier-focus-panel--left.is-half-screen .atelier-focus-body {
+    padding: 46px 28px 24px max(16px, env(safe-area-inset-left));
   }
   .atelier-focus-panel--right .atelier-focus-body {
-    padding-left: 26px;
-    padding-right: max(16px, env(safe-area-inset-right));
+    padding: 46px max(16px, env(safe-area-inset-right)) 24px 28px;
   }
   .focus-kicker {
-    font-size: 0.54rem;
-    letter-spacing: 0.14em;
+    font-size: 0.49rem;
+    letter-spacing: 0.13em;
     margin-bottom: 4px;
   }
   .focus-title {
-    font-size: clamp(1.18rem, 2.8vw, 1.55rem);
-    margin-bottom: 8px;
+    font-size: clamp(1.02rem, 2.3vw, 1.35rem);
+    margin-bottom: 6px;
   }
   .focus-hint,
+  .focus-item-sub,
   .focus-project-desc,
+  .focus-prose,
+  .focus-active-body,
+  .focus-bullet-list li,
   .review-card-quote {
-    font-size: 0.76rem;
-    line-height: 1.48;
+    font-size: 0.69rem;
+    line-height: 1.42;
+  }
+  .focus-active-title {
+    font-size: 1.08rem;
+  }
+  .focus-lead {
+    font-size: 0.94rem;
+  }
+  .focus-spec-line {
+    padding: 8px 0;
+  }
+  .focus-spec-line strong {
+    font-size: 0.74rem;
   }
   .focus-project-card,
   .review-note-card {
-    padding: 11px 12px;
-    gap: 8px;
+    padding: 9px 11px;
+    gap: 6px;
   }
+  .focus-item-title,
   .focus-project-title,
   .review-card-name {
-    font-size: 0.86rem;
+    font-size: 0.8rem;
+  }
+  .review-card-sub {
+    font-size: 0.54rem;
   }
   .review-card-avatar {
-    width: 34px;
-    height: 34px;
-    font-size: 0.74rem;
+    width: 30px;
+    height: 30px;
+    font-size: 0.68rem;
   }
   .reviews-panel-head {
     padding-bottom: 8px;
     align-items: center;
   }
   .reviews-toggle-btn {
-    padding: 6px 10px;
-    font-size: 0.56rem;
+    padding: 5px 9px;
+    font-size: 0.54rem;
   }
   .reviews-avatar-row {
-    padding: 8px 10px;
-    gap: 10px;
+    padding: 7px 9px;
+    gap: 8px;
   }
   .reviews-avatar-preview {
-    width: 40px;
-    height: 40px;
+    width: 36px;
+    height: 36px;
   }
   .reviews-input,
   .reviews-textarea {
-    padding: 8px 10px;
-    font-size: 0.78rem;
+    padding: 7px 9px;
+    font-size: 0.72rem;
   }
   .reviews-textarea {
-    min-height: 76px;
+    min-height: 64px;
   }
   .reviews-submit-btn {
-    padding: 9px 12px;
-    font-size: 0.7rem;
+    padding: 8px 10px;
+    font-size: 0.64rem;
   }
   .atelier-global-back {
     top: 12px;
@@ -2434,15 +2453,207 @@ html[data-theme="light"] .reviews-char-count {
     padding: 12px 16px 14px;
   }
   .pen-item-title {
-    font-size: 1.15rem;
+    font-size: 1.05rem;
   }
   .pen-item-desc {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
   }
   .summary-scroll {
     padding: 20px 18px 56px;
   }
   .summary-sheet {
     gap: 32px;
+  }
+}
+
+/* ==========================================================================
+   Icon-Only Corner Controls (Play Guided Tour + Summary) & Left Tour Rail
+   ========================================================================== */
+.corner-fab-bar {
+  position: fixed;
+  right: max(22px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  z-index: 44;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: opacity 0.22s ease;
+}
+
+body.is-gaeo-open .corner-fab-bar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.corner-icon-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 15, 22, 0.88);
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.corner-icon-btn:hover {
+  transform: translateY(-2px);
+  background: #f8fafc;
+  color: #090b10;
+  border-color: #ffffff;
+}
+
+.corner-icon-btn .icon-play { display: block; }
+.corner-icon-btn .icon-stop { display: none; }
+.corner-icon-btn.is-playing .icon-play { display: none; }
+.corner-icon-btn.is-playing .icon-stop { display: block; }
+
+.corner-icon-btn.is-playing {
+  background: linear-gradient(135deg, #f8fafc 0%, #cbd5e1 100%);
+  color: #090b10;
+  border-color: #ffffff;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.16), 0 10px 26px rgba(0, 0, 0, 0.5);
+}
+
+html[data-theme="light"] .corner-icon-btn {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0d111a;
+  border-color: rgba(15, 23, 42, 0.22);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+}
+
+html[data-theme="light"] .corner-icon-btn:hover,
+html[data-theme="light"] .corner-icon-btn.is-playing {
+  background: #0d111a;
+  color: #ffffff;
+  border-color: #0d111a;
+}
+
+/* Left Guided Tour Panel (Appears in Play Mode — Click Any Section to Jump & Pause!) */
+.tour-panel {
+  position: fixed;
+  top: 76px;
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 196px;
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 10px;
+  background: rgba(9, 11, 16, 0.92);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-22px);
+  transition: opacity 0.3s ease, transform 0.38s var(--ease-expo);
+}
+
+.tour-panel.is-open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.tour-panel-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scrollbar-width: thin;
+}
+
+.tour-item-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 2px solid transparent;
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.tour-item-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink-primary);
+}
+
+.tour-item-btn.is-active {
+  background: rgba(255, 255, 255, 0.1);
+  border-left-color: var(--section-accent, #e2e8f0);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.tour-item-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.4;
+  flex-shrink: 0;
+}
+
+.tour-item-btn.is-active .tour-item-dot {
+  background: var(--section-accent, #ffffff);
+  opacity: 1;
+}
+
+html[data-theme="light"] .tour-panel {
+  background: rgba(248, 250, 253, 0.95);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.14);
+}
+
+html[data-theme="light"] .tour-item-btn:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme="light"] .tour-item-btn.is-active {
+  background: rgba(15, 23, 42, 0.09);
+  color: #0d111a;
+}
+
+@media (min-width: 961px) {
+  body.is-tour-open .atelier-focus-panel--left {
+    left: 218px;
+  }
+}
+
+@media (max-width: 960px), (max-height: 560px) and (orientation: landscape) {
+  .corner-fab-bar {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    gap: 7px;
+  }
+  .corner-icon-btn {
+    width: 35px;
+    height: 35px;
+  }
+  .tour-panel {
+    top: 52px;
+    width: 144px;
+    padding: 8px 6px;
+  }
+  .tour-item-btn {
+    padding: 6px 6px;
+    font-size: 0.52rem;
+    gap: 6px;
   }
 }

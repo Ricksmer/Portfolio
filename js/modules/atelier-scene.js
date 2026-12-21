@@ -33,9 +33,9 @@ export const ATELIER_ROOMS = [
     label: 'Identity',
     objectName: 'Identity Cards',
     accent: '#93c5fd',
-    // Pulled back cleanly so all 4 spread cards fit 100% inside the left 60% with zero edge cutoff
-    cameraPos: [2.46, 1.92, 2.68],
-    cameraTarget: [2.46, 0.42, 0.52],
+    // Centered cleanly inside the left 50% viewport while the 50% right Identity panel opens
+    cameraPos: [2.62, 1.94, 2.74],
+    cameraTarget: [2.60, 0.42, 0.52],
     pinOffset: [1.96, 0.5, -0.18]
   },
   {
@@ -43,9 +43,9 @@ export const ATELIER_ROOMS = [
     label: 'Peer Reviews',
     objectName: 'Sticky Notes',
     accent: '#f6d38b',
-    // Centered cleanly inside the left 60% viewport while the wide right Peer Reviews panel opens!
-    cameraPos: [2.36, 1.78, 2.86],
-    cameraTarget: [2.34, 0.22, 1.56],
+    // Centered cleanly inside the left 50% viewport while the 50% right Peer Reviews panel opens
+    cameraPos: [2.52, 1.80, 2.92],
+    cameraTarget: [2.50, 0.22, 1.56],
     pinOffset: [1.88, 0.56, 1.56]
   },
   {
@@ -72,9 +72,9 @@ export const ATELIER_ROOMS = [
     label: 'Experience',
     objectName: 'Clipboard',
     accent: '#7dd3c8',
-    // Shifted forward & +X so floating clipboard sits dead-center inside the left 60%
-    cameraPos: [-1.84, 2.08, 2.44],
-    cameraTarget: [-1.98, 0.36, 0.92],
+    // Centered inside the left 50% viewport while the 50% right Experience panel opens
+    cameraPos: [-1.68, 2.10, 2.50],
+    cameraTarget: [-1.82, 0.36, 0.92],
     pinOffset: [-2.50, 0.52, 0.18]
   },
   {
@@ -121,9 +121,9 @@ export const ATELIER_ROOMS = [
     label: 'Buy Me a Coffee',
     objectName: 'Espresso Cup',
     accent: '#d6a77a',
-    // Shifted forward & +X relative to cup at (-3.52, 0.34) so cup & buzzing fly sit centered in the LEFT 60%
-    cameraPos: [-3.00, 1.25, 1.96],
-    cameraTarget: [-3.10, 0.26, 0.34],
+    // Centered cleanly in the left 50% viewport for the 50/50 split
+    cameraPos: [-2.84, 1.26, 2.02],
+    cameraTarget: [-2.94, 0.26, 0.34],
     pinOffset: [-3.52, 0.66, 0.34]
   }
 ];
@@ -3530,10 +3530,10 @@ export function initAtelierScene({
 
   const getRoomCamera = (roomId) => {
     if (roomId === 'gaeo') {
-      // Single wide right chat panel (40% right) -> frame front-left GAEO centered cleanly inside the left 60% viewport
+      // Single 50% right chat panel -> frame front-left GAEO centered cleanly inside the left 50% viewport
       return {
-        pos: [-2.45, 0.66, 3.13],
-        target: [-3.07, 0.40, 1.46]
+        pos: [-2.30, 0.67, 3.18],
+        target: [-2.92, 0.40, 1.46]
       };
     }
     const room = ATELIER_ROOMS.find((r) => r.id === roomId);
@@ -4352,8 +4352,8 @@ export function initAtelierScene({
     syncOrbitFromCamera();
   };
 
-  // Unmistakable First-Person Human Eye-Blink Overlay (z-index above all veils, solid curved lids + socket vignette)
-  const triggerPovBlink = (closeDur = 0.16, holdDur = 0.085, openDur = 0.22) => {
+  // Unmistakable First-Person Human Eye-Blink Overlay (rock-solid explicit vh travel, zero idle edge shadow)
+  const triggerPovBlink = (closeDur = 0.17, holdDur = 0.095, openDur = 0.24) => {
     const gsap = window.gsap;
     if (!gsap) return;
     let wrap = document.getElementById('pov-blink-overlay');
@@ -4361,32 +4361,31 @@ export function initAtelierScene({
       wrap = document.createElement('div');
       wrap.id = 'pov-blink-overlay';
       wrap.setAttribute('aria-hidden', 'true');
-      wrap.style.cssText = 'position:fixed;inset:0;z-index:10050;pointer-events:none;overflow:hidden;';
+      wrap.style.cssText = 'position:fixed;inset:0;z-index:10050;pointer-events:none;overflow:hidden;visibility:hidden;';
       const vig = document.createElement('div');
       vig.className = 'pov-lid-vig';
-      vig.style.cssText = 'position:absolute;inset:0;background:radial-gradient(ellipse 72% 58% at 50% 50%, rgba(0,0,0,0) 35%, rgba(0,0,0,0.92) 100%);opacity:0;';
+      vig.style.cssText = 'position:absolute;inset:0;background:radial-gradient(ellipse 72% 58% at 50% 50%, rgba(0,0,0,0) 28%, rgba(0,0,0,0.95) 100%);opacity:0;';
       const topLid = document.createElement('div');
       topLid.className = 'pov-lid-top';
-      topLid.style.cssText = 'position:absolute;left:-10vw;right:-10vw;top:0;height:66vh;background:linear-gradient(180deg,#000000 0%,#020306 82%,rgba(2,3,6,0.92) 93%,rgba(2,3,6,0) 100%);border-bottom-left-radius:50% 22%;border-bottom-right-radius:50% 22%;will-change:transform;';
+      topLid.style.cssText = 'position:absolute;left:-14vw;right:-14vw;top:-78vh;height:62vh;background:#010205;box-shadow:0 28px 64px 28px #010205;border-bottom-left-radius:50% 18%;border-bottom-right-radius:50% 18%;will-change:transform;';
       const botLid = document.createElement('div');
       botLid.className = 'pov-lid-bot';
-      botLid.style.cssText = 'position:absolute;left:-10vw;right:-10vw;bottom:0;height:62vh;background:linear-gradient(0deg,#000000 0%,#020306 80%,rgba(2,3,6,0.92) 92%,rgba(2,3,6,0) 100%);border-top-left-radius:50% 22%;border-top-right-radius:50% 22%;will-change:transform;';
+      botLid.style.cssText = 'position:absolute;left:-14vw;right:-14vw;bottom:-78vh;height:62vh;background:#010205;box-shadow:0 -28px 64px 28px #010205;border-top-left-radius:50% 18%;border-top-right-radius:50% 18%;will-change:transform;';
       wrap.append(vig, topLid, botLid);
       document.body.appendChild(wrap);
-      gsap.set(topLid, { yPercent: -108 });
-      gsap.set(botLid, { yPercent: 108 });
     }
     const vig = wrap.querySelector('.pov-lid-vig');
     const topLid = wrap.querySelector('.pov-lid-top');
     const botLid = wrap.querySelector('.pov-lid-bot');
     if (!topLid || !botLid) return;
     gsap.killTweensOf([vig, topLid, botLid]);
-    const btl = gsap.timeline();
-    btl.fromTo(topLid, { yPercent: -108 }, { yPercent: 4, duration: closeDur, ease: 'power2.in' }, 0)
-      .fromTo(botLid, { yPercent: 108 }, { yPercent: -4, duration: closeDur, ease: 'power2.in' }, 0)
-      .fromTo(vig, { opacity: 0 }, { opacity: 0.9, duration: closeDur, ease: 'power1.in' }, 0)
-      .to(topLid, { yPercent: -108, duration: openDur, ease: 'power2.out' }, closeDur + holdDur)
-      .to(botLid, { yPercent: 108, duration: openDur, ease: 'power2.out' }, closeDur + holdDur)
+    wrap.style.visibility = 'visible';
+    const btl = gsap.timeline({ onComplete: () => { wrap.style.visibility = 'hidden'; } });
+    btl.fromTo(topLid, { y: '0vh' }, { y: '76vh', duration: closeDur, ease: 'power2.in' }, 0)
+      .fromTo(botLid, { y: '0vh' }, { y: '-76vh', duration: closeDur, ease: 'power2.in' }, 0)
+      .fromTo(vig, { opacity: 0 }, { opacity: 0.96, duration: closeDur, ease: 'power1.in' }, 0)
+      .to(topLid, { y: '0vh', duration: openDur, ease: 'power2.out' }, closeDur + holdDur)
+      .to(botLid, { y: '0vh', duration: openDur, ease: 'power2.out' }, closeDur + holdDur)
       .to(vig, { opacity: 0, duration: openDur, ease: 'power1.out' }, closeDur + holdDur);
   };
 

@@ -1223,6 +1223,7 @@ export function initChromaPanels({
 
   function openFocus(roomId, pushHash = syncHash) {
     activeRoom = roomId;
+    document.body.classList.toggle('is-gaeo-open', roomId === 'gaeo');
     applySectionAccent(roomId, liveData);
     leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack');
     rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack', 'is-gaeo-chat', 'is-reviews-panel');
@@ -1323,6 +1324,7 @@ export function initChromaPanels({
   function closeFocus(pushHash = syncHash) {
     if (!activeRoom) return;
     activeRoom = null;
+    document.body.classList.remove('is-gaeo-open');
     if (gaeoReplyTimer) {
       clearTimeout(gaeoReplyTimer);
       gaeoReplyTimer = null;
@@ -1532,6 +1534,43 @@ export function initChromaPanels({
       creativeIdx = idx;
       updatePenText(true);
     },
+    stepBookSpread: (idx) => {
+      if (activeRoom !== 'monograph' || !bookSpreads.length) return;
+      const clamped = Math.max(0, Math.min(bookSpreads.length - 1, idx));
+      if (clamped === bookSpreadIdx) return;
+      const dir = clamped > bookSpreadIdx ? 1 : -1;
+      bookSpreadIdx = clamped;
+      const spread = bookSpreads[bookSpreadIdx];
+      onBookFlip?.(spread.left, spread.right, dir, false);
+      updateBookButtons();
+    },
+    getBookSpreadCount: () => bookSpreads.length,
+    stepClipboardPage: (idx) => {
+      if (activeRoom !== 'experience' || !liveData.experience?.length) return;
+      const total = liveData.experience.length;
+      clipPageIdx = ((idx % total) + total) % total;
+      if (rightContentEl) rightContentEl.innerHTML = renderWideClipboardExperience(liveData, clipPageIdx);
+      onClipboardFlip?.(liveData.experience[clipPageIdx], clipPageIdx, total, false);
+    },
+    stepIdentitySwap: () => {
+      if (activeRoom !== 'about') return;
+      const nextIdx = onSwapCard?.();
+      identityCardIdx = typeof nextIdx === 'number' ? nextIdx : (identityCardIdx + 1) % 4;
+      if (rightContentEl) rightContentEl.innerHTML = renderWideIdentityCards(liveData, identityCardIdx);
+    },
+    stepCreativeSlide: (idx) => {
+      if (activeRoom !== 'creative' || !creativeItems.length) return;
+      creativeIdx = ((idx % creativeItems.length) + creativeItems.length) % creativeItems.length;
+      onCreativeSlide?.(creativeIdx);
+      updatePenText(true);
+    },
+    stepPeerReview: (idx) => {
+      if (activeRoom !== 'reviews' || !livePeerReviews.length) return;
+      peerReviewIdx = ((idx % livePeerReviews.length) + livePeerReviews.length) % livePeerReviews.length;
+      onPeerReviewSelect?.(livePeerReviews[peerReviewIdx], peerReviewIdx, livePeerReviews.length, false);
+      rightContentEl?.querySelectorAll('.review-note-card').forEach((c, i) => c.classList.toggle('is-selected', i === peerReviewIdx));
+    },
+    getActiveRoom: () => activeRoom,
     isDetailOpen: () => activeDetail !== null,
     isFocusOpen: () => activeRoom !== null
   };

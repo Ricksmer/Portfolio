@@ -3,8 +3,8 @@
  */
 
 import { workspaceStore, applyWorkspaceTheme } from './modules/supabase-client.js?v=28';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=42';
-import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=30';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=44';
+import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=31';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
 function initLiveClock() {
@@ -122,6 +122,7 @@ async function bootstrap() {
     onFocusClose: () => {
       topbarEl?.classList.remove('is-receded');
       keyholeBtn?.classList.remove('is-behind-panel');
+      stopDevTour?.({ closePanel: true, resetIdx: true });
       atelier?.resetCamera();
     },
     onDetailOpen: () => {
@@ -218,6 +219,235 @@ async function bootstrap() {
     }
   });
 
+  // =========================================================================
+  // Guided Atelier Auto-Tour (Play / Stop / Resume + Left Section Picker)
+  // =========================================================================
+  const DEV_TOUR_ORDER = [
+    { id: 'monograph', label: 'Portfolio Book' },
+    { id: 'about', label: 'Identity' },
+    { id: 'projects', label: 'Projects' },
+    { id: 'experience', label: 'Experience' },
+    { id: 'achievements', label: 'Honors & Awards' },
+    { id: 'certifications', label: 'Certifications' },
+    { id: 'stack', label: 'Tech Stack' },
+    { id: 'reviews', label: 'Peer Reviews' },
+    { id: 'creative', label: 'Creative Works' },
+    { id: 'contact', label: 'Contact' },
+    { id: 'coffee', label: 'Buy Me a Coffee' }
+  ];
+
+  const devTourPanelEl = document.getElementById('dev-tour-panel');
+  const devTourListEl = document.getElementById('dev-tour-list');
+  const devTourPlayBtn = document.getElementById('dev-tour-play-btn');
+  const devCornerSummaryBtn = document.getElementById('dev-corner-summary-btn');
+
+  let devTourOpen = false;
+  let devTourPlaying = false;
+  let devTourIdx = 0;
+  let devTourToken = 0;
+  let devTourTimers = [];
+
+  const clearDevTourTimers = () => {
+    devTourTimers.forEach((id) => clearTimeout(id));
+    devTourTimers = [];
+  };
+
+  const syncDevTourUI = () => {
+    const playSvg = devTourPlayBtn?.querySelector('.icon-play');
+    const stopSvg = devTourPlayBtn?.querySelector('.icon-stop');
+    if (playSvg) playSvg.hidden = devTourPlaying;
+    if (stopSvg) stopSvg.hidden = !devTourPlaying;
+    devTourPlayBtn?.classList.toggle('is-playing', devTourPlaying);
+    devTourPlayBtn?.setAttribute('aria-label', devTourPlaying ? 'Stop Guided Tour' : 'Play Guided Tour');
+    devTourPlayBtn?.setAttribute('title', devTourPlaying ? 'Stop Guided Tour' : 'Play Guided Tour');
+
+    devTourPanelEl?.classList.toggle('is-open', devTourOpen);
+    devTourPanelEl?.setAttribute('aria-hidden', devTourOpen ? 'false' : 'true');
+    document.body.classList.toggle('is-tour-open', devTourOpen);
+
+    if (devTourListEl) {
+      devTourListEl.querySelectorAll('.tour-item-btn').forEach((btn, i) => {
+        btn.classList.toggle('is-active', devTourOpen && i === devTourIdx);
+      });
+    }
+  };
+
+  function stopDevTour({ closePanel = false, resetIdx = false } = {}) {
+    devTourToken++;
+    clearDevTourTimers();
+    devTourPlaying = false;
+    if (closePanel) devTourOpen = false;
+    if (resetIdx) devTourIdx = 0;
+    syncDevTourUI();
+  }
+
+  const scheduleDevStep = (ms, token, fn) => {
+    const tid = setTimeout(() => {
+      if (token !== devTourToken || !devTourPlaying) return;
+      fn();
+    }, ms);
+    devTourTimers.push(tid);
+  };
+
+  const runDevTourAt = (idx) => {
+    if (!devTourPlaying) return;
+    if (idx >= DEV_TOUR_ORDER.length) {
+      stopDevTour({ closePanel: true, resetIdx: true });
+      if (panels?.isFocusOpen()) panels.closeFocus();
+      return;
+    }
+
+    const token = ++devTourToken;
+    clearDevTourTimers();
+    devTourIdx = idx;
+    devTourOpen = true;
+    syncDevTourUI();
+
+    const step = DEV_TOUR_ORDER[idx];
+    const live = workspaceStore.content || content;
+    const liveRevs = workspaceStore.peerReviews || peerReviews || [];
+    if (panels?.getActiveRoom?.() !== step.id) {
+      focusObject(step.id);
+    }
+
+    const next = () => runDevTourAt(idx + 1);
+
+    if (step.id === 'monograph') {
+      const total = Math.max(panels?.getBookSpreadCount?.() || 4, 1);
+      let t = 2200;
+      for (let s = 1; s < total; s++) {
+        scheduleDevStep(t, token, () => panels?.stepBookSpread?.(s));
+        t += 2200;
+      }
+      scheduleDevStep(t + 600, token, next);
+      return;
+    }
+
+    if (step.id === 'about') {
+      let t = 2000;
+      for (let c = 1; c < 4; c++) {
+        scheduleDevStep(t, token, () => panels?.stepIdentitySwap?.());
+        t += 1650;
+      }
+      scheduleDevStep(t + 550, token, next);
+      return;
+    }
+
+    if (step.id === 'projects') {
+      const list = live.projects || [];
+      let t = 1850;
+      for (let i = 1; i < Math.min(list.length, 4); i++) {
+        scheduleDevStep(t, token, () => atelier?.previewProject?.(list[i]));
+        t += 1550;
+      }
+      scheduleDevStep(t + 550, token, next);
+      return;
+    }
+
+    if (step.id === 'experience') {
+      const list = live.experience || [];
+      let t = 2100;
+      for (let i = 1; i < Math.min(list.length, 4); i++) {
+        scheduleDevStep(t, token, () => panels?.stepClipboardPage?.(i));
+        t += 1900;
+      }
+      scheduleDevStep(t + 550, token, next);
+      return;
+    }
+
+    if (step.id === 'achievements') {
+      const list = live.achievements || [];
+      let t = 1850;
+      for (let i = 0; i < Math.min(list.length, 4); i++) {
+        scheduleDevStep(t, token, () => atelier?.previewAchievement?.(list[i]));
+        t += 1550;
+      }
+      scheduleDevStep(t + 550, token, next);
+      return;
+    }
+
+    if (step.id === 'certifications') {
+      const list = live.certifications || [];
+      let t = 1850;
+      for (let i = 1; i < Math.min(list.length, 4); i++) {
+        scheduleDevStep(t, token, () => atelier?.previewCertification?.(list[i]));
+        t += 1550;
+      }
+      scheduleDevStep(t + 550, token, next);
+      return;
+    }
+
+    if (step.id === 'reviews') {
+      const count = Math.min(liveRevs.length, 3);
+      let t = 2100;
+      for (let i = 1; i < count; i++) {
+        scheduleDevStep(t, token, () => panels?.stepPeerReview?.(i));
+        t += 1650;
+      }
+      scheduleDevStep(t + 650, token, next);
+      return;
+    }
+
+    if (step.id === 'creative') {
+      const list = live.creativeShowcase || [];
+      let t = 2300;
+      for (let i = 1; i < Math.min(list.length, 4); i++) {
+        scheduleDevStep(t, token, () => panels?.stepCreativeSlide?.(i));
+        t += 1600;
+      }
+      scheduleDevStep(t + 600, token, next);
+      return;
+    }
+
+    // stack, contact, coffee
+    scheduleDevStep(3400, token, next);
+  };
+
+  if (devTourListEl) {
+    devTourListEl.innerHTML = DEV_TOUR_ORDER.map((item, i) => `
+      <button type="button" class="tour-item-btn" data-tour-idx="${i}">
+        <span class="tour-item-dot" aria-hidden="true"></span>
+        <span>${item.label}</span>
+      </button>
+    `).join('');
+
+    devTourListEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tour-idx]');
+      if (!btn) return;
+      const picked = parseInt(btn.dataset.tourIdx, 10);
+      if (Number.isNaN(picked) || !DEV_TOUR_ORDER[picked]) return;
+      // Selecting a section stops play immediately and focuses that section; pressing Play resumes from here!
+      stopDevTour({ closePanel: false, resetIdx: false });
+      devTourIdx = picked;
+      devTourOpen = true;
+      syncDevTourUI();
+      focusObject(DEV_TOUR_ORDER[picked].id);
+    });
+  }
+
+  devTourPlayBtn?.addEventListener('click', () => {
+    if (devTourPlaying) {
+      stopDevTour({ closePanel: false, resetIdx: false });
+      return;
+    }
+    const curRoom = panels?.getActiveRoom?.();
+    if (!curRoom) {
+      devTourIdx = 0;
+    } else {
+      const match = DEV_TOUR_ORDER.findIndex((x) => x.id === curRoom);
+      if (match >= 0) devTourIdx = match;
+    }
+    devTourOpen = true;
+    devTourPlaying = true;
+    syncDevTourUI();
+    runDevTourAt(devTourIdx);
+  });
+
+  devCornerSummaryBtn?.addEventListener('click', () => {
+    if (devTourPlaying) stopDevTour({ closePanel: false, resetIdx: false });
+    openSummary();
+  });
+
   const enter3DAtelier = () => {
     inAtelierMode = true;
     summaryOverlayEl?.classList.remove('is-open');
@@ -250,6 +480,10 @@ async function bootstrap() {
   summaryBackBtn?.addEventListener('click', () => {
     summaryOverlayEl?.classList.remove('is-open');
     summaryOverlayEl?.setAttribute('aria-hidden', 'true');
+    if (landingEl?.classList.contains('is-dismissed')) {
+      inAtelierMode = true;
+      evaluateOrientationGate();
+    }
   });
 
   homeLink?.addEventListener('click', (e) => {
@@ -280,6 +514,7 @@ async function bootstrap() {
     penPortfolioBtn.removeAttribute('target');
     penPortfolioBtn.addEventListener('click', (e) => {
       e.preventDefault();
+      stopDevTour({ closePanel: true, resetIdx: true });
       if (panels?.isDetailOpen()) panels.closeDetail(false);
       if (panels?.isFocusOpen()) {
         // Close panels cleanly without snapping camera back to overview
