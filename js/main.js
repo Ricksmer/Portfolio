@@ -220,24 +220,28 @@ async function bootstrap() {
   });
 
   // =========================================================================
-  // Guided Atelier Auto-Tour (Play / Stop / Resume + Left Section Picker)
+  // Guided Atelier Auto-Tour (Calm Full-Scroll Choreography + Single-Icon Toggle)
   // =========================================================================
   const DEV_TOUR_ORDER = [
-    { id: 'monograph', label: 'Portfolio Book' },
-    { id: 'about', label: 'Identity' },
-    { id: 'projects', label: 'Projects' },
-    { id: 'experience', label: 'Experience' },
-    { id: 'achievements', label: 'Honors & Awards' },
-    { id: 'certifications', label: 'Certifications' },
-    { id: 'stack', label: 'Tech Stack' },
-    { id: 'reviews', label: 'Peer Reviews' },
-    { id: 'creative', label: 'Creative Works' },
-    { id: 'contact', label: 'Contact' },
-    { id: 'coffee', label: 'Buy Me a Coffee' }
+    { id: 'monograph', label: 'Portfolio Book', accent: '#e6dfd5' },
+    { id: 'about', label: 'Identity', accent: '#93c5fd' },
+    { id: 'projects', label: 'Projects', accent: '#818cf8' },
+    { id: 'experience', label: 'Experience', accent: '#7dd3c8' },
+    { id: 'achievements', label: 'Honors & Awards', accent: '#e6c78b' },
+    { id: 'certifications', label: 'Certifications', accent: '#6ee7b7' },
+    { id: 'stack', label: 'Tech Stack', accent: '#7dd3fc' },
+    { id: 'reviews', label: 'Peer Reviews', accent: '#f6d38b' },
+    { id: 'creative', label: 'Creative Works', accent: '#c4b5fd' },
+    { id: 'contact', label: 'Contact', accent: '#f0abcb' },
+    { id: 'coffee', label: 'Buy Me a Coffee', accent: '#d6a77a' }
   ];
+
+  const PLAY_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>';
+  const STOP_ICON_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
 
   const devTourPanelEl = document.getElementById('dev-tour-panel');
   const devTourListEl = document.getElementById('dev-tour-list');
+  const devTourCounterEl = document.getElementById('dev-tour-counter');
   const devTourPlayBtn = document.getElementById('dev-tour-play-btn');
   const devCornerSummaryBtn = document.getElementById('dev-corner-summary-btn');
 
@@ -246,28 +250,41 @@ async function bootstrap() {
   let devTourIdx = 0;
   let devTourToken = 0;
   let devTourTimers = [];
+  let devTourScrollTweens = [];
 
   const clearDevTourTimers = () => {
     devTourTimers.forEach((id) => clearTimeout(id));
     devTourTimers = [];
+    devTourScrollTweens.forEach((tw) => tw?.kill?.());
+    devTourScrollTweens = [];
+  };
+
+  const setDevTourBarProgress = (idx, ratio) => {
+    const bar = devTourListEl?.querySelector(`[data-tour-idx="${idx}"] .tour-item-bar`);
+    if (bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio))})`;
   };
 
   const syncDevTourUI = () => {
-    const playSvg = devTourPlayBtn?.querySelector('.icon-play');
-    const stopSvg = devTourPlayBtn?.querySelector('.icon-stop');
-    if (playSvg) playSvg.hidden = devTourPlaying;
-    if (stopSvg) stopSvg.hidden = !devTourPlaying;
-    devTourPlayBtn?.classList.toggle('is-playing', devTourPlaying);
-    devTourPlayBtn?.setAttribute('aria-label', devTourPlaying ? 'Stop Guided Tour' : 'Play Guided Tour');
-    devTourPlayBtn?.setAttribute('title', devTourPlaying ? 'Stop Guided Tour' : 'Play Guided Tour');
-
+    if (devTourPlayBtn) {
+      devTourPlayBtn.innerHTML = devTourPlaying ? STOP_ICON_SVG : PLAY_ICON_SVG;
+      devTourPlayBtn.classList.toggle('is-playing', devTourPlaying);
+      devTourPlayBtn.setAttribute('aria-label', devTourPlaying ? 'Stop Guided Tour' : 'Play Guided Tour');
+      devTourPlayBtn.setAttribute('title', devTourPlaying ? 'Stop Guided Tour' : 'Play Guided Tour');
+    }
+    if (devTourCounterEl) {
+      devTourCounterEl.textContent = `${String(devTourIdx + 1).padStart(2, '0')} / ${String(DEV_TOUR_ORDER.length).padStart(2, '0')}`;
+    }
     devTourPanelEl?.classList.toggle('is-open', devTourOpen);
     devTourPanelEl?.setAttribute('aria-hidden', devTourOpen ? 'false' : 'true');
     document.body.classList.toggle('is-tour-open', devTourOpen);
 
     if (devTourListEl) {
       devTourListEl.querySelectorAll('.tour-item-btn').forEach((btn, i) => {
-        btn.classList.toggle('is-active', devTourOpen && i === devTourIdx);
+        const active = devTourOpen && i === devTourIdx;
+        btn.classList.toggle('is-active', active);
+        const bar = btn.querySelector('.tour-item-bar');
+        if (bar && !active) bar.style.transform = 'scaleX(0)';
+        if (active) btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       });
     }
   };
@@ -281,15 +298,51 @@ async function bootstrap() {
     syncDevTourUI();
   }
 
-  const scheduleDevStep = (ms, token, fn) => {
+  const waitTour = (ms, token) => new Promise((resolve) => {
+    if (token !== devTourToken || !devTourPlaying) { resolve(false); return; }
     const tid = setTimeout(() => {
-      if (token !== devTourToken || !devTourPlaying) return;
-      fn();
+      resolve(token === devTourToken && devTourPlaying);
     }, ms);
     devTourTimers.push(tid);
+  });
+
+  // Calm smooth auto-scroll of a focus panel body from top -> bottom so every detail is readable
+  const smoothScrollContainer = (el, token) => new Promise((resolve) => {
+    if (!el || token !== devTourToken || !devTourPlaying) { resolve(token === devTourToken && devTourPlaying); return; }
+    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
+    if (maxScroll <= 18) { resolve(true); return; }
+    const dur = Math.min(5.2, Math.max(1.8, maxScroll / 150));
+    if (window.gsap) {
+      const tw = window.gsap.to(el, {
+        scrollTop: maxScroll,
+        duration: dur,
+        ease: 'sine.inOut',
+        onComplete: () => resolve(token === devTourToken && devTourPlaying)
+      });
+      devTourScrollTweens.push(tw);
+    } else {
+      el.scrollTo({ top: maxScroll, behavior: 'smooth' });
+      const tid = setTimeout(() => resolve(token === devTourToken && devTourPlaying), dur * 1000);
+      devTourTimers.push(tid);
+    }
+  });
+
+  const scrollCardIntoViewCalm = (selector, containerEl) => {
+    if (!containerEl) return;
+    const card = containerEl.querySelector(selector);
+    if (!card) return;
+    containerEl.querySelectorAll('.is-selected').forEach((el) => el.classList.remove('is-selected'));
+    card.classList.add('is-selected');
+    const targetTop = Math.max(0, card.offsetTop - Math.max(40, (containerEl.clientHeight - card.offsetHeight) * 0.35));
+    if (window.gsap) {
+      const tw = window.gsap.to(containerEl, { scrollTop: targetTop, duration: 0.72, ease: 'power2.out' });
+      devTourScrollTweens.push(tw);
+    } else {
+      containerEl.scrollTo({ top: targetTop, behavior: 'smooth' });
+    }
   };
 
-  const runDevTourAt = (idx) => {
+  const runDevTourAt = async (idx) => {
     if (!devTourPlaying) return;
     if (idx >= DEV_TOUR_ORDER.length) {
       stopDevTour({ closePanel: true, resetIdx: true });
@@ -302,112 +355,177 @@ async function bootstrap() {
     devTourIdx = idx;
     devTourOpen = true;
     syncDevTourUI();
+    setDevTourBarProgress(idx, 0.06);
 
     const step = DEV_TOUR_ORDER[idx];
     const live = workspaceStore.content || content;
     const liveRevs = workspaceStore.peerReviews || peerReviews || [];
+    const leftBody = document.getElementById('atelier-focus-left-content');
+    const rightBody = document.getElementById('atelier-focus-right-content');
+
     if (panels?.getActiveRoom?.() !== step.id) {
       focusObject(step.id);
     }
 
-    const next = () => runDevTourAt(idx + 1);
+    // 1. Wait for camera flight + 3D prop choreography + panel slide-in to COMPLETELY settle first
+    const settleMs = step.id === 'creative' ? 2400 : (step.id === 'about' || step.id === 'coffee' ? 2100 : 1850);
+    if (!(await waitTour(settleMs, token))) return;
+    setDevTourBarProgress(idx, 0.18);
 
     if (step.id === 'monograph') {
-      const total = Math.max(panels?.getBookSpreadCount?.() || 4, 1);
-      let t = 2200;
+      const total = Math.max(panels?.getBookSpreadCount?.() || 5, 1);
+      // Let Spread 1 settle nicely so portrait + summary are readable
+      if (!(await waitTour(2200, token))) return;
       for (let s = 1; s < total; s++) {
-        scheduleDevStep(t, token, () => panels?.stepBookSpread?.(s));
-        t += 2200;
+        panels?.stepBookSpread?.(s);
+        setDevTourBarProgress(idx, 0.18 + (s / total) * 0.78);
+        // Wait for 0.6s paper curl animation + calm reading settle
+        if (!(await waitTour(2900, token))) return;
       }
-      scheduleDevStep(t + 600, token, next);
+      setDevTourBarProgress(idx, 1);
+      if (!(await waitTour(900, token))) return;
+      runDevTourAt(idx + 1);
       return;
     }
 
     if (step.id === 'about') {
-      let t = 2000;
-      for (let c = 1; c < 4; c++) {
-        scheduleDevStep(t, token, () => panels?.stepIdentitySwap?.());
-        t += 1650;
+      const totalCards = 4;
+      for (let c = 0; c < totalCards; c++) {
+        if (c > 0) {
+          panels?.stepIdentitySwap?.();
+          // Wait for card swap animation to settle cleanly
+          if (!(await waitTour(1400, token))) return;
+        }
+        setDevTourBarProgress(idx, 0.2 + ((c + 0.5) / totalCards) * 0.75);
+        if (rightBody) rightBody.scrollTop = 0;
+        if (!(await smoothScrollContainer(rightBody, token))) return;
+        if (!(await waitTour(1900, token))) return;
       }
-      scheduleDevStep(t + 550, token, next);
+      setDevTourBarProgress(idx, 1);
+      if (!(await waitTour(800, token))) return;
+      runDevTourAt(idx + 1);
       return;
     }
 
     if (step.id === 'projects') {
       const list = live.projects || [];
-      let t = 1850;
-      for (let i = 1; i < Math.min(list.length, 4); i++) {
-        scheduleDevStep(t, token, () => atelier?.previewProject?.(list[i]));
-        t += 1550;
+      for (let i = 0; i < list.length; i++) {
+        const p = list[i];
+        atelier?.previewProject?.(p);
+        scrollCardIntoViewCalm(`[data-preview-project="${CSS.escape(p.id)}"]`, leftBody);
+        scrollCardIntoViewCalm(`[data-preview-project="${CSS.escape(p.id)}"]`, rightBody);
+        setDevTourBarProgress(idx, 0.18 + ((i + 1) / Math.max(list.length, 1)) * 0.78);
+        if (!(await waitTour(2400, token))) return;
       }
-      scheduleDevStep(t + 550, token, next);
+      setDevTourBarProgress(idx, 1);
+      if (!(await waitTour(800, token))) return;
+      runDevTourAt(idx + 1);
       return;
     }
 
     if (step.id === 'experience') {
       const list = live.experience || [];
-      let t = 2100;
-      for (let i = 1; i < Math.min(list.length, 4); i++) {
-        scheduleDevStep(t, token, () => panels?.stepClipboardPage?.(i));
-        t += 1900;
+      for (let i = 0; i < list.length; i++) {
+        if (i > 0) {
+          panels?.stepClipboardPage?.(i);
+          if (!(await waitTour(1300, token))) return;
+        }
+        setDevTourBarProgress(idx, 0.18 + ((i + 0.6) / Math.max(list.length, 1)) * 0.76);
+        if (rightBody) rightBody.scrollTop = 0;
+        if (!(await waitTour(1800, token))) return;
       }
-      scheduleDevStep(t + 550, token, next);
+      if (!(await smoothScrollContainer(rightBody, token))) return;
+      setDevTourBarProgress(idx, 1);
+      if (!(await waitTour(900, token))) return;
+      runDevTourAt(idx + 1);
       return;
     }
 
     if (step.id === 'achievements') {
       const list = live.achievements || [];
-      let t = 1850;
-      for (let i = 0; i < Math.min(list.length, 4); i++) {
-        scheduleDevStep(t, token, () => atelier?.previewAchievement?.(list[i]));
-        t += 1550;
+      for (let i = 0; i < list.length; i++) {
+        const a = list[i];
+        atelier?.previewAchievement?.(a);
+        scrollCardIntoViewCalm(`[data-preview-achievement="${CSS.escape(a.id)}"]`, leftBody);
+        scrollCardIntoViewCalm(`[data-preview-achievement="${CSS.escape(a.id)}"]`, rightBody);
+        setDevTourBarProgress(idx, 0.18 + ((i + 1) / Math.max(list.length, 1)) * 0.78);
+        if (!(await waitTour(2400, token))) return;
       }
-      scheduleDevStep(t + 550, token, next);
+      setDevTourBarProgress(idx, 1);
+      if (!(await waitTour(800, token))) return;
+      runDevTourAt(idx + 1);
       return;
     }
 
     if (step.id === 'certifications') {
       const list = live.certifications || [];
-      let t = 1850;
-      for (let i = 1; i < Math.min(list.length, 4); i++) {
-        scheduleDevStep(t, token, () => atelier?.previewCertification?.(list[i]));
-        t += 1550;
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
+        atelier?.previewCertification?.(c);
+        scrollCardIntoViewCalm(`[data-preview-certification="${CSS.escape(c.id)}"]`, leftBody);
+        scrollCardIntoViewCalm(`[data-preview-certification="${CSS.escape(c.id)}"]`, rightBody);
+        setDevTourBarProgress(idx, 0.18 + ((i + 1) / Math.max(list.length, 1)) * 0.78);
+        if (!(await waitTour(2300, token))) return;
       }
-      scheduleDevStep(t + 550, token, next);
+      setDevTourBarProgress(idx, 1);
+      if (!(await waitTour(800, token))) return;
+      runDevTourAt(idx + 1);
       return;
     }
 
     if (step.id === 'reviews') {
-      const count = Math.min(liveRevs.length, 3);
-      let t = 2100;
-      for (let i = 1; i < count; i++) {
-        scheduleDevStep(t, token, () => panels?.stepPeerReview?.(i));
-        t += 1650;
+      if (liveRevs.length) {
+        for (let i = 0; i < liveRevs.length; i++) {
+          if (i > 0) {
+            panels?.stepPeerReview?.(i);
+            if (!(await waitTour(900, token))) return;
+          }
+          const cards = rightBody?.querySelectorAll('.review-note-card');
+          if (cards?.[i]) cards[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          setDevTourBarProgress(idx, 0.2 + ((i + 1) / liveRevs.length) * 0.76);
+          if (!(await waitTour(2300, token))) return;
+        }
+      } else {
+        if (!(await smoothScrollContainer(rightBody, token))) return;
+        if (!(await waitTour(2200, token))) return;
       }
-      scheduleDevStep(t + 650, token, next);
+      setDevTourBarProgress(idx, 1);
+      if (!(await waitTour(800, token))) return;
+      runDevTourAt(idx + 1);
       return;
     }
 
     if (step.id === 'creative') {
       const list = live.creativeShowcase || [];
-      let t = 2300;
-      for (let i = 1; i < Math.min(list.length, 4); i++) {
-        scheduleDevStep(t, token, () => panels?.stepCreativeSlide?.(i));
-        t += 1600;
+      for (let i = 0; i < list.length; i++) {
+        if (i > 0) panels?.stepCreativeSlide?.(i);
+        setDevTourBarProgress(idx, 0.18 + ((i + 1) / Math.max(list.length, 1)) * 0.78);
+        if (!(await waitTour(2500, token))) return;
       }
-      scheduleDevStep(t + 600, token, next);
+      setDevTourBarProgress(idx, 1);
+      if (!(await waitTour(900, token))) return;
+      runDevTourAt(idx + 1);
       return;
     }
 
-    // stack, contact, coffee
-    scheduleDevStep(3400, token, next);
+    // stack, contact, coffee — smoothly scroll any overflowing panel content + settle calmly
+    setDevTourBarProgress(idx, 0.45);
+    await Promise.all([
+      smoothScrollContainer(leftBody, token),
+      smoothScrollContainer(rightBody, token)
+    ]);
+    if (token !== devTourToken || !devTourPlaying) return;
+    setDevTourBarProgress(idx, 1);
+    if (!(await waitTour(2400, token))) return;
+    runDevTourAt(idx + 1);
   };
 
   if (devTourListEl) {
     devTourListEl.innerHTML = DEV_TOUR_ORDER.map((item, i) => `
-      <button type="button" class="tour-item-btn" data-tour-idx="${i}">
-        <span class="tour-item-dot" aria-hidden="true"></span>
-        <span>${item.label}</span>
+      <button type="button" class="tour-item-btn" data-tour-idx="${i}" style="--tour-accent:${item.accent}">
+        <span class="tour-item-idx">${String(i + 1).padStart(2, '0')}</span>
+        <span class="tour-item-label">${item.label}</span>
+        <span class="tour-item-bar" aria-hidden="true"></span>
       </button>
     `).join('');
 
