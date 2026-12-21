@@ -338,12 +338,6 @@ export const PORTFOLIO_DATA = {
       label: 'FRAMEWORKS & CLOUD',
       code: 'INFRA // 02',
       items: ['React', 'Next.js', 'Node.js', 'Express', 'PostgreSQL', 'AWS', 'Google Cloud', 'Vercel']
-    },
-    {
-      id: 'tools',
-      label: 'CREATIVE & DEV TOOLS',
-      code: 'TOOLS // 03',
-      items: ['Figma', 'Canva', 'Ibis Paint', 'Photoshop', 'After Effects', 'CapCut', 'DaVinci Resolve', 'Blender', 'GitHub', 'VS Code', 'Notion']
     }
   ],
 

@@ -8,7 +8,7 @@
  */
 
 import { PORTFOLIO_DATA } from '../data/portfolioData.js';
-import { createGaeoSession, GAEO_QUICK_PROMPTS } from './gaeo-assistant.js?v=4';
+import { createGaeoSession, GAEO_QUICK_PROMPTS } from './gaeo-assistant.js?v=5';
 
 export const SECTION_ACCENTS = {
   monograph: '#e6dfd5',
@@ -418,34 +418,36 @@ function renderDualCertifications(data) {
 }
 
 function renderDualStack(data) {
-  const [languages, frameworks, tools] = data.techStack;
+  const stack = (data.techStack || []).filter((g) => g && g.id !== 'tools' && !/creative/i.test(g.label || ''));
+  const languages = stack[0];
+  const frameworks = stack[1];
   return {
     leftHtml: `
       <div class="focus-header">
-        <div class="focus-kicker">BACK TRAY · TECH</div>
-        <h2 class="focus-title text-chrome">Engineering</h2>
+        <div class="focus-kicker">BACK ROW · LANGUAGES</div>
+        <h2 class="focus-title text-chrome">Languages</h2>
         <p class="focus-hint">Hover the 3D logo cards inside the drawer to lift them.</p>
       </div>
       <div class="focus-stack-groups">
-        ${[languages, frameworks].filter(Boolean).map((g) => `
+        ${languages ? `
           <div class="focus-stack-group">
-            <div class="focus-stack-head">${escapeHtml(g.label)}</div>
-            <div class="tech-logo-grid">${(g.items || []).map(renderTechLogoChip).join('')}</div>
+            <div class="focus-stack-head">${escapeHtml(languages.label)}</div>
+            <div class="tech-logo-grid">${(languages.items || []).map(renderTechLogoChip).join('')}</div>
           </div>
-        `).join('')}
+        ` : ''}
       </div>
     `,
     rightHtml: `
       <div class="focus-header">
-        <div class="focus-kicker">FRONT TRAY · CREATIVE</div>
-        <h2 class="focus-title text-chrome">Creative &amp; Dev</h2>
-        <p class="focus-hint">Visual design, motion production, 3D modeling, and workflow tools.</p>
+        <div class="focus-kicker">FRONT ROW · INFRA</div>
+        <h2 class="focus-title text-chrome">Frameworks</h2>
+        <p class="focus-hint">Application frameworks, databases, and cloud platforms powering production builds.</p>
       </div>
       <div class="focus-stack-groups">
-        ${tools ? `
+        ${frameworks ? `
           <div class="focus-stack-group">
-            <div class="focus-stack-head">${escapeHtml(tools.label)}</div>
-            <div class="tech-logo-grid">${(tools.items || []).map(renderTechLogoChip).join('')}</div>
+            <div class="focus-stack-head">${escapeHtml(frameworks.label)}</div>
+            <div class="tech-logo-grid">${(frameworks.items || []).map(renderTechLogoChip).join('')}</div>
           </div>
         ` : ''}
       </div>

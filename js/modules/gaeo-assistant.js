@@ -236,17 +236,17 @@ function generatePortfolioReply(q, data, lastTopic = null) {
   // 6. Tech Stack / Skills / Languages / Frameworks / Tools (Full Toolkit)
   if (mentionsStack) {
     if (techStack.length) {
-      const parts = techStack.map((g) => `${g.label || g.group || 'Tools'}: ${(g.items || []).slice(0, 6).join(', ')}`).join(' | ');
+      const parts = techStack.map((g) => `${g.label || g.group || 'Stack'}: ${(g.items || []).slice(0, 9).join(', ')}`).join(' | ');
       return {
         mood: 'happy',
         topic: 'stack',
-        text: `Here's Ricksmer's toolkit — ${parts}. His most-used language across web & 3D builds is JavaScript/TypeScript (with Kotlin & Java for Android/games). Click the under-desk Machined Drawer to inspect all 28 black-and-white 3D tool cards!`
+        text: `Here's Ricksmer's engineering stack — ${parts}. His most-used language across web & 3D builds is JavaScript/TypeScript (with Kotlin & Java for Android/games). Click the under-desk Machined Drawer to inspect all 17 monochrome 3D tech cards!`
       };
     }
     return {
       mood: 'happy',
       topic: 'stack',
-      text: "Ricksmer works across JavaScript, TypeScript, Java, Python, Kotlin, React, Next.js, Node.js, PostgreSQL/Supabase, Three.js, Godot, Figma, Photoshop, After Effects, and Blender. Open the under-desk drawer to see every tool!"
+      text: "Ricksmer engineers across Java, JavaScript, TypeScript, Python, PHP, Kotlin, C, HTML5, CSS3, React, Next.js, Node.js, Express, PostgreSQL, AWS, Google Cloud, and Vercel. Open the under-desk drawer to inspect every card!"
     };
   }
 

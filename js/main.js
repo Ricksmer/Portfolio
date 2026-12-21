@@ -3,8 +3,8 @@
  */
 
 import { workspaceStore, applyWorkspaceTheme } from './modules/supabase-client.js?v=28';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=44';
-import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=31';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=45';
+import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=32';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
 function initLiveClock() {

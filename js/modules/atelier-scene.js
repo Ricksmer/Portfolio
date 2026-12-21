@@ -161,37 +161,25 @@ function drawCoverImage(ctx, url, x, y, w, h, onReady) {
 }
 
 const ALL_DRAWER_CARDS = [
-  // Row 0 (Back - Tech Languages)
-  { name: 'Java', slug: 'openjdk', cat: 'TECH' },
-  { name: 'JS', slug: 'javascript', cat: 'TECH' },
-  { name: 'TS', slug: 'typescript', cat: 'TECH' },
-  { name: 'Python', slug: 'python', cat: 'TECH' },
-  { name: 'PHP', slug: 'php', cat: 'TECH' },
-  { name: 'Kotlin', slug: 'kotlin', cat: 'TECH' },
-  { name: 'C', slug: 'c', cat: 'TECH' },
-  { name: 'HTML5', slug: 'html5', cat: 'TECH' },
-  { name: 'CSS3', slug: 'css3', cat: 'TECH' },
-  // Row 1 (Middle - Tech Frameworks & Cloud)
-  { name: 'React', slug: 'react', cat: 'TECH' },
-  { name: 'Next.js', slug: 'nextdotjs', cat: 'TECH' },
-  { name: 'Node.js', slug: 'nodedotjs', cat: 'TECH' },
-  { name: 'Express', slug: 'express', cat: 'TECH' },
-  { name: 'Postgres', slug: 'postgresql', cat: 'TECH' },
-  { name: 'AWS', slug: 'amazonaws', cat: 'TECH' },
-  { name: 'GCP', slug: 'googlecloud', cat: 'TECH' },
-  { name: 'Vercel', slug: 'vercel', cat: 'TECH' },
-  // Row 2 (Front - Creative & Dev Tools)
-  { name: 'Figma', slug: 'figma', cat: 'CREATIVE' },
-  { name: 'Canva', slug: 'canva', cat: 'CREATIVE' },
-  { name: 'Ibis', slug: 'ibispaint', cat: 'CREATIVE' },
-  { name: 'Photoshop', slug: 'adobephotoshop', cat: 'CREATIVE' },
-  { name: 'AE', slug: 'adobeaftereffects', cat: 'CREATIVE' },
-  { name: 'CapCut', slug: 'bytedance', cat: 'CREATIVE' },
-  { name: 'DaVinci', slug: 'davinciresolve', cat: 'CREATIVE' },
-  { name: 'Blender', slug: 'blender', cat: 'CREATIVE' },
-  { name: 'GitHub', slug: 'github', cat: 'CREATIVE' },
-  { name: 'VS Code', slug: 'visualstudiocode', cat: 'CREATIVE' },
-  { name: 'Notion', slug: 'notion', cat: 'CREATIVE' }
+  // Row 0 (Back - Programming & Markup Languages)
+  { name: 'Java', slug: 'openjdk', cat: 'LANG' },
+  { name: 'JS', slug: 'javascript', cat: 'LANG' },
+  { name: 'TS', slug: 'typescript', cat: 'LANG' },
+  { name: 'Python', slug: 'python', cat: 'LANG' },
+  { name: 'PHP', slug: 'php', cat: 'LANG' },
+  { name: 'Kotlin', slug: 'kotlin', cat: 'LANG' },
+  { name: 'C', slug: 'c', cat: 'LANG' },
+  { name: 'HTML5', slug: 'html5', cat: 'LANG' },
+  { name: 'CSS3', slug: 'css3', cat: 'LANG' },
+  // Row 1 (Front - Frameworks & Cloud)
+  { name: 'React', slug: 'react', cat: 'INFRA' },
+  { name: 'Next.js', slug: 'nextdotjs', cat: 'INFRA' },
+  { name: 'Node.js', slug: 'nodedotjs', cat: 'INFRA' },
+  { name: 'Express', slug: 'express', cat: 'INFRA' },
+  { name: 'Postgres', slug: 'postgresql', cat: 'INFRA' },
+  { name: 'AWS', slug: 'amazonaws', cat: 'INFRA' },
+  { name: 'GCP', slug: 'googlecloud', cat: 'INFRA' },
+  { name: 'Vercel', slug: 'vercel', cat: 'INFRA' }
 ];
 
 // ============================================================================
@@ -2347,17 +2335,17 @@ export function initAtelierScene({
     standoff.rotation.x = Math.PI / 2; standoff.position.set(sx, 0.02, 0.76); drawerGroup.add(standoff);
   });
 
-  // Chrome divider bar separating TECH (back 2 rows) and CREATIVE (front row)
+  // Chrome divider bar separating Languages (back row) and Frameworks & Cloud (front row)
   const dividerBar = new THREE.Mesh(new THREE.BoxGeometry(2.92, 0.036, 0.02), matBrushedTitanium);
-  dividerBar.position.set(0, 0.19, 0.12); dividerBar.userData.skipOutline = true; drawerGroup.add(dividerBar);
+  dividerBar.position.set(0, 0.19, -0.06); dividerBar.userData.skipOutline = true; drawerGroup.add(dividerBar);
 
   const drawerCardMeshes = [];
-  const rowSizes = [9, 8, 11];
-  const rowZ = [-0.56, -0.18, 0.36];
+  const rowSizes = [9, 8];
+  const rowZ = [-0.38, 0.26];
   let idxCursor = 0;
   rowSizes.forEach((count, rIdx) => {
-    const cardW = count >= 11 ? 0.23 : 0.28;
-    const cardD = 0.22;
+    const cardW = 0.285;
+    const cardD = 0.28;
     const stepX = 2.84 / count;
     const startX = -((count - 1) * stepX) / 2;
     for (let c = 0; c < count; c++) {
