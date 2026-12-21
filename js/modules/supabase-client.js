@@ -47,17 +47,17 @@ export function createDefaultSceneLayout() {
   return {
     overviewCamera: { pos: [0.0, 4.55, 7.35], target: [0.0, -0.18, 0.14], fov: 36 },
     objects: {
-      monograph: { x: 0.0, y: 0.0, z: 0.44, rotY: 0.0, scale: 1.0, visible: true, label: 'Portfolio Book', accent: '#e6dfd5' },
+      monograph: { x: 0.0, y: 0.0, z: 0.64, rotY: 0.0, scale: 1.0, visible: true, label: 'Portfolio Book', accent: '#e6dfd5' },
       projects: { x: -0.86, y: 0.0, z: -0.72, rotY: 0.08, scale: 1.0, visible: true, label: 'Projects', accent: '#818cf8' },
       achievements: { x: 1.92, y: 0.0, z: -0.88, rotY: -0.18, scale: 1.0, visible: true, label: 'Honors & Awards', accent: '#e6c78b' },
-      certifications: { x: -2.56, y: 0.0, z: -1.06, rotY: 0.22, scale: 1.0, visible: true, label: 'Certifications', accent: '#6ee7b7' },
-      experience: { x: -2.48, y: 0.0, z: 0.3, rotY: 0.14, scale: 1.0, visible: true, label: 'Experience', accent: '#7dd3c8' },
-      creative: { x: -1.62, y: 0.032, z: 0.34, rotY: 0.0, scale: 1.0, visible: true, label: 'Creative Works', accent: '#c4b5fd' },
+      certifications: { x: -2.58, y: 0.0, z: -0.78, rotY: 0.22, scale: 1.0, visible: true, label: 'Certifications', accent: '#6ee7b7' },
+      experience: { x: -2.50, y: 0.0, z: 0.92, rotY: 0.14, scale: 1.0, visible: true, label: 'Experience', accent: '#7dd3c8' },
+      creative: { x: -1.54, y: 0.032, z: 1.12, rotY: 0.0, scale: 1.0, visible: true, label: 'Creative Works', accent: '#c4b5fd' },
       about: { x: 1.96, y: 0.0, z: 0.42, rotY: -0.14, scale: 1.0, visible: true, label: 'Identity', accent: '#93c5fd' },
       reviews: { x: 1.88, y: 0.0, z: 1.56, rotY: -0.08, scale: 1.0, visible: true, label: 'Peer Reviews', accent: '#f6d38b' },
       stack: { x: 0.0, y: -0.44, z: 1.66, rotY: 0.0, scale: 1.0, visible: true, label: 'Tech Stack', accent: '#7dd3fc' },
-      contact: { x: 3.08, y: 0.0, z: 0.88, rotY: 0.0, scale: 1.0, visible: true, label: 'Contact', accent: '#f0abcb' },
-      coffee: { x: -3.48, y: 0.0, z: -0.10, rotY: 0.0, scale: 1.0, visible: true, label: 'Buy Me a Coffee', accent: '#d6a77a' }
+      contact: { x: 3.26, y: 0.0, z: 0.88, rotY: 0.0, scale: 1.0, visible: true, label: 'Contact', accent: '#f0abcb' },
+      coffee: { x: -3.52, y: 0.0, z: 0.34, rotY: 0.0, scale: 1.0, visible: true, label: 'Buy Me a Coffee', accent: '#d6a77a' }
     },
     roomCameras: {},
     theme: {

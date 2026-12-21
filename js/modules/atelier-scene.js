@@ -16,15 +16,17 @@
  * - Contact Orb: Centered cleanly in right 50%, diegetic "Send an email" screen right on the orb
  */
 
+import { createStudioAudio } from './studio-audio.js?v=1';
+
 export const ATELIER_ROOMS = [
   {
     id: 'monograph',
     label: 'Portfolio Book',
     objectName: 'Archivum Monograph',
     accent: '#e6dfd5',
-    cameraPos: [0.0, 2.75, 1.28],
-    cameraTarget: [0.0, 0.14, 0.44],
-    pinOffset: [0.0, 0.62, -0.62]
+    cameraPos: [0.0, 2.75, 1.48],
+    cameraTarget: [0.0, 0.14, 0.64],
+    pinOffset: [0.0, 0.62, -0.42]
   },
   {
     id: 'about',
@@ -70,28 +72,29 @@ export const ATELIER_ROOMS = [
     label: 'Experience',
     objectName: 'Clipboard',
     accent: '#7dd3c8',
-    // Shifted +X so floating clipboard sits dead-center inside the left 60%
-    cameraPos: [-1.82, 2.08, 1.82],
-    cameraTarget: [-1.96, 0.36, 0.3],
-    pinOffset: [-2.48, 0.52, -0.44]
+    // Shifted forward & +X so floating clipboard sits dead-center inside the left 60%
+    cameraPos: [-1.84, 2.08, 2.44],
+    cameraTarget: [-1.98, 0.36, 0.92],
+    pinOffset: [-2.50, 0.52, 0.18]
   },
   {
     id: 'creative',
     label: 'Creative Works',
     objectName: 'Digital Pen',
     accent: '#c4b5fd',
-    cameraPos: [-1.62, 1.18, 2.42],
-    cameraTarget: [-1.62, 0.94, 0.24],
-    pinOffset: [-1.62, 0.42, 0.34]
+    // Forward & clear of the laptop palm rest
+    cameraPos: [-1.54, 1.18, 3.16],
+    cameraTarget: [-1.54, 0.94, 1.02],
+    pinOffset: [-1.54, 0.42, 1.12]
   },
   {
     id: 'certifications',
     label: 'Certifications',
     objectName: 'Certificate Stand',
     accent: '#6ee7b7',
-    cameraPos: [-2.10, 1.12, 1.02],
-    cameraTarget: [-2.56, 0.46, -1.06],
-    pinOffset: [-2.56, 1.14, -1.06]
+    cameraPos: [-2.12, 1.12, 1.28],
+    cameraTarget: [-2.58, 0.46, -0.78],
+    pinOffset: [-2.58, 1.14, -0.78]
   },
   {
     id: 'stack',
@@ -99,29 +102,29 @@ export const ATELIER_ROOMS = [
     objectName: 'Machined Drawer',
     accent: '#7dd3fc',
     // Zoomed out & aimed slightly forward so all 28 cards sit centered & lifted clear of side panels
-    cameraPos: [0.0, 4.45, 5.75],
-    cameraTarget: [0.0, -0.58, 3.05],
-    pinOffset: [0.0, -0.78, 2.55]
+    cameraPos: [0.0, 4.45, 5.95],
+    cameraTarget: [0.0, -0.58, 3.25],
+    pinOffset: [0.0, -0.78, 2.75]
   },
   {
     id: 'contact',
     label: 'Contact',
     objectName: 'Chrome Orb',
     accent: '#f0abcb',
-    // Shifted -X relative to orb at x=3.08 so orb sits cleanly centered in the RIGHT 50%
-    cameraPos: [2.32, 1.22, 2.45],
-    cameraTarget: [2.42, 0.38, 0.88],
-    pinOffset: [3.08, 0.98, 0.88]
+    // Shifted -X relative to orb at x=3.26 so orb sits cleanly centered in the RIGHT 50%
+    cameraPos: [2.50, 1.22, 2.45],
+    cameraTarget: [2.60, 0.38, 0.88],
+    pinOffset: [3.26, 0.98, 0.88]
   },
   {
     id: 'coffee',
     label: 'Buy Me a Coffee',
     objectName: 'Espresso Cup',
     accent: '#d6a77a',
-    // Shifted +X relative to cup at (-3.48, -0.10) so cup & buzzing fly sit centered in the LEFT 60%
-    cameraPos: [-2.96, 1.25, 1.54],
-    cameraTarget: [-3.06, 0.26, -0.10],
-    pinOffset: [-3.48, 0.66, -0.10]
+    // Shifted forward & +X relative to cup at (-3.52, 0.34) so cup & buzzing fly sit centered in the LEFT 60%
+    cameraPos: [-3.00, 1.25, 1.96],
+    cameraTarget: [-3.10, 0.26, 0.34],
+    pinOffset: [-3.52, 0.66, 0.34]
   }
 ];
 
@@ -1875,7 +1878,7 @@ export function initAtelierScene({
   enableShadows(lampGroup);
 
   const propsGroup = new THREE.Group(); scene.add(propsGroup);
-  const ruler = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 1.32), matBrushedTitanium); ruler.position.set(-3.36, 0.009, 0.52); ruler.rotation.y = 0.06; propsGroup.add(ruler);
+  const ruler = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.018, 1.18), matBrushedTitanium); ruler.position.set(-3.58, 0.009, -0.74); ruler.rotation.y = 0.06; propsGroup.add(ruler);
   const bgBook1 = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.12, 1.12), matMatteObsidian); bgBook1.position.set(-3.18, 0.06, -1.42); bgBook1.rotation.y = 0.22; propsGroup.add(bgBook1);
   const bgBook2 = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.09, 1.04), matAnodizedBlack); bgBook2.position.set(-3.15, 0.165, -1.4); bgBook2.rotation.y = 0.34; propsGroup.add(bgBook2);
   const mouseBody = new THREE.Mesh(new THREE.SphereGeometry(0.16, 22, 16), matAnodizedBlack); mouseBody.scale.set(0.82, 0.36, 1.32); mouseBody.position.set(0.32, 0.052, -0.56); propsGroup.add(mouseBody);
@@ -1936,7 +1939,7 @@ export function initAtelierScene({
   // =========================================================================
   // 1. CENTERPIECE: ARCHIVUM Book (Zero-Jitter, Zero-Clipping Dual-Faced Page Flip)
   // =========================================================================
-  const bookGroup = new THREE.Group(); bookGroup.position.set(0.0, 0, 0.44); scene.add(bookGroup);
+  const bookGroup = new THREE.Group(); bookGroup.position.set(0.0, 0, 0.64); scene.add(bookGroup);
   const coverTex = createMonographCoverTexture(THREE, maxAniso);
   const matBookCover = new THREE.MeshStandardMaterial({ map: coverTex, roughness: 0.56, metalness: 0.12 });
   const leftPageCanvas = createBookPageCanvas(THREE, maxAniso);
@@ -2119,7 +2122,7 @@ export function initAtelierScene({
   // =========================================================================
   // 4. EXPERIENCE: Floating Clipboard + Page Curling Up BEHIND Clipboard!
   // =========================================================================
-  const clipboardGroup = new THREE.Group(); clipboardGroup.position.set(-2.48, 0, 0.3); clipboardGroup.rotation.y = 0.14; scene.add(clipboardGroup);
+  const clipboardGroup = new THREE.Group(); clipboardGroup.position.set(-2.50, 0, 0.92); clipboardGroup.rotation.y = 0.14; scene.add(clipboardGroup);
   const boardBase = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.032, 1.48), matAnodizedBlack); boardBase.position.y = 0.016; clipboardGroup.add(boardBase);
   const clipMetal = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.048, 0.12), matLiquidChrome); clipMetal.position.set(0, 0.056, -0.66); clipboardGroup.add(clipMetal);
 
@@ -2155,9 +2158,9 @@ export function initAtelierScene({
   });
 
   // =========================================================================
-  // 5. DIGITAL STYLUS PEN → Steady Hover + Volumetric Glow + Darkened Backdrop
+  // 5. DIGITAL STYLUS PEN → Steady Hover + Volumetric Glow + Darkened Backdrop (Clear of Laptop!)
   // =========================================================================
-  const penGroup = new THREE.Group(); penGroup.position.set(-1.62, 0.032, 0.34); scene.add(penGroup);
+  const penGroup = new THREE.Group(); penGroup.position.set(-1.54, 0.032, 1.12); scene.add(penGroup);
   const penBodyPivot = new THREE.Group(); penGroup.add(penBodyPivot);
   const penBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.034, 1.05, 24), matAnodizedBlack); penBarrel.rotation.x = Math.PI / 2; penBodyPivot.add(penBarrel);
   const penChromeBand = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.07, 24), matLiquidChrome); penChromeBand.rotation.x = Math.PI / 2; penChromeBand.position.z = -0.14; penBodyPivot.add(penChromeBand);
@@ -2430,9 +2433,9 @@ export function initAtelierScene({
   });
 
   // =========================================================================
-  // 9. COFFEE CUP: Opening Lid + Animated 3D Buzzing Fly! (Outer-Left Clear of Stand)
+  // 9. COFFEE CUP: Opening Lid + Animated 3D Buzzing Fly! (Outer-Left Shifted Forward)
   // =========================================================================
-  const cupGroup = new THREE.Group(); cupGroup.position.set(-3.48, 0, -0.10); scene.add(cupGroup);
+  const cupGroup = new THREE.Group(); cupGroup.position.set(-3.52, 0, 0.34); scene.add(cupGroup);
   const saucer = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.024, 28), matBrushedTitanium); saucer.position.y = 0.012; cupGroup.add(saucer);
   const cupBody = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.125, 0.28, 28), matMatteObsidian); cupBody.position.y = 0.16; cupGroup.add(cupBody);
   const cupRim = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.009, 10, 28), matLiquidChrome); cupRim.rotation.x = Math.PI / 2; cupRim.position.y = 0.3; cupGroup.add(cupRim);
@@ -2485,7 +2488,7 @@ export function initAtelierScene({
   // 10. CERTIFICATIONS: Architectural Brushed-Chrome Certificate Stand (Left Behind Clipboard)
   // =========================================================================
   const certStandGroup = new THREE.Group();
-  certStandGroup.position.set(-2.56, 0, -1.06);
+  certStandGroup.position.set(-2.58, 0, -0.78);
   certStandGroup.rotation.y = 0.22;
   scene.add(certStandGroup);
 
@@ -2701,12 +2704,12 @@ export function initAtelierScene({
   });
 
   // =========================================================================
-  // 11. STEALTH MINI 3D SAFE BOX (Tucked in Back-Right Corner — Subtle, Clickable, ZERO Hover Highlight)
+  // 11. STEALTH MINI 3D SAFE BOX (Moved to Front-Right Corner of Desk — Subtle, Clickable, ZERO Hover Highlight)
   // =========================================================================
   const safeGroup = new THREE.Group();
-  safeGroup.position.set(3.54, 0, -1.62);
-  safeGroup.rotation.y = -0.22;
-  safeGroup.scale.set(0.86, 0.86, 0.86);
+  safeGroup.position.set(3.98, 0, 1.92);
+  safeGroup.rotation.y = -0.34;
+  safeGroup.scale.set(0.84, 0.84, 0.84);
   scene.add(safeGroup);
 
   const matStealthMetal = new THREE.MeshStandardMaterial({
@@ -2788,11 +2791,178 @@ export function initAtelierScene({
   safeGroup.add(safeHitMesh);
 
   // =========================================================================
+  // 11B. 3D SQUARE STUDIO SPEAKER (Back-Right Corner — Ambient Music + Physical Toggle Switch!)
+  // =========================================================================
+  const studioAudio = !isModelMode ? createStudioAudio() : null;
+  const speakerGroup = new THREE.Group();
+  speakerGroup.position.set(3.56, 0, -1.44);
+  speakerGroup.rotation.y = -0.34;
+  scene.add(speakerGroup);
+
+  const matSpeakerBody = new THREE.MeshStandardMaterial({
+    color: 0x181b24,
+    roughness: 0.42,
+    metalness: 0.32,
+    envMapIntensity: 0.85
+  });
+  const matSpeakerGrille = new THREE.MeshStandardMaterial({
+    color: 0x0b0d13,
+    roughness: 0.72,
+    metalness: 0.28,
+    envMapIntensity: 0.45
+  });
+  const matSpeakerCone = new THREE.MeshStandardMaterial({
+    color: 0x222634,
+    roughness: 0.48,
+    metalness: 0.46,
+    envMapIntensity: 0.9
+  });
+  const speakerLedMat = new THREE.MeshStandardMaterial({
+    color: 0x1e2532,
+    emissive: new THREE.Color(0x7dd3fc),
+    emissiveIntensity: 0.0,
+    roughness: 0.25,
+    metalness: 0.1
+  });
+
+  // Four rubber-chrome isolation feet
+  [[-0.25, -0.20], [0.25, -0.20], [-0.25, 0.20], [0.25, 0.20]].forEach(([fx, fz]) => {
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.026, 16), matBrushedTitanium);
+    foot.position.set(fx, 0.013, fz);
+    speakerGroup.add(foot);
+  });
+
+  // Square architectural obsidian cube cabinet
+  const spkBox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.68, 0.56), matSpeakerBody);
+  spkBox.position.set(0, 0.366, 0);
+  speakerGroup.add(spkBox);
+
+  // Fine brushed-titanium front perimeter bezel
+  const spkBezelTop = new THREE.Mesh(new THREE.BoxGeometry(0.69, 0.018, 0.022), matBrushedTitanium);
+  spkBezelTop.position.set(0, 0.70, 0.278); speakerGroup.add(spkBezelTop);
+  const spkBezelBot = new THREE.Mesh(new THREE.BoxGeometry(0.69, 0.018, 0.022), matBrushedTitanium);
+  spkBezelBot.position.set(0, 0.032, 0.278); speakerGroup.add(spkBezelBot);
+  const spkBezelL = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.68, 0.022), matBrushedTitanium);
+  spkBezelL.position.set(-0.336, 0.366, 0.278); speakerGroup.add(spkBezelL);
+  const spkBezelR = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.68, 0.022), matBrushedTitanium);
+  spkBezelR.position.set(0.336, 0.366, 0.278); speakerGroup.add(spkBezelR);
+
+  // Recessed front acoustic baffle plate
+  const spkBaffle = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.016), matSpeakerGrille);
+  spkBaffle.position.set(0, 0.366, 0.278);
+  speakerGroup.add(spkBaffle);
+
+  // Main Circular Woofer Assembly (Center-Lower Front)
+  const wooferRing = new THREE.Mesh(new THREE.TorusGeometry(0.205, 0.016, 14, 36), matBrushedTitanium);
+  wooferRing.position.set(0, 0.31, 0.292);
+  speakerGroup.add(wooferRing);
+
+  const wooferSurround = new THREE.Mesh(new THREE.TorusGeometry(0.184, 0.018, 12, 36), matAnodizedBlack);
+  wooferSurround.position.set(0, 0.31, 0.289);
+  speakerGroup.add(wooferSurround);
+
+  const wooferPivot = new THREE.Group();
+  wooferPivot.position.set(0, 0.31, 0.282);
+  speakerGroup.add(wooferPivot);
+
+  const wooferCone = new THREE.Mesh(new THREE.CylinderGeometry(0.174, 0.064, 0.056, 32, 1, true), matSpeakerCone);
+  wooferCone.rotation.x = Math.PI / 2;
+  wooferCone.position.z = -0.01;
+  wooferPivot.add(wooferCone);
+
+  const wooferDustCap = new THREE.Mesh(new THREE.SphereGeometry(0.068, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), matLiquidChrome);
+  wooferDustCap.rotation.x = Math.PI / 2;
+  wooferDustCap.position.z = -0.02;
+  wooferPivot.add(wooferDustCap);
+
+  // Upper Micro Tweeter Dome + Chrome Ring
+  const tweeterRing = new THREE.Mesh(new THREE.TorusGeometry(0.062, 0.008, 10, 28), matBrushedTitanium);
+  tweeterRing.position.set(0, 0.575, 0.290);
+  speakerGroup.add(tweeterRing);
+  const tweeterDome = new THREE.Mesh(new THREE.SphereGeometry(0.044, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), matAnodizedBlack);
+  tweeterDome.rotation.x = Math.PI / 2;
+  tweeterDome.position.set(0, 0.575, 0.280);
+  speakerGroup.add(tweeterDome);
+
+  // Top Control Deck: Physical Toggle Switch + Power LED Indicator + Rotary Volume Knob
+  const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.012, 0.16), matAnodizedBlack);
+  topPlate.position.set(0, 0.71, 0.12);
+  speakerGroup.add(topPlate);
+
+  // Machined Chrome Rotary Volume Dial (left of top deck)
+  const volKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.050, 0.042, 24), matBrushedTitanium);
+  volKnob.position.set(-0.16, 0.735, 0.12);
+  speakerGroup.add(volKnob);
+
+  // Power LED Status Dot (center of top deck)
+  const ledBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.012, 16), matBrushedTitanium);
+  ledBezel.position.set(0.0, 0.718, 0.12);
+  speakerGroup.add(ledBezel);
+  const ledDot = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.016, 16), speakerLedMat);
+  ledDot.position.set(0.0, 0.720, 0.12);
+  ledDot.userData.skipOutline = true;
+  speakerGroup.add(ledDot);
+
+  // Physical Flip Toggle Switch (right of top deck — flips cleanly ON <-> OFF!)
+  const swBase = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.022, 18), matBrushedTitanium);
+  swBase.position.set(0.16, 0.722, 0.12);
+  speakerGroup.add(swBase);
+
+  const speakerSwitchPivot = new THREE.Group();
+  speakerSwitchPivot.position.set(0.16, 0.730, 0.12);
+  speakerSwitchPivot.rotation.z = 0.44; // OFF tilt right
+  speakerGroup.add(speakerSwitchPivot);
+
+  const swLever = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.008, 0.075, 14), matLiquidChrome);
+  swLever.position.y = 0.036;
+  speakerSwitchPivot.add(swLever);
+  const swTip = new THREE.Mesh(new THREE.SphereGeometry(0.016, 14, 12), matLiquidChrome);
+  swTip.position.y = 0.074;
+  speakerSwitchPivot.add(swTip);
+
+  enableShadows(speakerGroup);
+  if (isModelMode) stylizeLowPolyGroup(speakerGroup);
+
+  const speakerHitMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(0.84, 0.90, 0.74),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  speakerHitMesh.position.set(0, 0.42, 0.04);
+  speakerHitMesh.userData.skipLowPoly = true;
+  speakerGroup.add(speakerHitMesh);
+
+  let isSpeakerHovered = false;
+  let speakerPinEl = null;
+  const speakerAnchor = new THREE.Vector3(3.56, 0.98, -1.44);
+
+  const syncSpeakerPinText = () => {
+    if (!speakerPinEl) return;
+    const on = Boolean(studioAudio?.isPlaying?.());
+    speakerPinEl.innerHTML = `<span class="atelier-pin-label">${on ? 'Music · On' : 'Music · Off'}</span>`;
+  };
+
+  const toggleSpeakerMusic = () => {
+    if (!studioAudio) return;
+    const nowPlaying = studioAudio.toggle();
+    syncSpeakerPinText();
+    const gsap = window.gsap;
+    if (gsap) {
+      gsap.to(speakerSwitchPivot.rotation, {
+        z: nowPlaying ? -0.44 : 0.44,
+        duration: 0.22,
+        ease: 'back.out(2.2)'
+      });
+    } else {
+      speakerSwitchPivot.rotation.z = nowPlaying ? -0.44 : 0.44;
+    }
+  };
+
+  // =========================================================================
   // 12. 3D GAEO DESK COMPANION ROBOT (EMO-Style Matte Obsidian + Headphones + Hoverboard)
   // Acts like an interactive desk companion (NOT a portfolio section in ARCHIVUM/Summary/Editor)
   // =========================================================================
   const gaeoGroup = new THREE.Group();
-  gaeoGroup.position.set(-3.42, 0, 1.32);
+  gaeoGroup.position.set(-3.46, 0, 1.62);
   gaeoGroup.rotation.y = 0.38;
   scene.add(gaeoGroup);
 
@@ -3130,7 +3300,13 @@ export function initAtelierScene({
     gaeoPinBtn.innerHTML = '<span class="atelier-pin-label">GAEO</span>';
     gaeoPinBtn.addEventListener('click', () => { if (!focusedRoomId && !isTransitioning) focusRoom('gaeo'); });
     pinsLayerEl.appendChild(gaeoPinBtn);
-    pinElements.set('gaeo', { el: gaeoPinBtn, anchor: new THREE.Vector3(-3.42, 0.94, 1.32) });
+    pinElements.set('gaeo', { el: gaeoPinBtn, anchor: new THREE.Vector3(-3.46, 0.94, 1.62) });
+    // Square Studio Speaker music toggle hover pin
+    speakerPinEl = document.createElement('button');
+    speakerPinEl.type = 'button'; speakerPinEl.className = 'atelier-pin'; speakerPinEl.dataset.room = 'speaker';
+    syncSpeakerPinText();
+    speakerPinEl.addEventListener('click', () => { if (!focusedRoomId && !isTransitioning) toggleSpeakerMusic(); });
+    pinsLayerEl.appendChild(speakerPinEl);
     switchPinEl = document.createElement('button');
     switchPinEl.type = 'button'; switchPinEl.className = 'atelier-pin';
     switchPinEl.innerHTML = `<span class="atelier-pin-label">Light Mode</span>`;
@@ -3322,8 +3498,8 @@ export function initAtelierScene({
     if (roomId === 'gaeo') {
       // Single wide right chat panel (40% right) -> frame front-left GAEO centered cleanly inside the left 60% viewport
       return {
-        pos: [-2.41, 0.66, 2.83],
-        target: [-3.03, 0.40, 1.16]
+        pos: [-2.45, 0.66, 3.13],
+        target: [-3.07, 0.40, 1.46]
       };
     }
     const room = ATELIER_ROOMS.find((r) => r.id === roomId);
@@ -3624,6 +3800,13 @@ export function initAtelierScene({
     const swHits = raycaster.intersectObject(switchHitMesh, false);
     if (swHits.length) {
       pullLightSwitch();
+      return;
+    }
+
+    // 3D Square Studio Speaker toggle click check (flips physical switch & toggles ambient music!)
+    const spkHits = raycaster.intersectObject(speakerHitMesh, false);
+    if (spkHits.length) {
+      toggleSpeakerMusic();
       return;
     }
 
@@ -3946,6 +4129,24 @@ export function initAtelierScene({
     switchChainPivot.rotation.z = Math.sin(t * 1.45) * 0.022 + Math.sin(switchSway.phase) * switchSway.amp;
     switchChainPivot.rotation.x = Math.cos(t * 1.1) * 0.012 + Math.cos(switchSway.phase * 0.8) * switchSway.amp * 0.35;
 
+    // 3D Square Studio Speaker: pure realistic woofer boom-boom excursion + subtle cabinet vibration!
+    if (studioAudio) {
+      const musicOn = studioAudio.isPlaying();
+      const pulse = studioAudio.getPulse();
+      const thump = musicOn ? Math.pow(Math.max(0, pulse), 1.6) : 0;
+      wooferPivot.position.z = 0.282 + thump * 0.026;
+      const coneScale = 1 + thump * 0.055;
+      wooferPivot.scale.set(coneScale, coneScale, 1);
+
+      // Subtle tactile bass cabinet vibration & tiny thump on the beat (completely still when OFF)
+      const cabScaleXZ = 1 + thump * 0.011;
+      const cabScaleY = 1 + thump * 0.014;
+      speakerGroup.scale.set(cabScaleXZ, cabScaleY, cabScaleXZ);
+      speakerGroup.position.y = thump * 0.004;
+      speakerGroup.rotation.z = musicOn ? Math.sin(t * 28) * thump * 0.006 : 0;
+      speakerLedMat.emissiveIntensity = musicOn ? (0.95 + thump * 0.55) : (isSpeakerHovered ? 0.2 : 0.0);
+    }
+
     if (!isTransitioning) {
       if (!focusedRoomId) {
         const panScale = isTouchDevice ? 0 : 1;
@@ -3975,7 +4176,13 @@ export function initAtelierScene({
           if (switchPinEl) switchPinEl.classList.toggle('is-hovered', nowSw);
           pullWeight.scale.setScalar(nowSw ? 1.15 : 1.0);
         }
-        if (nowSw) {
+        const spkHits = !nowSw ? raycaster.intersectObject(speakerHitMesh, false) : [];
+        const nowSpk = spkHits.length > 0;
+        if (nowSpk !== isSpeakerHovered) {
+          isSpeakerHovered = nowSpk;
+          if (speakerPinEl) speakerPinEl.classList.toggle('is-hovered', nowSpk);
+        }
+        if (nowSw || nowSpk) {
           updateHoverState(null);
           renderer.domElement.style.cursor = 'pointer';
         } else {
@@ -4056,6 +4263,9 @@ export function initAtelierScene({
       } else if (isSwitchHovered && switchPinEl) {
         projVec.copy(switchAnchor).project(camera);
         switchPinEl.style.transform = `translate3d(${((projVec.x * 0.5 + 0.5) * w + 56).toFixed(1)}px, ${((-projVec.y * 0.5 + 0.5) * h).toFixed(1)}px, 0) translate(0, -50%)`;
+      } else if (isSpeakerHovered && speakerPinEl) {
+        projVec.copy(speakerAnchor).project(camera);
+        speakerPinEl.style.transform = `translate3d(${((projVec.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-projVec.y * 0.5 + 0.5) * h).toFixed(1)}px, 0) translate(-50%, -50%)`;
       }
     } else if (focusedRoomId === 'contact' && orbPromptEl) {
       orbCenterVec.set(orbGroup.position.x, orbSphere.position.y, orbGroup.position.z).project(camera);
@@ -4350,9 +4560,11 @@ export function initAtelierScene({
     previewCertification,
     setPeerReviewNote,
     setGaeoMood,
+    toggleSpeakerMusic,
     setBookSpread, setClipboardPage, swapIdentityCard, setCreativeSlide,
     destroy: () => {
       pause();
+      studioAudio?.destroy?.();
       window.removeEventListener('resize', resize);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('pointercancel', onPointerUp);
