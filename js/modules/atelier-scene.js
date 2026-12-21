@@ -2827,10 +2827,10 @@ export function initAtelierScene({
     envMapIntensity: 0.9
   });
   const speakerLedMat = new THREE.MeshStandardMaterial({
-    color: 0x1e2532,
-    emissive: new THREE.Color(0x7dd3fc),
+    color: 0x18261d,
+    emissive: new THREE.Color(0x22c55e),
     emissiveIntensity: 0.0,
-    roughness: 0.25,
+    roughness: 0.22,
     metalness: 0.1
   });
 
@@ -2892,6 +2892,31 @@ export function initAtelierScene({
   tweeterDome.rotation.x = Math.PI / 2;
   tweeterDome.position.set(0, 0.575, 0.280);
   speakerGroup.add(tweeterDome);
+
+  // Front-Face Tiny Circular Power Indicator Bulb (Dark when OFF, Crisp Glowing Green when ON!)
+  const frontLedRing = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.005, 10, 24), matBrushedTitanium);
+  frontLedRing.position.set(0.22, 0.585, 0.290);
+  speakerGroup.add(frontLedRing);
+  const frontLedBulb = new THREE.Mesh(new THREE.SphereGeometry(0.018, 16, 14), speakerLedMat);
+  frontLedBulb.position.set(0.22, 0.585, 0.292);
+  frontLedBulb.userData.skipOutline = true;
+  speakerGroup.add(frontLedBulb);
+
+  const ledGlowCanvas = document.createElement('canvas');
+  ledGlowCanvas.width = 64; ledGlowCanvas.height = 64;
+  const lgCtx = ledGlowCanvas.getContext('2d');
+  const lgGrad = lgCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  lgGrad.addColorStop(0, 'rgba(74, 222, 128, 0.95)');
+  lgGrad.addColorStop(0.45, 'rgba(34, 197, 94, 0.42)');
+  lgGrad.addColorStop(1, 'rgba(34, 197, 94, 0)');
+  lgCtx.fillStyle = lgGrad; lgCtx.fillRect(0, 0, 64, 64);
+  const frontLedHalo = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(ledGlowCanvas), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  frontLedHalo.scale.set(0.14, 0.14, 1);
+  frontLedHalo.position.set(0.22, 0.585, 0.312);
+  frontLedHalo.userData.skipOutline = true;
+  speakerGroup.add(frontLedHalo);
 
   // Top Control Deck: Physical Toggle Switch + Power LED Indicator + Rotary Volume Knob
   const topPlate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.012, 0.16), matAnodizedBlack);
@@ -4153,7 +4178,9 @@ export function initAtelierScene({
       speakerGroup.scale.set(cabScaleXZ, cabScaleY, cabScaleXZ);
       speakerGroup.position.y = thump * 0.004;
       speakerGroup.rotation.z = musicOn ? Math.sin(t * 28) * thump * 0.006 : 0;
-      speakerLedMat.emissiveIntensity = musicOn ? (0.95 + thump * 0.55) : (isSpeakerHovered ? 0.2 : 0.0);
+      speakerLedMat.color.setHex(musicOn ? 0x4ade80 : 0x18261d);
+      speakerLedMat.emissiveIntensity = musicOn ? (1.65 + thump * 0.75) : 0.0;
+      frontLedHalo.material.opacity = musicOn ? (0.72 + thump * 0.25) : 0.0;
     }
 
     if (!isTransitioning) {

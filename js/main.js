@@ -3,7 +3,7 @@
  */
 
 import { workspaceStore, applyWorkspaceTheme } from './modules/supabase-client.js?v=28';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=41';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=42';
 import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=30';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
