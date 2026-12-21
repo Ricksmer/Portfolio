@@ -355,11 +355,20 @@ function generatePortfolioReply(q, data, lastTopic = null) {
     };
   }
 
+  // 10B. Peer Reviews / Testimonials / Sticky Notes
+  if (/\b(peer\s*reviews?|reviews?|testimonials?|endorsements?|sticky\s*notes?|notepad|feedback|friends?|colleagues?)\b/.test(low)) {
+    return {
+      mood: 'happy',
+      topic: 'reviews',
+      text: "Click the Sticky Notes pad at the front-right of the desk (right in front of the Identity Cards) to read verified peer reviews from Ricksmer's teammates and friends — or click '+ Add Review' to submit your own note for Ricksmer to approve!"
+    };
+  }
+
   // 11. Desk Guide / Navigation / How to Use / Light Mode / Lamp Switch
   if (/\b(desk|atelier|navigate|how\s+to|explore|what'?s\s+on|objects?|items?|sections?|light\s*mode|dark\s*mode|lamp|switch|help|guide)\b/.test(low)) {
     return {
       mood: 'happy',
-      text: "Every object on this desk is interactive: ARCHIVUM Book (summary & portrait), Laptop (projects), Clipboard (experience), Certificate Stand (certifications), Chrome Plaque & Trophy (awards), Under-Desk Drawer (tech stack), Identity Cards (about), Floating Orb (email), Espresso Mug (coffee), Digital Pen (hologram portal to Art Atelier), and the dangling Lamp Pull-Chain (Light/Dark mode)!"
+      text: "Every object on this desk is interactive: ARCHIVUM Book (summary & portrait), Laptop (projects), Clipboard (experience), Certificate Stand (certifications), Chrome Plaque & Trophy (awards), Under-Desk Drawer (tech stack), Identity Cards (about), Sticky Notes Pad (peer reviews), Floating Orb (email), Espresso Mug (coffee), Digital Pen (hologram portal to Art Atelier), and the dangling Lamp Pull-Chain (Light/Dark mode)!"
     };
   }
 

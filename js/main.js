@@ -2,9 +2,9 @@
  * V5 Application Bootstrap — Supabase-Synced Obsidian Atelier, Stealth Keyhole & Mobile Landscape Gate
  */
 
-import { workspaceStore, applyWorkspaceTheme } from './modules/supabase-client.js?v=25';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=37';
-import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=27';
+import { workspaceStore, applyWorkspaceTheme } from './modules/supabase-client.js?v=26';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=38';
+import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=28';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
 function initLiveClock() {
@@ -59,8 +59,8 @@ async function bootstrap() {
   const savedTheme = localStorage.getItem('atelier_theme_mode') === 'light' ? 'light' : 'dark';
   document.documentElement.dataset.theme = savedTheme;
 
-  // Load canonical portfolio content & 3D workspace layout from Supabase
-  const { content, sceneLayout } = await workspaceStore.load();
+  // Load canonical portfolio content, 3D workspace layout & approved peer reviews from Supabase
+  const { content, sceneLayout, peerReviews } = await workspaceStore.load();
   applyWorkspaceTheme(sceneLayout, content);
 
   const landingEl = document.getElementById('atelier-landing');
@@ -108,6 +108,7 @@ async function bootstrap() {
 
   const panels = initChromaPanels({
     portfolioData: content,
+    peerReviews,
     leftPanelEl,
     rightPanelEl,
     bookBarEl,
@@ -138,6 +139,8 @@ async function bootstrap() {
     onClipboardFlip: (exp, idx, total, instant) => atelier?.setClipboardPage(exp, idx, total, instant),
     onSwapCard: () => atelier?.swapIdentityCard(),
     onCreativeSlide: (idx) => atelier?.setCreativeSlide(idx),
+    onPeerReviewSelect: (rev, idx, total, instant) => atelier?.setPeerReviewNote?.(rev, idx, total, instant),
+    onSubmitPeerReview: (payload) => workspaceStore.submitPeerReview(payload),
     onGaeoMood: (mood) => atelier?.setGaeoMood?.(mood)
   });
 
@@ -195,15 +198,24 @@ async function bootstrap() {
     }
   });
 
+  // Populate initial 3D Peer Reviews sticky note with top approved endorsement
+  if (peerReviews?.length) {
+    atelier?.setPeerReviewNote?.(peerReviews[0], 0, peerReviews.length, true);
+  }
+
   // Live Supabase Realtime + Cross-Tab Studio Sync
   workspaceStore.connectRealtime();
-  workspaceStore.subscribe(({ content: nextContent, sceneLayout: nextLayout }) => {
+  workspaceStore.subscribe(({ content: nextContent, sceneLayout: nextLayout, peerReviews: nextReviews }, ev) => {
     applyWorkspaceTheme(nextLayout, nextContent);
     syncOrbEmail(nextContent);
     if (summaryContentEl) summaryContentEl.innerHTML = renderLightweightSummary(nextContent);
     panels?.updateData(nextContent);
+    panels?.updatePeerReviews?.(nextReviews);
     atelier?.updatePortfolioData(nextContent);
     atelier?.applySceneLayout(nextLayout);
+    if (ev?.type === 'PEER_REVIEWS_UPDATED' || ev?.type === 'REMOTE_SYNC') {
+      atelier?.setPeerReviewNote?.(nextReviews?.[0] || null, 0, nextReviews?.length || 0, true);
+    }
   });
 
   const enter3DAtelier = () => {

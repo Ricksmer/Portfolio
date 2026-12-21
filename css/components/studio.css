@@ -1083,3 +1083,94 @@
 .model-cam-bar {
   z-index: 10;
 }
+
+/* Peer Reviews Moderation Badges & Controls in Studio Editor */
+.rail-btn {
+  position: relative;
+}
+.rail-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #f59e0b;
+  color: #0b0d14;
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.dt-rev-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(246, 211, 139, 0.14);
+  border: 1px solid rgba(246, 211, 139, 0.35);
+  color: #f6d38b;
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: 0.72rem;
+  border-radius: 50%;
+}
+.st-rev-pill {
+  padding: 2px 7px;
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  flex-shrink: 0;
+}
+.st-rev-pill--pending {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fcd34d;
+}
+.st-rev-pill--approved {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+}
+.st-rev-pill--rejected {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+.st-mod-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(18, 22, 32, 0.85);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.st-mod-btn--approve:hover,
+.st-mod-btn--approve.is-current {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+.st-mod-btn--pending:hover,
+.st-mod-btn--pending.is-current {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: #fbbf24;
+  color: #fde68a;
+}
+.st-mod-btn--reject:hover,
+.st-mod-btn--reject.is-current {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: #f87171;
+  color: #fecaca;
+}

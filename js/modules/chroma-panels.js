@@ -8,11 +8,12 @@
  */
 
 import { PORTFOLIO_DATA } from '../data/portfolioData.js';
-import { createGaeoSession, GAEO_QUICK_PROMPTS } from './gaeo-assistant.js?v=2';
+import { createGaeoSession, GAEO_QUICK_PROMPTS } from './gaeo-assistant.js?v=3';
 
 export const SECTION_ACCENTS = {
   monograph: '#e6dfd5',
   about: '#93c5fd',
+  reviews: '#f6d38b',
   projects: '#818cf8',
   achievements: '#e6c78b',
   certifications: '#6ee7b7',
@@ -682,6 +683,7 @@ function renderDetailPage(type, id, data) {
 
 export function initChromaPanels({
   portfolioData = PORTFOLIO_DATA,
+  peerReviews = [],
   syncHash = true,
   leftPanelEl,
   rightPanelEl,
@@ -700,6 +702,8 @@ export function initChromaPanels({
   onClipboardFlip,
   onSwapCard,
   onCreativeSlide,
+  onPeerReviewSelect,
+  onSubmitPeerReview,
   onGaeoMood
 }) {
   const leftContentEl = leftPanelEl?.querySelector('#atelier-focus-left-content');
@@ -722,6 +726,9 @@ export function initChromaPanels({
   const detailBackBtn = detailOverlayEl?.querySelector('#chroma-back-btn');
 
   let liveData = portfolioData || PORTFOLIO_DATA;
+  let livePeerReviews = Array.isArray(peerReviews) ? peerReviews : [];
+  let peerReviewIdx = 0;
+  let reviewFormOpen = false;
   let bookSpreads = getBookSpreads(liveData);
   let creativeItems = liveData.creativeShowcase || [];
   let activeRoom = null;
@@ -734,6 +741,295 @@ export function initChromaPanels({
   // Ephemeral per-tab GAEO session (never persisted or shared across users)
   const gaeoSession = createGaeoSession();
   let gaeoReplyTimer = null;
+
+  const getInitials = (name = '') => String(name || 'PR')
+    .split(/\s+/)
+    .map((w) => w[0] || '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase() || 'PR';
+
+  const mountPeerReviewsPanel = (container) => {
+    if (!container) return;
+    container.innerHTML = '';
+
+    const shell = document.createElement('div');
+    shell.className = 'reviews-panel-shell';
+
+    // Header + Mode Toggle ("+ Leave a Review" <-> "Browse Reviews")
+    const head = document.createElement('div');
+    head.className = 'reviews-panel-head';
+
+    const titleWrap = document.createElement('div');
+    const kicker = document.createElement('div');
+    kicker.className = 'focus-kicker';
+    kicker.textContent = liveData?.sectionsMeta?.reviews?.kicker || 'STICKY NOTES · ENDORSEMENTS';
+    const title = document.createElement('h2');
+    title.className = 'focus-title';
+    title.style.marginBottom = '2px';
+    title.textContent = liveData?.sectionsMeta?.reviews?.title || 'Peer Reviews';
+    titleWrap.append(kicker, title);
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'reviews-toggle-btn';
+    toggleBtn.textContent = reviewFormOpen ? '← View Notes' : '+ Add Review';
+    toggleBtn.addEventListener('click', () => {
+      reviewFormOpen = !reviewFormOpen;
+      mountPeerReviewsPanel(container);
+    });
+
+    head.append(titleWrap, toggleBtn);
+    shell.appendChild(head);
+
+    if (reviewFormOpen) {
+      // Submission Form View (Submits directly to Supabase as status='pending' for Ricksmer's approval)
+      const noteBanner = document.createElement('p');
+      noteBanner.className = 'reviews-sub-note';
+      noteBanner.textContent = 'Share your experience working or collaborating with Ricksmer. Submissions are reviewed by Ricksmer before appearing on the desk.';
+      shell.appendChild(noteBanner);
+
+      const form = document.createElement('form');
+      form.className = 'reviews-form';
+      form.setAttribute('autocomplete', 'off');
+
+      // Profile Picture Uploader Row
+      let selectedAvatarFile = null;
+      const avatarRow = document.createElement('div');
+      avatarRow.className = 'reviews-avatar-row';
+
+      const avatarPreview = document.createElement('div');
+      avatarPreview.className = 'reviews-avatar-preview';
+      avatarPreview.textContent = 'PR';
+
+      const avatarControls = document.createElement('div');
+      avatarControls.className = 'reviews-avatar-controls';
+
+      const fileLabel = document.createElement('label');
+      fileLabel.className = 'reviews-upload-btn';
+      fileLabel.textContent = 'Upload Profile Photo';
+
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = 'image/jpeg,image/png,image/webp';
+      fileInput.hidden = true;
+      fileLabel.appendChild(fileInput);
+
+      const fileHint = document.createElement('span');
+      fileHint.className = 'reviews-upload-hint';
+      fileHint.textContent = 'Optional · JPG, PNG or WebP (auto-cropped square)';
+
+      avatarControls.append(fileLabel, fileHint);
+      avatarRow.append(avatarPreview, avatarControls);
+      form.appendChild(avatarRow);
+
+      fileInput.addEventListener('change', () => {
+        const f = fileInput.files?.[0];
+        if (!f) return;
+        selectedAvatarFile = f;
+        fileHint.textContent = f.name.slice(0, 32);
+        const reader = new FileReader();
+        reader.onload = () => {
+          avatarPreview.innerHTML = '';
+          const img = document.createElement('img');
+          img.src = reader.result;
+          img.alt = '';
+          avatarPreview.appendChild(img);
+        };
+        reader.readAsDataURL(f);
+      });
+
+      const makeField = (labelText, placeholder, maxLen, required = false, isTextarea = false) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'reviews-field';
+        const lbl = document.createElement('label');
+        lbl.textContent = labelText;
+        const el = document.createElement(isTextarea ? 'textarea' : 'input');
+        if (!isTextarea) el.type = 'text';
+        el.className = isTextarea ? 'reviews-textarea' : 'reviews-input';
+        el.placeholder = placeholder;
+        el.maxLength = maxLen;
+        if (required) el.required = true;
+        wrap.append(lbl, el);
+        return { wrap, el };
+      };
+
+      const fName = makeField('Your Name *', 'e.g., Alex Santos', 80, true);
+      const fPos = makeField('Position / Role *', 'e.g., Lead Developer · Teammate', 120, true);
+      const fOrg = makeField('Organization / Affiliation *', 'e.g., GDGoC CIT-U · CIT-University', 120, true);
+      const fText = makeField('Review / Experience *', 'What was it like working or collaborating with Ricksmer?', 480, true, true);
+
+      const counter = document.createElement('div');
+      counter.className = 'reviews-char-count';
+      counter.textContent = '0 / 480';
+      fText.wrap.appendChild(counter);
+      fText.el.addEventListener('input', () => {
+        counter.textContent = `${fText.el.value.length} / 480`;
+      });
+      fName.el.addEventListener('input', () => {
+        if (!selectedAvatarFile) avatarPreview.textContent = getInitials(fName.el.value);
+      });
+
+      const gridRow = document.createElement('div');
+      gridRow.className = 'reviews-form-grid';
+      gridRow.append(fPos.wrap, fOrg.wrap);
+
+      const statusBox = document.createElement('div');
+      statusBox.className = 'reviews-form-status';
+      statusBox.hidden = true;
+
+      const submitBtn = document.createElement('button');
+      submitBtn.type = 'submit';
+      submitBtn.className = 'reviews-submit-btn';
+      submitBtn.textContent = 'Submit Review for Approval';
+
+      form.append(fName.wrap, gridRow, fText.wrap, statusBox, submitBtn);
+      shell.appendChild(form);
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!onSubmitPeerReview) return;
+        statusBox.hidden = true;
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Submitting…';
+        try {
+          await onSubmitPeerReview({
+            reviewer_name: fName.el.value,
+            position: fPos.el.value,
+            organization: fOrg.el.value,
+            review_text: fText.el.value,
+            avatarFile: selectedAvatarFile
+          });
+          statusBox.hidden = false;
+          statusBox.className = 'reviews-form-status is-success';
+          statusBox.textContent = 'Submitted! Your note is now in Ricksmer’s moderation queue and will appear on the desk once approved.';
+          form.reset();
+          selectedAvatarFile = null;
+          avatarPreview.innerHTML = 'PR';
+          fileHint.textContent = 'Optional · JPG, PNG or WebP (auto-cropped square)';
+          counter.textContent = '0 / 480';
+        } catch (err) {
+          statusBox.hidden = false;
+          statusBox.className = 'reviews-form-status is-error';
+          statusBox.textContent = err?.message || 'Could not submit review right now. Please try again.';
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Submit Review for Approval';
+        }
+      });
+    } else {
+      // Browse Approved Peer Reviews View
+      if (!livePeerReviews.length) {
+        const empty = document.createElement('div');
+        empty.className = 'reviews-empty-card';
+        const emptyTitle = document.createElement('h3');
+        emptyTitle.textContent = 'No approved notes on the pad yet';
+        const emptyDesc = document.createElement('p');
+        emptyDesc.textContent = 'Worked with Ricksmer on a project, hackathon, or creative team? Drop a sticky note — once Ricksmer approves it in Studio Edit Mode, it will appear right here and on the 3D desk.';
+        const emptyCta = document.createElement('button');
+        emptyCta.type = 'button';
+        emptyCta.className = 'reviews-submit-btn';
+        emptyCta.textContent = '+ Be the First to Leave a Review';
+        emptyCta.addEventListener('click', () => {
+          reviewFormOpen = true;
+          mountPeerReviewsPanel(container);
+        });
+        empty.append(emptyTitle, emptyDesc, emptyCta);
+        shell.appendChild(empty);
+      } else {
+        if (peerReviewIdx >= livePeerReviews.length) peerReviewIdx = 0;
+
+        if (livePeerReviews.length > 1) {
+          const navRow = document.createElement('div');
+          navRow.className = 'reviews-nav-row';
+          const countLbl = document.createElement('span');
+          countLbl.className = 'reviews-count-lbl';
+          countLbl.textContent = `${livePeerReviews.length} VERIFIED NOTES · CLICK ANY NOTE TO PEEL`;
+
+          const btnGroup = document.createElement('div');
+          btnGroup.className = 'reviews-nav-btns';
+          const prevBtn = document.createElement('button');
+          prevBtn.type = 'button';
+          prevBtn.className = 'icon-circle-btn icon-circle-btn--sm';
+          prevBtn.setAttribute('aria-label', 'Previous review');
+          prevBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M15 18l-6-6 6-6"/></svg>';
+          const nextBtn = document.createElement('button');
+          nextBtn.type = 'button';
+          nextBtn.className = 'icon-circle-btn icon-circle-btn--sm';
+          nextBtn.setAttribute('aria-label', 'Next review');
+          nextBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18l6-6-6-6"/></svg>';
+
+          prevBtn.addEventListener('click', () => {
+            peerReviewIdx = (peerReviewIdx - 1 + livePeerReviews.length) % livePeerReviews.length;
+            onPeerReviewSelect?.(livePeerReviews[peerReviewIdx], peerReviewIdx, livePeerReviews.length, false);
+            mountPeerReviewsPanel(container);
+          });
+          nextBtn.addEventListener('click', () => {
+            peerReviewIdx = (peerReviewIdx + 1) % livePeerReviews.length;
+            onPeerReviewSelect?.(livePeerReviews[peerReviewIdx], peerReviewIdx, livePeerReviews.length, false);
+            mountPeerReviewsPanel(container);
+          });
+
+          btnGroup.append(prevBtn, nextBtn);
+          navRow.append(countLbl, btnGroup);
+          shell.appendChild(navRow);
+        }
+
+        const listEl = document.createElement('div');
+        listEl.className = 'reviews-list';
+
+        livePeerReviews.forEach((rev, i) => {
+          const card = document.createElement('article');
+          card.className = `review-note-card${i === peerReviewIdx ? ' is-selected' : ''}`;
+
+          const top = document.createElement('div');
+          top.className = 'review-card-top';
+
+          const av = document.createElement('div');
+          av.className = 'review-card-avatar';
+          if (rev.avatar_url) {
+            const img = document.createElement('img');
+            img.src = rev.avatar_url;
+            img.alt = '';
+            img.loading = 'lazy';
+            img.onerror = () => { av.textContent = getInitials(rev.reviewer_name); };
+            av.appendChild(img);
+          } else {
+            av.textContent = getInitials(rev.reviewer_name);
+          }
+
+          const meta = document.createElement('div');
+          meta.className = 'review-card-meta';
+          const nameEl = document.createElement('div');
+          nameEl.className = 'review-card-name';
+          nameEl.textContent = rev.reviewer_name || 'Peer Reviewer';
+          const subEl = document.createElement('div');
+          subEl.className = 'review-card-sub';
+          subEl.textContent = [rev.position, rev.organization].filter(Boolean).join(' · ') || 'Collaborator';
+          meta.append(nameEl, subEl);
+
+          top.append(av, meta);
+
+          const quoteEl = document.createElement('p');
+          quoteEl.className = 'review-card-quote';
+          quoteEl.textContent = `“${rev.review_text || ''}”`;
+
+          card.append(top, quoteEl);
+          card.addEventListener('click', () => {
+            peerReviewIdx = i;
+            onPeerReviewSelect?.(rev, i, livePeerReviews.length, false);
+            listEl.querySelectorAll('.review-note-card').forEach((c, idx) => c.classList.toggle('is-selected', idx === i));
+          });
+
+          listEl.appendChild(card);
+        });
+
+        shell.appendChild(listEl);
+      }
+    }
+
+    container.appendChild(shell);
+  };
 
   const mountGaeoChatPanel = (container) => {
     if (!container) return;
@@ -929,7 +1225,9 @@ export function initChromaPanels({
     activeRoom = roomId;
     applySectionAccent(roomId, liveData);
     leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack');
-    rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack');
+    rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack', 'is-gaeo-chat', 'is-reviews-panel');
+    leftPanelEl?.setAttribute('aria-hidden', 'true');
+    rightPanelEl?.setAttribute('aria-hidden', 'true');
     bookBarEl?.classList.remove('is-open');
     penPanelEl?.classList.remove('is-open');
     globalBackBtn?.classList.add('is-visible');
@@ -997,12 +1295,23 @@ export function initChromaPanels({
         rightContentEl.scrollTop = 0;
       }
       rightPanelEl?.classList.add('is-open', 'is-wide-single');
+    } else if (roomId === 'reviews') {
+      reviewFormOpen = false;
+      if (peerReviewIdx >= livePeerReviews.length) peerReviewIdx = 0;
+      if (rightContentEl) {
+        mountPeerReviewsPanel(rightContentEl);
+      }
+      rightPanelEl?.classList.add('is-open', 'is-wide-single', 'is-reviews-panel');
+      onPeerReviewSelect?.(livePeerReviews[peerReviewIdx] || null, peerReviewIdx, livePeerReviews.length, true);
     } else if (roomId === 'gaeo') {
       if (rightContentEl) {
         mountGaeoChatPanel(rightContentEl);
       }
       rightPanelEl?.classList.add('is-open', 'is-wide-single', 'is-gaeo-chat');
     }
+
+    if (leftPanelEl?.classList.contains('is-open')) leftPanelEl.setAttribute('aria-hidden', 'false');
+    if (rightPanelEl?.classList.contains('is-open')) rightPanelEl.setAttribute('aria-hidden', 'false');
 
     if (pushHash && syncHash && roomId !== 'gaeo') {
       const target = `#${roomId}`;
@@ -1019,7 +1328,9 @@ export function initChromaPanels({
       gaeoReplyTimer = null;
     }
     leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack');
-    rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack', 'is-gaeo-chat');
+    rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack', 'is-gaeo-chat', 'is-reviews-panel');
+    leftPanelEl?.setAttribute('aria-hidden', 'true');
+    rightPanelEl?.setAttribute('aria-hidden', 'true');
     bookBarEl?.classList.remove('is-open');
     penPanelEl?.classList.remove('is-open');
     globalBackBtn?.classList.remove('is-visible');
@@ -1199,8 +1510,17 @@ export function initChromaPanels({
     if (activeDetail) openDetail(activeDetail.type, activeDetail.id, false);
   };
 
+  const updatePeerReviews = (nextReviews) => {
+    livePeerReviews = Array.isArray(nextReviews) ? nextReviews : [];
+    if (peerReviewIdx >= livePeerReviews.length) peerReviewIdx = 0;
+    if (activeRoom === 'reviews' && !reviewFormOpen && rightContentEl) {
+      mountPeerReviewsPanel(rightContentEl);
+      onPeerReviewSelect?.(livePeerReviews[peerReviewIdx] || null, peerReviewIdx, livePeerReviews.length, true);
+    }
+  };
+
   return {
-    openFocus, closeFocus, openDetail, closeDetail, syncFromHash, updateData,
+    openFocus, closeFocus, openDetail, closeDetail, syncFromHash, updateData, updatePeerReviews,
     refreshIdentityCard: (idx) => {
       identityCardIdx = idx;
       if (activeRoom === 'about' && rightContentEl) {

@@ -11,9 +11,9 @@ import {
   signOutAdmin,
   changeAdminPassword,
   createDefaultSceneLayout
-} from './modules/supabase-client.js?v=25';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=26';
-import { initChromaPanels } from './modules/chroma-panels.js?v=25';
+} from './modules/supabase-client.js?v=26';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=38';
+import { initChromaPanels } from './modules/chroma-panels.js?v=28';
 
 // ============================================================================
 // Crisp Minimal SVG Icons
@@ -45,7 +45,10 @@ const ICO = {
   cert: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="13" rx="2"/><circle cx="12" cy="10.5" r="2.5"/><path d="M10.5 13v7l1.5-1 1.5 1v-7"/></svg>',
   palette: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="12" cy="15" r="1"/></svg>',
   window: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="1"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="4" y1="12" x2="20" y2="12"/></svg>',
-  film: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/></svg>'
+  film: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/></svg>',
+  sticky: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>',
+  check: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>',
+  close: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
 };
 
 const ROOM_ICONS = {
@@ -56,6 +59,7 @@ const ROOM_ICONS = {
   experience: ICO.clipboard,
   creative: ICO.pen,
   about: ICO.user,
+  reviews: ICO.sticky,
   stack: ICO.layers,
   contact: ICO.mail,
   coffee: ICO.coffee
@@ -64,6 +68,7 @@ const ROOM_ICONS = {
 const ROOM_TO_DETAILS_TAB = {
   monograph: 'identity',
   about: 'identity',
+  reviews: 'reviews',
   projects: 'projects',
   achievements: 'achievements',
   certifications: 'certifications',
@@ -80,6 +85,7 @@ const DETAILS_TABS = [
   { id: 'achievements', label: 'Honors & Awards', icon: ICO.award },
   { id: 'certifications', label: 'Certifications', icon: ICO.cert },
   { id: 'experience', label: 'Experience', icon: ICO.clipboard },
+  { id: 'reviews', label: 'Peer Reviews (Moderation)', icon: ICO.sticky },
   { id: 'creative', label: 'Creative Works', icon: ICO.pen },
   { id: 'stack', label: 'Tech Stack', icon: ICO.layers },
   { id: 'identity', label: 'Identity & Contact', icon: ICO.user },
@@ -451,8 +457,21 @@ async function mountStudioShell() {
   let activeMode = 'render';
   let activeDetailsTab = 'assets';
   let activeAssetFilter = 'all';
+  let activeReviewFilter = 'pending';
+  let adminPeerReviews = [];
   let selectedModelRoom = 'projects';
   let autoSaveTimer = null;
+
+  const refreshAdminPeerReviews = async () => {
+    try {
+      adminPeerReviews = await workspaceStore.loadAllPeerReviewsAdmin();
+      renderDetailsRail();
+      if (activeMode === 'details' && activeDetailsTab === 'reviews') renderDetailsStage();
+    } catch (err) {
+      console.warn('[Studio] Could not load peer reviews:', err);
+    }
+  };
+  await refreshAdminPeerReviews();
 
   let renderScene = null;
   let renderPanels = null;
@@ -494,10 +513,17 @@ async function mountStudioShell() {
   };
 
   // Subscribe to remote / realtime updates
-  workspaceStore.subscribe(({ content, sceneLayout }, ev) => {
+  workspaceStore.subscribe(async ({ content, sceneLayout, peerReviews }, ev) => {
+    if (ev.type === 'PEER_REVIEWS_UPDATED') {
+      renderPanels?.updatePeerReviews?.(peerReviews);
+      renderScene?.setPeerReviewNote?.(peerReviews?.[0] || null, 0, peerReviews?.length || 0, true);
+      await refreshAdminPeerReviews();
+      return;
+    }
     if (ev.type === 'REALTIME_WORKSPACE' || ev.type === 'REMOTE_SYNC' || ev.type === 'ASSETS_UPDATED') {
       applyWorkspaceTheme(sceneLayout, content);
       renderPanels?.updateData(content);
+      renderPanels?.updatePeerReviews?.(peerReviews);
       renderScene?.updatePortfolioData(content);
       renderScene?.applySceneLayout(sceneLayout);
       modelScene?.updatePortfolioData(content);
@@ -522,6 +548,7 @@ async function mountStudioShell() {
 
     renderPanels = initChromaPanels({
       portfolioData: workspaceStore.content,
+      peerReviews: workspaceStore.peerReviews,
       syncHash: false,
       leftPanelEl,
       rightPanelEl,
@@ -538,7 +565,13 @@ async function mountStudioShell() {
       onBookFlip: (l, r, d, instant) => renderScene?.setBookSpread(l, r, d, instant),
       onClipboardFlip: (e, idx, total, instant) => renderScene?.setClipboardPage(e, idx, total, instant),
       onSwapCard: () => renderScene?.swapIdentityCard(),
-      onCreativeSlide: (idx) => renderScene?.setCreativeSlide(idx)
+      onCreativeSlide: (idx) => renderScene?.setCreativeSlide(idx),
+      onPeerReviewSelect: (rev, idx, total, instant) => renderScene?.setPeerReviewNote?.(rev, idx, total, instant),
+      onSubmitPeerReview: async (payload) => {
+        await workspaceStore.submitPeerReview(payload);
+        await refreshAdminPeerReviews();
+      },
+      onGaeoMood: (m) => renderScene?.setGaeoMood?.(m)
     });
 
     renderScene = initAtelierScene({
@@ -557,6 +590,9 @@ async function mountStudioShell() {
         try { localStorage.setItem('atelier_theme_mode', nextTheme); } catch {}
       }
     });
+    if (workspaceStore.peerReviews?.length) {
+      renderScene?.setPeerReviewNote?.(workspaceStore.peerReviews[0], 0, workspaceStore.peerReviews.length, true);
+    }
   }
 
   // ==========================================================================
@@ -1051,9 +1087,11 @@ async function mountStudioShell() {
     if (!rail) return;
     const tabs = activePortfolio === 'art' ? ART_DETAILS_TABS : DETAILS_TABS;
     if (!tabs.some((t) => t.id === activeDetailsTab)) activeDetailsTab = tabs[1]?.id || tabs[0].id;
+    const pendingCount = adminPeerReviews.filter((r) => r.status === 'pending').length;
     rail.innerHTML = tabs.map((t) => `
       <button type="button" class="rail-btn ${activeDetailsTab === t.id ? 'is-active' : ''}" data-dt-tab="${t.id}" title="${esc(t.label)}" aria-label="${esc(t.label)}">
         ${t.icon}
+        ${t.id === 'reviews' && pendingCount > 0 ? `<span class="rail-badge">${pendingCount}</span>` : ''}
       </button>
     `).join('');
   }
@@ -1064,6 +1102,7 @@ async function mountStudioShell() {
     achievements: null,
     certifications: null,
     experience: null,
+    reviews: null,
     creative: null,
     stack: null,
     'art-pubmats': null,
@@ -1763,6 +1802,191 @@ async function mountStudioShell() {
         });
         bindAiButtons(stage, () => cr);
       });
+      return;
+    }
+
+    // 5B. PEER REVIEWS MODERATION (Pending -> Approve / Reject / Edit / Add Directly)
+    if (activeDetailsTab === 'reviews') {
+      const counts = {
+        pending: adminPeerReviews.filter((r) => r.status === 'pending').length,
+        approved: adminPeerReviews.filter((r) => r.status === 'approved').length,
+        rejected: adminPeerReviews.filter((r) => r.status === 'rejected').length,
+        all: adminPeerReviews.length
+      };
+      const filtered = activeReviewFilter === 'all'
+        ? adminPeerReviews
+        : adminPeerReviews.filter((r) => r.status === activeReviewFilter);
+
+      let selRev = filtered.find((r) => r.id === selectedByTab.reviews) || filtered[0] || null;
+      selectedByTab.reviews = selRev?.id || null;
+
+      const filterSub = `
+        <div class="dt-filter-row">
+          ${[
+            ['pending', `Pending (${counts.pending})`],
+            ['approved', `Approved (${counts.approved})`],
+            ['rejected', `Rejected (${counts.rejected})`],
+            ['all', `All (${counts.all})`]
+          ].map(([k, lbl]) => `
+            <button type="button" class="dt-chip ${activeReviewFilter === k ? 'is-active' : ''}" data-rev-filter="${k}">${lbl}</button>
+          `).join('')}
+        </div>
+      `;
+
+      stage.innerHTML = renderSideShell({
+        icon: ICO.sticky,
+        title: 'Peer Reviews',
+        count: counts.all,
+        subHtml: filterSub,
+        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-admin-rev-btn" title="Add Approved Peer Review">${ICO.plus}</button>`,
+        itemsHtml: filtered.length ? filtered.map((r) => `
+          <button type="button" class="dt-side-item ${selRev?.id === r.id ? 'is-selected' : ''}" data-pick-rev="${esc(r.id)}">
+            ${r.avatar_url
+              ? `<img class="dt-side-thumb" style="border-radius:50%;object-fit:cover;" src="${esc(r.avatar_url)}" alt="" />`
+              : `<div class="dt-side-thumb dt-rev-initials">${esc((r.reviewer_name || 'PR').slice(0, 2).toUpperCase())}</div>`}
+            <div class="dt-side-meta">
+              <span class="dt-side-name">${esc(r.reviewer_name || 'Anonymous')}</span>
+              <span class="dt-side-kicker">${esc([r.position, r.organization].filter(Boolean).join(' · ') || 'Peer')}</span>
+            </div>
+            <span class="st-rev-pill st-rev-pill--${esc(r.status)}">${esc(r.status)}</span>
+          </button>
+        `).join('') : `<div class="dt-empty" style="padding:28px 12px;">${ICO.sticky}<span>No ${activeReviewFilter} reviews</span></div>`,
+        detailHtml: selRev ? `
+          <div class="dt-head">
+            <div class="dt-head-title">
+              <span>${esc(selRev.reviewer_name || 'Peer Review')}</span>
+              <span class="st-rev-pill st-rev-pill--${esc(selRev.status)}">${esc(selRev.status)}</span>
+            </div>
+            <div class="dt-head-actions">
+              <button type="button" class="st-mod-btn st-mod-btn--approve ${selRev.status === 'approved' ? 'is-current' : ''}" data-rev-status="approved" title="Approve & Publish to 3D Desk">${ICO.check}<span>Approve</span></button>
+              <button type="button" class="st-mod-btn st-mod-btn--pending ${selRev.status === 'pending' ? 'is-current' : ''}" data-rev-status="pending" title="Move back to Pending">Pending</button>
+              <button type="button" class="st-mod-btn st-mod-btn--reject ${selRev.status === 'rejected' ? 'is-current' : ''}" data-rev-status="rejected" title="Reject / Hide from Desk">${ICO.close}<span>Reject</span></button>
+              <button type="button" class="st-icon-btn st-icon-btn--danger" id="del-rev-btn" title="Delete Permanently">${ICO.trash}</button>
+            </div>
+          </div>
+
+          <div class="dt-cover-row">
+            ${selRev.avatar_url
+              ? `<img class="dt-mini-thumb" style="border-radius:50%;object-fit:cover;" src="${esc(selRev.avatar_url)}" alt="" />`
+              : `<div class="dt-mini-thumb dt-rev-initials" style="border-radius:50%;">${esc((selRev.reviewer_name || 'PR').slice(0, 2).toUpperCase())}</div>`}
+            <input class="st-input" id="rev-f-avatar" value="${esc(selRev.avatar_url || '')}" placeholder="Profile Picture URL (or upload)" />
+            <label class="st-icon-btn" title="Upload Profile Photo" style="cursor:pointer;">
+              ${ICO.upload}
+              <input type="file" id="rev-upload-avatar" accept="image/jpeg,image/png,image/webp" hidden />
+            </label>
+          </div>
+
+          <div class="dt-grid-3">
+            <div class="st-field"><label>Reviewer Name</label><input class="st-input" id="rev-f-name" value="${esc(selRev.reviewer_name || '')}" /></div>
+            <div class="st-field"><label>Position / Role</label><input class="st-input" id="rev-f-pos" value="${esc(selRev.position || '')}" /></div>
+            <div class="st-field"><label>Organization / Affiliation</label><input class="st-input" id="rev-f-org" value="${esc(selRev.organization || '')}" /></div>
+          </div>
+
+          <div class="dt-grid-2">
+            <div class="st-field"><label>Display Order (lower = shown first)</label><input class="st-input" type="number" id="rev-f-order" value="${Number(selRev.featured_order || 0)}" /></div>
+            <div class="st-field"><label>Submitted At</label><input class="st-input" value="${esc(selRev.created_at ? new Date(selRev.created_at).toLocaleString() : '')}" disabled /></div>
+          </div>
+
+          <div class="st-field">
+            <label>Review / Experience</label>
+            <textarea class="st-textarea" id="rev-f-text" style="min-height:130px;">${esc(selRev.review_text || '')}</textarea>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;">
+            <button type="button" class="studio-primary-btn" id="save-rev-btn" style="width:auto;padding:10px 20px;">Save Review Changes</button>
+          </div>
+        ` : `<div class="dt-empty">${ICO.sticky}<span>Select a submission or click + to add a peer review</span></div>`
+      });
+
+      stage.querySelectorAll('[data-rev-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeReviewFilter = btn.dataset.revFilter;
+          renderDetailsStage();
+        });
+      });
+
+      stage.querySelectorAll('[data-pick-rev]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedByTab.reviews = btn.dataset.pickRev;
+          renderDetailsStage();
+        });
+      });
+
+      stage.querySelector('#add-admin-rev-btn')?.addEventListener('click', async () => {
+        try {
+          const created = await workspaceStore.addAdminPeerReview({
+            reviewer_name: 'New Peer Reviewer',
+            position: 'Teammate',
+            organization: 'GDGoC CIT-U',
+            review_text: 'Working with Ricksmer was seamless — sharp technical execution paired with strong visual direction.',
+            status: 'approved'
+          });
+          activeReviewFilter = 'approved';
+          selectedByTab.reviews = created.id;
+          await refreshAdminPeerReviews();
+          toast('Added approved peer review');
+        } catch (err) {
+          toast('Failed to add review: ' + err.message);
+        }
+      });
+
+      if (selRev) {
+        stage.querySelectorAll('[data-rev-status]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const nextStatus = btn.dataset.revStatus;
+            try {
+              await workspaceStore.moderatePeerReview(selRev.id, { status: nextStatus });
+              await refreshAdminPeerReviews();
+              toast(nextStatus === 'approved' ? 'Review approved & live on 3D desk!' : `Marked as ${nextStatus}`);
+            } catch (err) {
+              toast('Update failed: ' + err.message);
+            }
+          });
+        });
+
+        stage.querySelector('#rev-upload-avatar')?.addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            toast('Uploading avatar…');
+            const url = await workspaceStore.uploadPeerAvatar(file);
+            await workspaceStore.moderatePeerReview(selRev.id, { avatar_url: url });
+            await refreshAdminPeerReviews();
+            toast('Avatar updated');
+          } catch (err) {
+            toast('Avatar upload failed: ' + err.message);
+          }
+        });
+
+        stage.querySelector('#save-rev-btn')?.addEventListener('click', async () => {
+          try {
+            await workspaceStore.moderatePeerReview(selRev.id, {
+              reviewer_name: stage.querySelector('#rev-f-name')?.value.trim() || selRev.reviewer_name,
+              position: stage.querySelector('#rev-f-pos')?.value.trim() || '',
+              organization: stage.querySelector('#rev-f-org')?.value.trim() || '',
+              avatar_url: stage.querySelector('#rev-f-avatar')?.value.trim() || '',
+              featured_order: parseInt(stage.querySelector('#rev-f-order')?.value || '0', 10) || 0,
+              review_text: stage.querySelector('#rev-f-text')?.value.trim() || selRev.review_text
+            });
+            await refreshAdminPeerReviews();
+            toast('Peer review saved');
+          } catch (err) {
+            toast('Save failed: ' + err.message);
+          }
+        });
+
+        stage.querySelector('#del-rev-btn')?.addEventListener('click', async () => {
+          if (!confirm(`Delete peer review from "${selRev.reviewer_name}" permanently?`)) return;
+          try {
+            await workspaceStore.deletePeerReview(selRev.id);
+            selectedByTab.reviews = null;
+            await refreshAdminPeerReviews();
+            toast('Peer review deleted');
+          } catch (err) {
+            toast('Delete failed: ' + err.message);
+          }
+        });
+      }
       return;
     }
 

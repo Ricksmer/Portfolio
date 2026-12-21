@@ -54,7 +54,8 @@ export function createDefaultSceneLayout() {
       experience: { x: -2.48, y: 0.0, z: 0.3, rotY: 0.14, scale: 1.0, visible: true, label: 'Experience', accent: '#7dd3c8' },
       creative: { x: -1.62, y: 0.032, z: 0.34, rotY: 0.0, scale: 1.0, visible: true, label: 'Creative Works', accent: '#c4b5fd' },
       about: { x: 1.96, y: 0.0, z: 0.42, rotY: -0.14, scale: 1.0, visible: true, label: 'Identity', accent: '#93c5fd' },
-      stack: { x: 0.0, y: -0.44, z: 1.42, rotY: 0.0, scale: 1.0, visible: true, label: 'Tech Stack', accent: '#7dd3fc' },
+      reviews: { x: 1.88, y: 0.0, z: 1.56, rotY: -0.08, scale: 1.0, visible: true, label: 'Peer Reviews', accent: '#f6d38b' },
+      stack: { x: 0.0, y: -0.44, z: 1.66, rotY: 0.0, scale: 1.0, visible: true, label: 'Tech Stack', accent: '#7dd3fc' },
       contact: { x: 3.08, y: 0.0, z: 0.88, rotY: 0.0, scale: 1.0, visible: true, label: 'Contact', accent: '#f0abcb' },
       coffee: { x: -3.48, y: 0.0, z: -0.10, rotY: 0.0, scale: 1.0, visible: true, label: 'Buy Me a Coffee', accent: '#d6a77a' }
     },
@@ -84,6 +85,7 @@ export function createDefaultContent() {
   base.sectionsMeta = {
     monograph: { title: 'Portfolio Book', kicker: 'ARCHIVUM', accent: '#e6dfd5', visible: true },
     about: { title: 'Identity', kicker: 'IDENTITY CARDS', accent: '#93c5fd', visible: true },
+    reviews: { title: 'Peer Reviews', kicker: 'STICKY NOTES · ENDORSEMENTS', accent: '#f6d38b', visible: true },
     projects: { title: 'Selected Works', kicker: 'STUDIO LAPTOP', accent: '#818cf8', visible: true },
     achievements: { title: 'Honors & Awards', kicker: 'PLAQUE & GALLERY FRAME', accent: '#e6c78b', visible: true },
     certifications: { title: 'Certifications', kicker: 'CERTIFICATE STAND', accent: '#6ee7b7', visible: true },
@@ -197,6 +199,7 @@ class WorkspaceStore {
     this.content = createDefaultContent();
     this.sceneLayout = createDefaultSceneLayout();
     this.assets = [];
+    this.peerReviews = [];
     this.updatedAt = null;
     this.listeners = new Set();
     this.realtimeChannel = null;
@@ -208,6 +211,7 @@ class WorkspaceStore {
           this.content = deepMergeDefaults(createDefaultContent(), ev.data.content);
           this.sceneLayout = deepMergeDefaults(createDefaultSceneLayout(), ev.data.sceneLayout);
           if (Array.isArray(ev.data.assets)) this.assets = ev.data.assets;
+          if (Array.isArray(ev.data.peerReviews)) this.peerReviews = ev.data.peerReviews;
           this.updatedAt = ev.data.updatedAt || new Date().toISOString();
           this.notify({ type: 'REMOTE_SYNC' });
         }
@@ -227,6 +231,7 @@ class WorkspaceStore {
           content: this.content,
           sceneLayout: this.sceneLayout,
           assets: this.assets,
+          peerReviews: this.peerReviews,
           updatedAt: this.updatedAt
         }, event);
       } catch (err) {
@@ -238,9 +243,10 @@ class WorkspaceStore {
   async load() {
     try {
       const sb = getSupabase();
-      const [wsRes, assetRes] = await Promise.all([
+      const [wsRes, assetRes, revRes] = await Promise.all([
         sb.from('portfolio_workspace').select('content, scene_layout, updated_at').eq('id', 'main').maybeSingle(),
-        sb.from('portfolio_assets').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false })
+        sb.from('portfolio_assets').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
+        sb.from('peer_reviews').select('*').eq('status', 'approved').order('featured_order', { ascending: true }).order('created_at', { ascending: false })
       ]);
 
       if (wsRes.data) {
@@ -251,6 +257,9 @@ class WorkspaceStore {
       if (Array.isArray(assetRes.data)) {
         this.assets = assetRes.data;
       }
+      if (Array.isArray(revRes.data)) {
+        this.peerReviews = revRes.data;
+      }
       this.notify({ type: 'LOADED' });
     } catch (err) {
       console.warn('[WorkspaceStore] Falling back to bundled defaults:', err);
@@ -258,7 +267,8 @@ class WorkspaceStore {
     return {
       content: this.content,
       sceneLayout: this.sceneLayout,
-      assets: this.assets
+      assets: this.assets,
+      peerReviews: this.peerReviews
     };
   }
 
@@ -280,10 +290,159 @@ class WorkspaceStore {
         .on('postgres_changes', { event: '*', schema: 'public', table: 'portfolio_assets' }, async () => {
           await this.refreshAssets();
         })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'peer_reviews' }, async () => {
+          await this.refreshApprovedPeerReviews();
+        })
         .subscribe();
     } catch (err) {
       console.warn('[WorkspaceStore] Realtime unavailable:', err);
     }
+  }
+
+  async refreshApprovedPeerReviews() {
+    try {
+      const sb = getSupabase();
+      const { data, error } = await sb
+        .from('peer_reviews')
+        .select('*')
+        .eq('status', 'approved')
+        .order('featured_order', { ascending: true })
+        .order('created_at', { ascending: false });
+      if (!error && Array.isArray(data)) {
+        this.peerReviews = data;
+        this.notify({ type: 'PEER_REVIEWS_UPDATED' });
+      }
+    } catch (err) {
+      console.warn('[WorkspaceStore] Peer reviews refresh failed:', err);
+    }
+    return this.peerReviews;
+  }
+
+  async loadAllPeerReviewsAdmin() {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from('peer_reviews')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return data || [];
+  }
+
+  async uploadPeerAvatar(file) {
+    if (!file) return '';
+    if (!/^image\/(jpeg|jpg|png|webp|gif)$/i.test(file.type || '')) {
+      throw new Error('Please upload a JPG, PNG, or WebP image.');
+    }
+    // Center-crop & compress client-side to a crisp 240x240 JPEG avatar (< 40 KB)
+    const blob = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Could not read image file.'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file.'));
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 240;
+          canvas.height = 240;
+          const ctx = canvas.getContext('2d');
+          const side = Math.min(img.width, img.height);
+          const sx = (img.width - side) / 2;
+          const sy = (img.height - side) / 2;
+          ctx.drawImage(img, sx, sy, side, side, 0, 0, 240, 240);
+          canvas.toBlob((out) => (out ? resolve(out) : reject(new Error('Image compression failed.'))), 'image/jpeg', 0.86);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const sb = getSupabase();
+    const rand = Math.random().toString(36).slice(2, 8);
+    const storagePath = `peer-avatars/${Date.now()}-${rand}.jpg`;
+    const { error: upErr } = await sb.storage
+      .from(ASSETS_BUCKET)
+      .upload(storagePath, blob, { cacheControl: '3600', upsert: false, contentType: 'image/jpeg' });
+    if (upErr) throw upErr;
+
+    const { data: urlData } = sb.storage.from(ASSETS_BUCKET).getPublicUrl(storagePath);
+    return urlData?.publicUrl || '';
+  }
+
+  async submitPeerReview({ reviewer_name, organization = '', position = '', review_text, avatarFile = null, avatar_url = '' }) {
+    const cleanName = String(reviewer_name || '').trim().slice(0, 80);
+    const cleanOrg = String(organization || '').trim().slice(0, 120);
+    const cleanPos = String(position || '').trim().slice(0, 120);
+    const cleanText = String(review_text || '').trim().slice(0, 500);
+    if (!cleanName) throw new Error('Please enter your name.');
+    if (cleanText.length < 5) throw new Error('Please write at least a short review (5+ characters).');
+
+    let finalAvatar = String(avatar_url || '').trim().slice(0, 500);
+    if (avatarFile) {
+      finalAvatar = await this.uploadPeerAvatar(avatarFile);
+    }
+
+    const sb = getSupabase();
+    // Do NOT chain .select() here because anon RLS SELECT only allows status='approved'
+    const { error } = await sb.from('peer_reviews').insert([{
+      reviewer_name: cleanName,
+      organization: cleanOrg,
+      position: cleanPos,
+      avatar_url: finalAvatar,
+      review_text: cleanText,
+      status: 'pending'
+    }]);
+    if (error) throw error;
+    return true;
+  }
+
+  async moderatePeerReview(id, patch) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from('peer_reviews')
+      .update(patch)
+      .eq('id', id)
+      .select('*')
+      .single();
+    if (error) throw error;
+    await this.refreshApprovedPeerReviews();
+    if (syncChannel) {
+      syncChannel.postMessage({
+        type: 'WORKSPACE_SYNC',
+        content: this.content,
+        sceneLayout: this.sceneLayout,
+        assets: this.assets,
+        peerReviews: this.peerReviews,
+        updatedAt: new Date().toISOString()
+      });
+    }
+    return data;
+  }
+
+  async addAdminPeerReview({ reviewer_name, organization = '', position = '', review_text, avatar_url = '', status = 'approved' }) {
+    const sb = getSupabase();
+    const { data, error } = await sb
+      .from('peer_reviews')
+      .insert([{
+        reviewer_name: String(reviewer_name || 'Peer Reviewer').trim().slice(0, 80),
+        organization: String(organization || '').trim().slice(0, 120),
+        position: String(position || '').trim().slice(0, 120),
+        avatar_url: String(avatar_url || '').trim().slice(0, 500),
+        review_text: String(review_text || 'Great collaborator to work with.').trim().slice(0, 500),
+        status
+      }])
+      .select('*')
+      .single();
+    if (error) throw error;
+    await this.refreshApprovedPeerReviews();
+    return data;
+  }
+
+  async deletePeerReview(id) {
+    const sb = getSupabase();
+    const { error } = await sb.from('peer_reviews').delete().eq('id', id);
+    if (error) throw error;
+    await this.refreshApprovedPeerReviews();
+    return true;
   }
 
   async refreshAssets() {

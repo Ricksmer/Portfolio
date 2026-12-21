@@ -37,6 +37,16 @@ export const ATELIER_ROOMS = [
     pinOffset: [1.96, 0.5, -0.18]
   },
   {
+    id: 'reviews',
+    label: 'Peer Reviews',
+    objectName: 'Sticky Notes',
+    accent: '#f6d38b',
+    // Centered cleanly inside the left 60% viewport while the wide right Peer Reviews panel opens!
+    cameraPos: [2.36, 1.78, 2.86],
+    cameraTarget: [2.34, 0.22, 1.56],
+    pinOffset: [1.88, 0.56, 1.56]
+  },
+  {
     id: 'projects',
     label: 'Projects',
     objectName: 'Studio Laptop',
@@ -925,6 +935,179 @@ function createGaeoFaceCanvas(THREE, maxAniso) {
   return { texture: tex, render };
 }
 
+function createPeerReviewNoteCanvas(THREE, maxAniso) {
+  const c = document.createElement('canvas');
+  c.width = 768;
+  c.height = 768;
+  const ctx = c.getContext('2d');
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+
+  const draw = (review = null, idx = 0, total = 0) => {
+    // Warm architectural champagne-cream sticky note paper (matte, zero glare)
+    const bg = ctx.createLinearGradient(0, 0, 768, 768);
+    bg.addColorStop(0, '#eee7d5');
+    bg.addColorStop(0.75, '#e5dcc6');
+    bg.addColorStop(1, '#d8ceb5');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 768, 768);
+
+    // Subtle darker adhesive top strip
+    ctx.fillStyle = 'rgba(130, 114, 82, 0.16)';
+    ctx.fillRect(0, 0, 768, 108);
+    ctx.strokeStyle = 'rgba(20, 22, 30, 0.12)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(42, 108);
+    ctx.lineTo(726, 108);
+    ctx.stroke();
+
+    // Subtle ruled lines on lower paper
+    ctx.strokeStyle = 'rgba(20, 22, 30, 0.055)';
+    ctx.lineWidth = 1.5;
+    for (let y = 178; y < 710; y += 52) {
+      ctx.beginPath();
+      ctx.moveTo(46, y);
+      ctx.lineTo(722, y);
+      ctx.stroke();
+    }
+
+    // Header label
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#5c4d32';
+    ctx.font = '700 22px monospace';
+    ctx.fillText('PEER REVIEWS', 48, 66);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(42, 36, 26, 0.62)';
+    ctx.font = '600 20px monospace';
+    ctx.fillText(total > 0 ? `${String(idx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}` : 'OPEN NOTES', 720, 66);
+
+    if (!review) {
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#141720';
+      ctx.font = '700 54px sans-serif';
+      ctx.fillText('Peer Notes', 48, 228);
+      ctx.fillText('& Reviews', 48, 294);
+
+      ctx.fillStyle = 'rgba(22, 26, 36, 0.72)';
+      ctx.font = '400 28px sans-serif';
+      const emptyLines = [
+        'Endorsements and experiences',
+        'shared by teammates, peers,',
+        'and collaborators.',
+        '',
+        'Click to read approved notes',
+        'or leave your own review.'
+      ];
+      emptyLines.forEach((line, i) => ctx.fillText(line, 48, 378 + i * 44));
+
+      // Corner fold shadow accent
+      ctx.fillStyle = 'rgba(20, 22, 30, 0.09)';
+      ctx.beginPath();
+      ctx.moveTo(676, 768);
+      ctx.lineTo(768, 676);
+      ctx.lineTo(768, 768);
+      ctx.closePath();
+      ctx.fill();
+      tex.needsUpdate = true;
+      return;
+    }
+
+    // Circular profile avatar (or crisp initials badge)
+    const avX = 96, avY = 194, avR = 48;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+    ctx.closePath();
+    ctx.fillStyle = '#1b1f2b';
+    ctx.fill();
+    ctx.clip();
+
+    const drewAvatar = review.avatar_url
+      ? drawCoverImage(ctx, review.avatar_url, avX - avR, avY - avR, avR * 2, avR * 2, () => draw(review, idx, total))
+      : false;
+    if (!drewAvatar) {
+      const initials = String(review.reviewer_name || 'P')
+        .split(/\s+/)
+        .map((w) => w[0] || '')
+        .join('')
+        .slice(0, 2)
+        .toUpperCase();
+      ctx.fillStyle = '#f6d38b';
+      ctx.font = '700 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(initials || 'PR', avX, avY + 2);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(20, 24, 34, 0.25)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(avX, avY, avR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Reviewer Name, Position & Organization
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = '#11141d';
+    ctx.font = '700 34px sans-serif';
+    ctx.fillText(String(review.reviewer_name || 'Peer Reviewer').slice(0, 26), 166, 186);
+
+    const roleLine = [review.position, review.organization].filter(Boolean).join(' · ') || 'Peer & Collaborator';
+    ctx.fillStyle = '#5c4d32';
+    ctx.font = '600 21px monospace';
+    ctx.fillText(roleLine.slice(0, 36), 166, 224);
+
+    // Big subtle opening quote mark
+    ctx.fillStyle = 'rgba(130, 110, 70, 0.28)';
+    ctx.font = '700 84px serif';
+    ctx.fillText('“', 44, 340);
+
+    // Wrapped Review Body Text
+    ctx.fillStyle = '#181c26';
+    ctx.font = '400 28px sans-serif';
+    const words = String(review.review_text || '').split(/\s+/);
+    const lines = [];
+    let cur = '';
+    for (const w of words) {
+      const test = cur ? `${cur} ${w}` : w;
+      if (ctx.measureText(test).width > 648 && cur) {
+        lines.push(cur);
+        cur = w;
+      } else {
+        cur = test;
+      }
+    }
+    if (cur) lines.push(cur);
+    lines.slice(0, 7).forEach((l, i) => {
+      const out = i === 6 && lines.length > 7 ? `${l.slice(0, 38)}…` : l;
+      ctx.fillText(out, 52, 362 + i * 46);
+    });
+
+    // Bottom subtle verified note stamp + corner fold
+    ctx.fillStyle = 'rgba(40, 36, 28, 0.5)';
+    ctx.font = '600 18px monospace';
+    ctx.fillText('VERIFIED PEER ENDORSEMENT', 52, 718);
+
+    ctx.fillStyle = 'rgba(20, 22, 30, 0.1)';
+    ctx.beginPath();
+    ctx.moveTo(676, 768);
+    ctx.lineTo(768, 676);
+    ctx.lineTo(768, 768);
+    ctx.closePath();
+    ctx.fill();
+
+    tex.needsUpdate = true;
+  };
+
+  draw(null, 0, 0);
+  return { texture: tex, draw };
+}
+
 function createDynamicFrameCanvas(THREE, maxAniso) {
   const c = document.createElement('canvas'); c.width = 768; c.height = 960;
   const ctx = c.getContext('2d');
@@ -1554,26 +1737,26 @@ export function initAtelierScene({
   };
 
   // =========================================================================
-  // 0. Thick Architectural Desk, Plain Tiled Floor & Subtle Flush Door Room
+  // 0. Thick Architectural Desk (Expanded Front & Right Margin for Peer Reviews Pad), Floor & Door Room
   // =========================================================================
   const deskGroup = new THREE.Group(); scene.add(deskGroup);
-  const deskSlab = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.26, 4.2), matDeskSlate);
-  deskSlab.position.set(0, -0.13, 0); deskSlab.receiveShadow = true; deskGroup.add(deskSlab);
-  const frontBevel = new THREE.Mesh(new THREE.BoxGeometry(8.22, 0.026, 0.03), matBrushedTitanium);
-  frontBevel.position.set(0, -0.014, 2.105); deskGroup.add(frontBevel);
+  const deskSlab = new THREE.Mesh(new THREE.BoxGeometry(8.64, 0.26, 4.48), matDeskSlate);
+  deskSlab.position.set(0.14, -0.13, 0.14); deskSlab.receiveShadow = true; deskGroup.add(deskSlab);
+  const frontBevel = new THREE.Mesh(new THREE.BoxGeometry(8.66, 0.026, 0.03), matBrushedTitanium);
+  frontBevel.position.set(0.14, -0.014, 2.385); deskGroup.add(frontBevel);
 
-  const leftApron = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.58, 3.7), matMatteObsidian); leftApron.position.set(-2.78, -0.55, -0.06); deskGroup.add(leftApron);
-  const rightApron = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.58, 3.7), matMatteObsidian); rightApron.position.set(2.78, -0.55, -0.06); deskGroup.add(rightApron);
-  const backApron = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.58, 2.0), matMatteObsidian); backApron.position.set(0, -0.55, -0.88); deskGroup.add(backApron);
+  const leftApron = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.58, 3.92), matMatteObsidian); leftApron.position.set(-2.82, -0.55, 0.04); deskGroup.add(leftApron);
+  const rightApron = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.58, 3.92), matMatteObsidian); rightApron.position.set(2.98, -0.55, 0.04); deskGroup.add(rightApron);
+  const backApron = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.58, 2.1), matMatteObsidian); backApron.position.set(0, -0.55, -0.84); deskGroup.add(backApron);
 
-  [[-3.68, -1.78, 1.66], [3.68, -1.78, 1.66], [-3.68, -1.78, -1.66], [3.68, -1.78, -1.66]].forEach(([lx, ly, lz]) => {
+  [[-3.72, -1.78, 1.88], [3.96, -1.78, 1.88], [-3.72, -1.78, -1.66], [3.96, -1.78, -1.66]].forEach(([lx, ly, lz]) => {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.056, 2.32, 20), matAnodizedBlack);
     leg.position.set(lx, ly, lz); leg.rotation.z = lx > 0 ? 0.04 : -0.04; leg.rotation.x = lz > 0 ? -0.03 : 0.03; deskGroup.add(leg);
     const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.056, 0.16, 20), matBrushedTitanium);
     foot.position.set(lx + (lx > 0 ? 0.045 : -0.045), ly - 1.1, lz + (lz > 0 ? 0.034 : -0.034)); deskGroup.add(foot);
   });
-  const stretcher = new THREE.Mesh(new THREE.BoxGeometry(7.35, 0.065, 0.065), matAnodizedBlack);
-  stretcher.position.set(0, -2.28, -1.66); deskGroup.add(stretcher);
+  const stretcher = new THREE.Mesh(new THREE.BoxGeometry(7.68, 0.065, 0.065), matAnodizedBlack);
+  stretcher.position.set(0.12, -2.28, -1.66); deskGroup.add(stretcher);
 
   // Plain architectural tiled studio floor
   const matStudioFloor = new THREE.MeshStandardMaterial({ map: tiledFloorDark, roughness: 0.72, metalness: 0.12 });
@@ -2139,7 +2322,7 @@ export function initAtelierScene({
   // 7. TECH STACK DRAWER: ALL 28 Smaller Logo Cards Segregated in 3 Neat Rows!
   // =========================================================================
   const drawerGroup = new THREE.Group();
-  const DRAWER_CLOSED_Z = 1.42;
+  const DRAWER_CLOSED_Z = 1.66;
   drawerGroup.position.set(0, -0.44, DRAWER_CLOSED_Z);
   scene.add(drawerGroup);
 
@@ -2193,9 +2376,9 @@ export function initAtelierScene({
   });
 
   // =========================================================================
-  // 8. CONTACT ORB (Right side clear of cards; recessed 3D OLED screen on top!)
+  // 8. CONTACT ORB (Right side clear of cards & sticky notes; recessed 3D OLED screen on top!)
   // =========================================================================
-  const orbGroup = new THREE.Group(); orbGroup.position.set(3.08, 0, 0.88); scene.add(orbGroup);
+  const orbGroup = new THREE.Group(); orbGroup.position.set(3.26, 0, 0.88); scene.add(orbGroup);
   const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.41, 0.045, 40), matAnodizedBlack); coaster.position.y = 0.0225; orbGroup.add(coaster);
   const coasterRing = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.015, 12, 40), matLiquidChrome); coasterRing.rotation.x = Math.PI / 2; coasterRing.position.y = 0.046; orbGroup.add(coasterRing);
   const orbSphere = new THREE.Mesh(new THREE.SphereGeometry(0.27, 42, 42), matLiquidChrome); orbSphere.position.y = 0.38; orbGroup.add(orbSphere);
@@ -2382,6 +2565,140 @@ export function initAtelierScene({
       certCanvas.draw(cert || null);
     }
   };
+
+  // =========================================================================
+  // 10B. PEER REVIEWS STICKY NOTES PAD (Front-Right-Center in Front of Identity Cards!)
+  // Displays approved peer reviews live on the top note with smooth peel-flip transition!
+  // =========================================================================
+  const reviewsGroup = new THREE.Group();
+  reviewsGroup.position.set(1.88, 0, 1.56);
+  reviewsGroup.rotation.y = -0.08;
+  scene.add(reviewsGroup);
+
+  // Machined anodized-obsidian sticky-note tray base
+  const noteTray = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.026, 1.04), matAnodizedBlack);
+  noteTray.position.y = 0.013;
+  reviewsGroup.add(noteTray);
+
+  // Subtle brushed-titanium front lip on tray
+  const noteTrayRim = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.008, 0.02), matBrushedTitanium);
+  noteTrayRim.position.set(0, 0.028, 0.515);
+  reviewsGroup.add(noteTrayRim);
+
+  // Thick stacked paper block (champagne-cream layered edges)
+  const matStickySide = new THREE.MeshStandardMaterial({ color: 0xd6ccb4, roughness: 0.88, metalness: 0.02 });
+  const noteBlock = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.092, 0.94), matStickySide);
+  noteBlock.position.y = 0.072;
+  reviewsGroup.add(noteBlock);
+
+  // Subtle slightly askew underlying sheet for tactile depth
+  const subNote = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.008, 0.94), matStickySide);
+  subNote.position.set(0.018, 0.121, 0.014);
+  subNote.rotation.y = 0.045;
+  reviewsGroup.add(subNote);
+
+  // Sleek brushed-chrome micro bar weight at top edge of the notepad
+  const noteClipBar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.014, 0.056), matLiquidChrome);
+  noteClipBar.position.set(0, 0.136, -0.42);
+  reviewsGroup.add(noteClipBar);
+
+  // Live Top Sticky Note Surface
+  const reviewNoteCanvas = createPeerReviewNoteCanvas(THREE, maxAniso);
+  const reviewFlipCanvas = createPeerReviewNoteCanvas(THREE, maxAniso);
+  const reviewTopMat = new THREE.MeshStandardMaterial({
+    map: reviewNoteCanvas.texture,
+    color: 0xdad6cc,
+    roughness: 0.94,
+    metalness: 0.0,
+    envMapIntensity: 0.08
+  });
+  const reviewTopMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.94, 0.94), reviewTopMat);
+  reviewTopMesh.rotation.x = -Math.PI / 2;
+  reviewTopMesh.position.set(0, 0.127, 0);
+  reviewTopMesh.userData.skipOutline = true;
+  reviewsGroup.add(reviewTopMesh);
+
+  // Flexible Peel-Curl Sticky Note Leaf (peels upward cleanly from bottom edge on review switch!)
+  const reviewLeafGeo = new THREE.PlaneGeometry(0.94, 0.94, 1, 20);
+  reviewLeafGeo.rotateX(-Math.PI / 2);
+  reviewLeafGeo.translate(0, 0, 0.47);
+  const reviewLeafBasePos = new Float32Array(reviewLeafGeo.attributes.position.array);
+  const reviewLeafMat = new THREE.MeshStandardMaterial({
+    map: reviewFlipCanvas.texture,
+    color: 0xdad6cc,
+    roughness: 0.94,
+    metalness: 0.0,
+    envMapIntensity: 0.08,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 1
+  });
+  const reviewLeafMesh = new THREE.Mesh(reviewLeafGeo, reviewLeafMat);
+  reviewLeafMesh.position.set(0, 0.131, -0.47);
+  reviewLeafMesh.visible = false;
+  reviewLeafMesh.userData.skipOutline = true;
+  reviewsGroup.add(reviewLeafMesh);
+
+  let currentPeerReview = null;
+  let currentPeerIdx = 0;
+  let currentPeerTotal = 0;
+
+  const setPeerReviewNote = (review, idx = 0, total = 0, instant = false) => {
+    const nextId = review?.id || '__empty__';
+    const prevId = currentPeerReview?.id || '__empty__';
+    const gsap = window.gsap;
+    if (!gsap || instant || nextId === prevId) {
+      currentPeerReview = review || null;
+      currentPeerIdx = idx;
+      currentPeerTotal = total;
+      reviewNoteCanvas.draw(currentPeerReview, idx, total);
+      reviewLeafMesh.visible = false;
+      return;
+    }
+    reviewFlipCanvas.draw(currentPeerReview, currentPeerIdx, currentPeerTotal);
+    currentPeerReview = review || null;
+    currentPeerIdx = idx;
+    currentPeerTotal = total;
+    reviewNoteCanvas.draw(currentPeerReview, idx, total);
+
+    reviewLeafMesh.visible = true;
+    reviewLeafMat.opacity = 1;
+    const state = { p: 0 };
+    const posAttr = reviewLeafGeo.attributes.position;
+    gsap.killTweensOf(reviewLeafMat);
+    gsap.to(state, {
+      p: 1,
+      duration: 0.54,
+      ease: 'power2.inOut',
+      onUpdate: () => {
+        const angle = state.p * Math.PI * 0.88;
+        const curl = Math.sin(state.p * Math.PI) * 0.24;
+        for (let i = 0; i < posAttr.count; i++) {
+          const bx = reviewLeafBasePos[i * 3];
+          const bz = reviewLeafBasePos[i * 3 + 2];
+          const v = bz / 0.94;
+          const localAngle = Math.max(0, angle - Math.sin(v * Math.PI * 0.85) * curl);
+          const nz = Math.cos(localAngle) * bz;
+          const ny = Math.sin(localAngle) * bz + Math.sin(v * Math.PI) * curl * 0.36;
+          posAttr.setXYZ(i, bx, ny, nz);
+        }
+        posAttr.needsUpdate = true;
+        reviewLeafMat.opacity = state.p > 0.65 ? Math.max(0, 1 - (state.p - 0.65) / 0.35) : 1;
+      },
+      onComplete: () => {
+        reviewLeafMesh.visible = false;
+        reviewLeafMat.opacity = 1;
+      }
+    });
+  };
+
+  enableShadows(reviewsGroup);
+  registerInteractive('reviews', reviewsGroup, [1.14, 0.28, 1.14], [0, 0.1, 0], (h, f, t) => {
+    const bp = basePositions.get('reviews') || { y: 0 };
+    if (!isModelMode) reviewsGroup.position.y = bp.y + f * 0.16 + (f > 0.2 ? Math.sin(t * 1.8) * 0.008 * f : 0);
+    reviewsGroup.rotation.x = f * 0.22;
+    noteClipBar.position.y = 0.136 + h * 0.008;
+  });
 
   // =========================================================================
   // 11. STEALTH MINI 3D SAFE BOX (Tucked in Back-Right Corner — Subtle, Clickable, ZERO Hover Highlight)
@@ -4031,6 +4348,7 @@ export function initAtelierScene({
     previewProject: (proj) => { liveScreen.setProject(proj); liveScreen.render(clock.getElapsedTime()); },
     previewAchievement,
     previewCertification,
+    setPeerReviewNote,
     setGaeoMood,
     setBookSpread, setClipboardPage, swapIdentityCard, setCreativeSlide,
     destroy: () => {
