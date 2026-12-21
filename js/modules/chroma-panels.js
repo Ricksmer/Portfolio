@@ -8,6 +8,7 @@
  */
 
 import { PORTFOLIO_DATA } from '../data/portfolioData.js';
+import { createGaeoSession, GAEO_QUICK_PROMPTS } from './gaeo-assistant.js?v=2';
 
 export const SECTION_ACCENTS = {
   monograph: '#e6dfd5',
@@ -20,6 +21,7 @@ export const SECTION_ACCENTS = {
   stack: '#7dd3fc',
   contact: '#f0abcb',
   coffee: '#d6a77a',
+  gaeo: '#38e8ff',
   project: '#818cf8',
   achievement: '#e6c78b',
   certification: '#6ee7b7'
@@ -697,7 +699,8 @@ export function initChromaPanels({
   onBookFlip,
   onClipboardFlip,
   onSwapCard,
-  onCreativeSlide
+  onCreativeSlide,
+  onGaeoMood
 }) {
   const leftContentEl = leftPanelEl?.querySelector('#atelier-focus-left-content');
   const rightContentEl = rightPanelEl?.querySelector('#atelier-focus-right-content');
@@ -727,6 +730,171 @@ export function initChromaPanels({
   let clipPageIdx = 0;
   let identityCardIdx = 0;
   let creativeIdx = 0;
+
+  // Ephemeral per-tab GAEO session (never persisted or shared across users)
+  const gaeoSession = createGaeoSession();
+  let gaeoReplyTimer = null;
+
+  const mountGaeoChatPanel = (container) => {
+    if (!container) return;
+    container.innerHTML = '';
+
+    const shell = document.createElement('div');
+    shell.className = 'gaeo-chat-shell';
+
+    // Header
+    const head = document.createElement('div');
+    head.className = 'gaeo-chat-head';
+    head.innerHTML = `
+      <div class="gaeo-chat-head-row">
+        <div>
+          <div class="focus-kicker">DESK COMPANION &middot; SESSION ONLY</div>
+          <h2 class="focus-title" style="margin-bottom:4px;">GAEO</h2>
+        </div>
+        <button type="button" class="icon-circle-btn gaeo-reset-btn" id="gaeo-reset-btn" title="Clear session chat" aria-label="Clear session chat">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+      </div>
+      <div class="gaeo-security-badge">
+        <span class="gaeo-status-dot" aria-hidden="true"></span>
+        <span>PORTFOLIO-SCOPED &middot; NO WEB ACCESS &middot; PRIVATE SESSION</span>
+      </div>
+    `;
+    shell.appendChild(head);
+
+    // Messages Log (strictly textContent-rendered -> XSS proof)
+    const logEl = document.createElement('div');
+    logEl.className = 'gaeo-chat-log';
+    logEl.setAttribute('role', 'log');
+    logEl.setAttribute('aria-live', 'polite');
+    shell.appendChild(logEl);
+
+    const renderMessages = (showTyping = false) => {
+      logEl.innerHTML = '';
+      gaeoSession.getMessages().forEach((msg) => {
+        const bubble = document.createElement('div');
+        bubble.className = `gaeo-msg gaeo-msg--${msg.role}${msg.mood === 'shield' ? ' gaeo-msg--shield' : ''}`;
+
+        const meta = document.createElement('div');
+        meta.className = 'gaeo-msg-meta';
+        meta.textContent = msg.role === 'user' ? 'YOU' : (msg.mood === 'shield' ? 'GAEO · SHIELD' : 'GAEO');
+        bubble.appendChild(meta);
+
+        const body = document.createElement('div');
+        body.className = 'gaeo-msg-text';
+        body.textContent = msg.text;
+        bubble.appendChild(body);
+
+        logEl.appendChild(bubble);
+      });
+
+      if (showTyping) {
+        const typing = document.createElement('div');
+        typing.className = 'gaeo-msg gaeo-msg--gaeo gaeo-msg--typing';
+        typing.innerHTML = '<div class="gaeo-msg-meta">GAEO</div><div class="gaeo-typing-dots"><span></span><span></span><span></span></div>';
+        logEl.appendChild(typing);
+      }
+
+      logEl.scrollTop = logEl.scrollHeight;
+    };
+
+    // Quick-prompt chips
+    const chipsWrap = document.createElement('div');
+    chipsWrap.className = 'gaeo-chips';
+    GAEO_QUICK_PROMPTS.forEach((promptText) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'gaeo-chip';
+      chip.textContent = promptText;
+      chip.addEventListener('click', () => submitQuery(promptText));
+      chipsWrap.appendChild(chip);
+    });
+    shell.appendChild(chipsWrap);
+
+    // Input form
+    const form = document.createElement('form');
+    form.className = 'gaeo-chat-form';
+    form.setAttribute('autocomplete', 'off');
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'gaeo-chat-input';
+    input.placeholder = 'Ask about Ricksmer or this Atelier…';
+    input.maxLength = 260;
+    input.setAttribute('aria-label', 'Message GAEO');
+
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'submit';
+    sendBtn.className = 'gaeo-send-btn';
+    sendBtn.setAttribute('aria-label', 'Send message');
+    sendBtn.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>';
+
+    form.appendChild(input);
+    form.appendChild(sendBtn);
+    shell.appendChild(form);
+
+    const submitQuery = (rawText) => {
+      const cleaned = String(rawText || '').trim();
+      if (!cleaned) return;
+      if (gaeoReplyTimer) {
+        clearTimeout(gaeoReplyTimer);
+        gaeoReplyTimer = null;
+      }
+
+      // Preview user bubble immediately + trigger GAEO thinking animation
+      const previewHistory = gaeoSession.getMessages();
+      const tempUser = { role: 'user', text: cleaned.slice(0, 260) };
+      logEl.innerHTML = '';
+      [...previewHistory, tempUser].forEach((msg) => {
+        const bubble = document.createElement('div');
+        bubble.className = `gaeo-msg gaeo-msg--${msg.role}${msg.mood === 'shield' ? ' gaeo-msg--shield' : ''}`;
+        const meta = document.createElement('div');
+        meta.className = 'gaeo-msg-meta';
+        meta.textContent = msg.role === 'user' ? 'YOU' : (msg.mood === 'shield' ? 'GAEO · SHIELD' : 'GAEO');
+        const body = document.createElement('div');
+        body.className = 'gaeo-msg-text';
+        body.textContent = msg.text;
+        bubble.append(meta, body);
+        logEl.appendChild(bubble);
+      });
+      const typing = document.createElement('div');
+      typing.className = 'gaeo-msg gaeo-msg--gaeo gaeo-msg--typing';
+      typing.innerHTML = '<div class="gaeo-msg-meta">GAEO</div><div class="gaeo-typing-dots"><span></span><span></span><span></span></div>';
+      logEl.appendChild(typing);
+      logEl.scrollTop = logEl.scrollHeight;
+
+      onGaeoMood?.('thinking');
+      input.value = '';
+
+      gaeoReplyTimer = setTimeout(() => {
+        gaeoReplyTimer = null;
+        const reply = gaeoSession.respond(cleaned, liveData);
+        renderMessages(false);
+        onGaeoMood?.(reply?.mood || 'idle');
+      }, 340);
+    };
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitQuery(input.value);
+    });
+
+    head.querySelector('#gaeo-reset-btn')?.addEventListener('click', () => {
+      if (gaeoReplyTimer) {
+        clearTimeout(gaeoReplyTimer);
+        gaeoReplyTimer = null;
+      }
+      gaeoSession.clear();
+      renderMessages(false);
+      onGaeoMood?.('happy');
+    });
+
+    container.appendChild(shell);
+    renderMessages(false);
+    setTimeout(() => {
+      if (activeRoom === 'gaeo' && window.innerWidth > 900) input.focus();
+    }, 260);
+  };
 
   if (penPortfolioBtn && liveData.contact?.creativePortfolio) {
     penPortfolioBtn.href = liveData.contact.creativePortfolio;
@@ -829,9 +997,14 @@ export function initChromaPanels({
         rightContentEl.scrollTop = 0;
       }
       rightPanelEl?.classList.add('is-open', 'is-wide-single');
+    } else if (roomId === 'gaeo') {
+      if (rightContentEl) {
+        mountGaeoChatPanel(rightContentEl);
+      }
+      rightPanelEl?.classList.add('is-open', 'is-wide-single', 'is-gaeo-chat');
     }
 
-    if (pushHash && syncHash) {
+    if (pushHash && syncHash && roomId !== 'gaeo') {
       const target = `#${roomId}`;
       if (window.location.hash !== target) history.pushState(null, '', target);
     }
@@ -841,8 +1014,12 @@ export function initChromaPanels({
   function closeFocus(pushHash = syncHash) {
     if (!activeRoom) return;
     activeRoom = null;
+    if (gaeoReplyTimer) {
+      clearTimeout(gaeoReplyTimer);
+      gaeoReplyTimer = null;
+    }
     leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack');
-    rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack');
+    rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack', 'is-gaeo-chat');
     bookBarEl?.classList.remove('is-open');
     penPanelEl?.classList.remove('is-open');
     globalBackBtn?.classList.remove('is-visible');

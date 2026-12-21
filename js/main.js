@@ -3,8 +3,8 @@
  */
 
 import { workspaceStore, applyWorkspaceTheme } from './modules/supabase-client.js?v=25';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=35';
-import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=25';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=37';
+import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=27';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
 function initLiveClock() {
@@ -137,7 +137,8 @@ async function bootstrap() {
     onBookFlip: (left, right, dir, instant) => atelier?.setBookSpread(left, right, dir, instant),
     onClipboardFlip: (exp, idx, total, instant) => atelier?.setClipboardPage(exp, idx, total, instant),
     onSwapCard: () => atelier?.swapIdentityCard(),
-    onCreativeSlide: (idx) => atelier?.setCreativeSlide(idx)
+    onCreativeSlide: (idx) => atelier?.setCreativeSlide(idx),
+    onGaeoMood: (mood) => atelier?.setGaeoMood?.(mood)
   });
 
   const focusObject = (roomId) => {
