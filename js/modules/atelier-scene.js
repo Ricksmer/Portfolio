@@ -329,14 +329,25 @@ function createBookPageCanvas(THREE, maxAniso) {
     return out;
   };
 
-  const draw = ({ portrait = false, kicker = '', title = '', body = [], items = [], pageLabel = '' }) => {
+  const draw = (pageObj = {}) => {
+    const {
+      portrait = false,
+      kicker = '',
+      title = '',
+      body = [],
+      items = [],
+      pageLabel = '',
+      portraitImage = '',
+      name = 'RICKSMER CABATINGAN'
+    } = pageObj || {};
+
     ctx.fillStyle = '#14161e'; ctx.fillRect(0, 0, 1024, 1280);
     ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 2; ctx.strokeRect(48, 48, 928, 1184);
 
     if (portrait) {
       ctx.fillStyle = 'rgba(10,11,16,0.92)'; ctx.fillRect(128, 148, 768, 840);
       ctx.strokeStyle = 'rgba(235,242,255,0.34)'; ctx.lineWidth = 2.5; ctx.strokeRect(128, 148, 768, 840);
-      const drew = drawCoverImage(ctx, arguments[0]?.portraitImage, 130, 150, 764, 836, () => draw(arguments[0]));
+      const drew = drawCoverImage(ctx, portraitImage, 130, 150, 764, 836, () => draw(pageObj));
       if (!drew) {
         const g = ctx.createRadialGradient(512, 460, 40, 512, 540, 320);
         g.addColorStop(0, 'rgba(235,242,255,0.22)'); g.addColorStop(1, 'rgba(12,14,20,0)');
@@ -347,7 +358,7 @@ function createBookPageCanvas(THREE, maxAniso) {
       }
       ctx.textAlign = 'center';
       ctx.fillStyle = '#f4f6fa'; ctx.font = '600 34px sans-serif';
-      ctx.fillText((arguments[0]?.name || 'RICKSMER CABATINGAN').toUpperCase(), 512, 1068);
+      ctx.fillText(String(name || 'RICKSMER CABATINGAN').toUpperCase(), 512, 1068);
       ctx.fillStyle = 'rgba(185,196,216,0.58)'; ctx.font = '400 22px monospace';
       ctx.fillText(drew ? 'STUDIO PORTRAIT · CEBU CITY, PH' : 'PORTRAIT PLACEHOLDER · CEBU CITY, PH', 512, 1114);
       tex.needsUpdate = true;
@@ -2923,8 +2934,9 @@ export function initAtelierScene({
   // Silky-Smooth Dual-Faced Paper-Curl Book Flip (Zero Jitter, Zero Clipping!)
   const setBookSpread = (leftData, rightData, direction = 1, instant = false) => {
     const gsap = window.gsap;
+    const resolvedPortrait = liveData?.profile?.portraitImage || liveData?.identity?.portraitImage || 'https://dccpthjjdrlzfyazjgvt.supabase.co/storage/v1/object/public/portfolio-assets/profile/ricksmer-portrait.jpg?v=1797815584917';
     const enrichedLeft = leftData?.portrait
-      ? { ...leftData, portraitImage: liveData?.profile?.portraitImage || '', name: liveData?.profile?.name || 'Ricksmer Cabatingan' }
+      ? { ...leftData, portraitImage: resolvedPortrait, name: liveData?.profile?.name || 'Ricksmer Cabatingan' }
       : leftData;
 
     if (activeBookFlipTween) {
