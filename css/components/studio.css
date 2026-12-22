@@ -1174,3 +1174,85 @@
   border-color: #f87171;
   color: #fecaca;
 }
+
+/* Item Visibility Toggle (Show / Hide Checkbox on Every Record in Both Portfolios) */
+.dt-side-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.dt-side-row .dt-side-item {
+  flex: 1;
+  min-width: 0;
+  border-bottom: none;
+}
+.dt-side-row.is-hidden .dt-side-item {
+  opacity: 0.45;
+}
+.dt-side-row.is-hidden .dt-side-name {
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 255, 255, 0.35);
+}
+.dt-vis-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 9px;
+  background: rgba(14, 17, 25, 0.5);
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.dt-vis-wrap:hover {
+  background: rgba(125, 211, 252, 0.1);
+}
+.dt-vis-chk {
+  width: 15px;
+  height: 15px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+  margin: 0;
+}
+.st-vis-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.1);
+  color: #bae6fd;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  user-select: none;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.st-vis-pill.is-off {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.48);
+}
+.st-vis-pill input {
+  width: 14px;
+  height: 14px;
+  accent-color: #38bdf8;
+  cursor: pointer;
+  margin: 0;
+}
+.dt-hidden-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  font-family: var(--font-mono);
+  font-size: 0.5rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fbbf24;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.1);
+  vertical-align: middle;
+}

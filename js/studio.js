@@ -6,14 +6,15 @@
 import {
   workspaceStore,
   applyWorkspaceTheme,
+  filterVisibleContent,
   getAdminSession,
   signInAdmin,
   signOutAdmin,
   changeAdminPassword,
   createDefaultSceneLayout
-} from './modules/supabase-client.js?v=28';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=41';
-import { initChromaPanels } from './modules/chroma-panels.js?v=30';
+} from './modules/supabase-client.js?v=29';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=46';
+import { initChromaPanels } from './modules/chroma-panels.js?v=33';
 
 // ============================================================================
 // Crisp Minimal SVG Icons
@@ -501,9 +502,10 @@ async function mountStudioShell() {
 
   const mutateAndSync = (fn, { rerenderDetails = false, rerenderInspector = false } = {}) => {
     workspaceStore.updateLocal(fn);
-    applyWorkspaceTheme(workspaceStore.sceneLayout, workspaceStore.content);
-    renderPanels?.updateData(workspaceStore.content);
-    renderScene?.updatePortfolioData(workspaceStore.content);
+    const visContent = filterVisibleContent(workspaceStore.content);
+    applyWorkspaceTheme(workspaceStore.sceneLayout, visContent);
+    renderPanels?.updateData(visContent);
+    renderScene?.updatePortfolioData(visContent);
     renderScene?.applySceneLayout(workspaceStore.sceneLayout);
     modelScene?.updatePortfolioData(workspaceStore.content);
     modelScene?.applySceneLayout(workspaceStore.sceneLayout);
@@ -521,10 +523,11 @@ async function mountStudioShell() {
       return;
     }
     if (ev.type === 'REALTIME_WORKSPACE' || ev.type === 'REMOTE_SYNC' || ev.type === 'ASSETS_UPDATED') {
-      applyWorkspaceTheme(sceneLayout, content);
-      renderPanels?.updateData(content);
+      const visContent = filterVisibleContent(content);
+      applyWorkspaceTheme(sceneLayout, visContent);
+      renderPanels?.updateData(visContent);
       renderPanels?.updatePeerReviews?.(peerReviews);
-      renderScene?.updatePortfolioData(content);
+      renderScene?.updatePortfolioData(visContent);
       renderScene?.applySceneLayout(sceneLayout);
       modelScene?.updatePortfolioData(content);
       modelScene?.applySceneLayout(sceneLayout);
@@ -545,9 +548,10 @@ async function mountStudioShell() {
     const globalBackBtn = document.getElementById('render-global-back');
     const detailOverlayEl = document.getElementById('render-chroma-overlay');
     const orbPromptEl = document.getElementById('render-orb-prompt');
+    const initialVis = filterVisibleContent(workspaceStore.content);
 
     renderPanels = initChromaPanels({
-      portfolioData: workspaceStore.content,
+      portfolioData: initialVis,
       peerReviews: workspaceStore.peerReviews,
       syncHash: false,
       leftPanelEl,
@@ -578,7 +582,7 @@ async function mountStudioShell() {
       hostEl: document.getElementById('render-canvas-host'),
       pinsLayerEl: document.getElementById('render-pins-layer'),
       orbPromptEl,
-      portfolioData: workspaceStore.content,
+      portfolioData: initialVis,
       sceneLayout: workspaceStore.sceneLayout,
       initialTheme: localStorage.getItem('atelier_theme_mode') === 'light' ? 'light' : 'dark',
       mode: 'render',
@@ -1119,6 +1123,40 @@ async function mountStudioShell() {
     workspace: 'theme'
   };
 
+  function renderSideItemRow({ id, selected, visible = true, thumb = '', name, kicker }) {
+    const isVis = visible !== false;
+    return `
+      <div class="dt-side-row ${isVis ? '' : 'is-hidden'}">
+        <label class="dt-vis-wrap" title="${isVis ? 'Displayed on portfolio (click to hide)' : 'Hidden from portfolio (click to display)'}">
+          <input type="checkbox" class="dt-vis-chk" data-toggle-vis="${esc(id)}" ${isVis ? 'checked' : ''} aria-label="Display ${esc(name)}" />
+        </label>
+        <button type="button" class="dt-side-item ${selected ? 'is-selected' : ''}" data-pick-item="${esc(id)}">
+          ${thumb ? `<img class="dt-side-thumb" src="${esc(thumb)}" alt="" />` : ''}
+          <div class="dt-side-meta">
+            <span class="dt-side-name">${esc(name || 'Untitled')}${isVis ? '' : '<span class="dt-hidden-tag">Hidden</span>'}</span>
+            <span class="dt-side-kicker">${esc(kicker || '')}</span>
+          </div>
+        </button>
+      </div>
+    `;
+  }
+
+  function renderVisTogglePill(visible = true) {
+    const isVis = visible !== false;
+    return `
+      <label class="st-vis-pill ${isVis ? '' : 'is-off'}" title="Toggle whether this item is displayed on the live portfolio">
+        <input type="checkbox" data-item-vis-head="1" ${isVis ? 'checked' : ''} />
+        <span>${isVis ? 'Displayed' : 'Hidden'}</span>
+      </label>
+    `;
+  }
+
+  function countVisLabel(list) {
+    const arr = Array.isArray(list) ? list : [];
+    const shown = arr.filter((x) => x && x.visible !== false).length;
+    return shown === arr.length ? `${arr.length}` : `${shown}/${arr.length}`;
+  }
+
   function renderSideShell({ icon, title, count, actionHtml = '', subHtml = '', itemsHtml, detailHtml }) {
     return `
       <div class="dt-split">
@@ -1165,21 +1203,21 @@ async function mountStudioShell() {
       stage.innerHTML = renderSideShell({
         icon: cfg.icon,
         title: cfg.title,
-        count: list.length,
+        count: countVisLabel(list),
         actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-art-rec-btn" title="Add ${cfg.label}">${ICO.plus}</button>`,
-        itemsHtml: list.map((it) => `
-          <button type="button" class="dt-side-item ${item?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
-            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
-            <div class="dt-side-meta">
-              <span class="dt-side-name">${esc(it.title || 'Untitled')}</span>
-              <span class="dt-side-kicker">${esc(it.year || '2026')} · ${esc(it.client || cfg.label)}</span>
-            </div>
-          </button>
-        `).join(''),
+        itemsHtml: list.map((it) => renderSideItemRow({
+          id: it.id,
+          selected: item?.id === it.id,
+          visible: it.visible !== false,
+          thumb: it.coverImage || '',
+          name: it.title || 'Untitled',
+          kicker: `${it.year || '2026'} · ${it.client || cfg.label}`
+        })).join(''),
         detailHtml: item ? `
           <div class="dt-head">
             <div class="dt-head-title" id="dt-active-heading">${esc(item.title || 'Untitled')}</div>
             <div class="dt-head-actions">
+              ${renderVisTogglePill(item.visible !== false)}
               <button type="button" class="st-icon-btn" data-art-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
               <button type="button" class="st-icon-btn" data-art-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
               <button type="button" class="st-icon-btn st-icon-btn--danger" data-art-del="1" title="Delete">${ICO.trash}</button>
@@ -1222,7 +1260,19 @@ async function mountStudioShell() {
       stage.querySelectorAll('[data-pick-item]').forEach((btn) => {
         btn.addEventListener('click', () => { selectedByTab[activeDetailsTab] = btn.dataset.pickItem; renderDetailsStage(); });
       });
+      stage.querySelectorAll('[data-toggle-vis]').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const target = list.find((x) => x.id === chk.dataset.toggleVis);
+          if (!target) return;
+          mutateAndSync(() => { target.visible = chk.checked; }, { rerenderDetails: true });
+          toast(chk.checked ? 'Displayed on Art Atelier' : 'Hidden from Art Atelier');
+        });
+      });
       if (item) {
+        stage.querySelector('[data-item-vis-head]')?.addEventListener('change', (e) => {
+          mutateAndSync(() => { item.visible = e.target.checked; }, { rerenderDetails: true });
+          toast(e.target.checked ? 'Displayed on Art Atelier' : 'Hidden from Art Atelier');
+        });
         stage.querySelectorAll('[data-af]').forEach((inp) => {
           inp.addEventListener('input', () => {
             mutateAndSync(() => { item[inp.dataset.af] = inp.value; });
@@ -1460,21 +1510,17 @@ async function mountStudioShell() {
       stage.innerHTML = renderSideShell({
         icon: ICO.laptop,
         title: 'Projects',
-        count: list.length,
+        count: countVisLabel(list),
         actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-rec-btn" title="Add Project">${ICO.plus}</button>`,
-        itemsHtml: list.map((it) => `
-          <button type="button" class="dt-side-item ${p?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
-            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
-            <div class="dt-side-meta">
-              <span class="dt-side-name">${esc(it.name || 'Untitled')}</span>
-              <span class="dt-side-kicker">${esc(it.kicker || 'PROJECT')}</span>
-            </div>
-          </button>
-        `).join(''),
+        itemsHtml: list.map((it) => renderSideItemRow({
+          id: it.id, selected: p?.id === it.id, visible: it.visible !== false,
+          thumb: it.coverImage || '', name: it.name || 'Untitled', kicker: it.kicker || 'PROJECT'
+        })).join(''),
         detailHtml: p ? `
           <div class="dt-head">
             <div class="dt-head-title" id="dt-active-heading">${esc(p.name || 'Untitled')}</div>
             <div class="dt-head-actions">
+              ${renderVisTogglePill(p.visible !== false)}
               <button type="button" class="st-icon-btn" data-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
               <button type="button" class="st-icon-btn" data-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
               <button type="button" class="st-icon-btn" data-dup="1" title="Duplicate">${ICO.copy}</button>
@@ -1545,21 +1591,17 @@ async function mountStudioShell() {
       stage.innerHTML = renderSideShell({
         icon: ICO.award,
         title: 'Honors',
-        count: list.length,
+        count: countVisLabel(list),
         actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-rec-btn" title="Add Honor">${ICO.plus}</button>`,
-        itemsHtml: list.map((it) => `
-          <button type="button" class="dt-side-item ${a?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
-            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
-            <div class="dt-side-meta">
-              <span class="dt-side-name">${esc(it.title || 'Untitled')}</span>
-              <span class="dt-side-kicker">${esc(it.year || '')} · ${esc(it.tag || '')}</span>
-            </div>
-          </button>
-        `).join(''),
+        itemsHtml: list.map((it) => renderSideItemRow({
+          id: it.id, selected: a?.id === it.id, visible: it.visible !== false,
+          thumb: it.coverImage || '', name: it.title || 'Untitled', kicker: `${it.year || ''} · ${it.tag || ''}`
+        })).join(''),
         detailHtml: a ? `
           <div class="dt-head">
             <div class="dt-head-title" id="dt-active-heading">${esc(a.title || 'Untitled')}</div>
             <div class="dt-head-actions">
+              ${renderVisTogglePill(a.visible !== false)}
               <button type="button" class="st-icon-btn" data-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
               <button type="button" class="st-icon-btn" data-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
               <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
@@ -1615,21 +1657,17 @@ async function mountStudioShell() {
       stage.innerHTML = renderSideShell({
         icon: ICO.cert,
         title: 'Certifications',
-        count: list.length,
+        count: countVisLabel(list),
         actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-rec-btn" title="Add Certification">${ICO.plus}</button>`,
-        itemsHtml: list.map((it) => `
-          <button type="button" class="dt-side-item ${cert?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
-            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
-            <div class="dt-side-meta">
-              <span class="dt-side-name">${esc(it.title || 'Untitled')}</span>
-              <span class="dt-side-kicker">${esc(it.year || '')} · ${esc(it.tag || 'CERTIFIED')}</span>
-            </div>
-          </button>
-        `).join(''),
+        itemsHtml: list.map((it) => renderSideItemRow({
+          id: it.id, selected: cert?.id === it.id, visible: it.visible !== false,
+          thumb: it.coverImage || '', name: it.title || 'Untitled', kicker: `${it.year || ''} · ${it.tag || 'CERTIFIED'}`
+        })).join(''),
         detailHtml: cert ? `
           <div class="dt-head">
             <div class="dt-head-title" id="dt-active-heading">${esc(cert.title || 'Untitled')}</div>
             <div class="dt-head-actions">
+              ${renderVisTogglePill(cert.visible !== false)}
               <button type="button" class="st-icon-btn" data-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
               <button type="button" class="st-icon-btn" data-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
               <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
@@ -1688,21 +1726,17 @@ async function mountStudioShell() {
       stage.innerHTML = renderSideShell({
         icon: ICO.clipboard,
         title: 'Experience',
-        count: list.length,
+        count: countVisLabel(list),
         actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-rec-btn" title="Add Experience">${ICO.plus}</button>`,
-        itemsHtml: list.map((it) => `
-          <button type="button" class="dt-side-item ${ex?.id === it.id ? 'is-selected' : ''}" data-pick-item="${esc(it.id)}">
-            ${it.coverImage ? `<img class="dt-side-thumb" src="${esc(it.coverImage)}" alt="" />` : ''}
-            <div class="dt-side-meta">
-              <span class="dt-side-name">${esc(it.org || 'Organization')}</span>
-              <span class="dt-side-kicker">${esc(it.role || '')}</span>
-            </div>
-          </button>
-        `).join(''),
+        itemsHtml: list.map((it) => renderSideItemRow({
+          id: it.id, selected: ex?.id === it.id, visible: it.visible !== false,
+          thumb: it.coverImage || '', name: it.org || 'Organization', kicker: it.role || ''
+        })).join(''),
         detailHtml: ex ? `
           <div class="dt-head">
             <div class="dt-head-title" id="dt-active-heading">${esc(ex.org || 'Organization')}</div>
             <div class="dt-head-actions">
+              ${renderVisTogglePill(ex.visible !== false)}
               <button type="button" class="st-icon-btn" data-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
               <button type="button" class="st-icon-btn" data-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
               <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
@@ -2011,20 +2045,19 @@ async function mountStudioShell() {
       stage.innerHTML = renderSideShell({
         icon: ICO.layers,
         title: 'Stack',
-        count: list.length,
+        count: countVisLabel(list),
         actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-stack-grp" title="Add Category">${ICO.plus}</button>`,
-        itemsHtml: list.map((g) => `
-          <button type="button" class="dt-side-item ${grp?.id === g.id ? 'is-selected' : ''}" data-pick-item="${esc(g.id)}">
-            <div class="dt-side-meta">
-              <span class="dt-side-name">${esc(g.label || 'Category')}</span>
-              <span class="dt-side-kicker">${(g.items || []).length} items</span>
-            </div>
-          </button>
-        `).join(''),
+        itemsHtml: list.map((g) => renderSideItemRow({
+          id: g.id, selected: grp?.id === g.id, visible: g.visible !== false,
+          name: g.label || 'Category', kicker: `${(g.items || []).length} items`
+        })).join(''),
         detailHtml: grp ? `
           <div class="dt-head">
             <div class="dt-head-title" id="dt-active-heading">${esc(grp.label || 'Category')}</div>
-            <button type="button" class="st-icon-btn st-icon-btn--danger" id="del-stack-grp" title="Delete Category">${ICO.trash}</button>
+            <div class="dt-head-actions">
+              ${renderVisTogglePill(grp.visible !== false)}
+              <button type="button" class="st-icon-btn st-icon-btn--danger" id="del-stack-grp" title="Delete Category">${ICO.trash}</button>
+            </div>
           </div>
           <div class="dt-grid-2">
             <div class="st-field"><label>Category Title</label><input class="st-input" data-gl="label" value="${esc(grp.label)}" /></div>
@@ -2053,8 +2086,20 @@ async function mountStudioShell() {
       stage.querySelectorAll('[data-pick-item]').forEach((b) => {
         b.addEventListener('click', () => { selectedByTab.stack = b.dataset.pickItem; renderDetailsStage(); });
       });
+      stage.querySelectorAll('[data-toggle-vis]').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const target = list.find((x) => x.id === chk.dataset.toggleVis);
+          if (!target) return;
+          mutateAndSync(() => { target.visible = chk.checked; }, { rerenderDetails: true });
+          toast(chk.checked ? 'Displayed on portfolio' : 'Hidden from portfolio');
+        });
+      });
 
       if (grp) {
+        stage.querySelector('[data-item-vis-head]')?.addEventListener('change', (e) => {
+          mutateAndSync(() => { grp.visible = e.target.checked; }, { rerenderDetails: true });
+          toast(e.target.checked ? 'Displayed on portfolio' : 'Hidden from portfolio');
+        });
         stage.querySelectorAll('[data-gl]').forEach((inp) => {
           inp.addEventListener('input', () => {
             mutateAndSync(() => { grp[inp.dataset.gl] = inp.value; });
@@ -2326,12 +2371,16 @@ async function mountStudioShell() {
             </div>
             <div class="dt-list">
               ${(sec.items || []).map((it, iIdx) => `
-                <div class="dt-card" style="padding:12px;" data-cs-item="${iIdx}">
+                <div class="dt-card" style="padding:12px;${it.visible === false ? 'opacity:0.55;' : ''}" data-cs-item="${iIdx}">
                   <div class="dt-grid-2">
                     <input class="st-input" data-csi="title" value="${esc(it.title)}" placeholder="Item Title" />
                     <input class="st-input" data-csi="url" value="${esc(it.url || '')}" placeholder="Link URL" />
                   </div>
                   <div style="display:flex;gap:8px;align-items:center;">
+                    <label class="st-vis-pill ${it.visible === false ? 'is-off' : ''}" title="Toggle display">
+                      <input type="checkbox" data-csi-vis="1" ${it.visible !== false ? 'checked' : ''} />
+                      <span>${it.visible !== false ? 'Shown' : 'Hidden'}</span>
+                    </label>
                     <input class="st-input" data-csi="description" value="${esc(it.description)}" placeholder="Description" />
                     <button type="button" class="st-icon-btn" data-csi-img="1" title="Image">${ICO.image}</button>
                     <button type="button" class="st-icon-btn st-icon-btn--danger" data-csi-del="1" title="Delete">${ICO.trash}</button>
@@ -2436,6 +2485,9 @@ async function mountStudioShell() {
             ir.querySelectorAll('[data-csi]').forEach((inp) => {
               inp.addEventListener('input', () => mutateAndSync(() => { it[inp.dataset.csi] = inp.value; }));
             });
+            ir.querySelector('[data-csi-vis]')?.addEventListener('change', (e) => {
+              mutateAndSync(() => { it.visible = e.target.checked; }, { rerenderDetails: true });
+            });
             ir.querySelector('[data-csi-img]')?.addEventListener('click', () => {
               openAssetPicker('general', (url) => mutateAndSync(() => { it.image = url; }, { rerenderDetails: true }));
             });
@@ -2449,15 +2501,27 @@ async function mountStudioShell() {
   }
 
   function bindSingleRecord(stage, tabKey, listKey, idx, item, titleField, extraBinder) {
+    const arr = workspaceStore.content[listKey] || [];
     stage.querySelectorAll('[data-pick-item]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedByTab[tabKey] = btn.dataset.pickItem;
         renderDetailsStage();
       });
     });
+    stage.querySelectorAll('[data-toggle-vis]').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const target = arr.find((x) => x.id === chk.dataset.toggleVis);
+        if (!target) return;
+        mutateAndSync(() => { target.visible = chk.checked; }, { rerenderDetails: true });
+        toast(chk.checked ? 'Displayed on portfolio' : 'Hidden from portfolio');
+      });
+    });
     if (!item || idx < 0) return;
 
-    const arr = workspaceStore.content[listKey];
+    stage.querySelector('[data-item-vis-head]')?.addEventListener('change', (e) => {
+      mutateAndSync(() => { item.visible = e.target.checked; }, { rerenderDetails: true });
+      toast(e.target.checked ? 'Displayed on portfolio' : 'Hidden from portfolio');
+    });
 
     stage.querySelectorAll('[data-f]').forEach((inp) => {
       inp.addEventListener('input', () => {
@@ -2586,9 +2650,10 @@ async function mountStudioShell() {
       modelScene?.pause();
       if (activePortfolio === 'dev') {
         ensureRenderMode();
+        const visContent = filterVisibleContent(workspaceStore.content);
         renderScene?.applySceneLayout(workspaceStore.sceneLayout);
-        renderScene?.updatePortfolioData(workspaceStore.content);
-        renderPanels?.updateData(workspaceStore.content);
+        renderScene?.updatePortfolioData(visContent);
+        renderPanels?.updateData(visContent);
         setTimeout(() => { renderScene?.resize(); renderScene?.resume(); }, 40);
       }
     } else if (nextMode === 'model') {

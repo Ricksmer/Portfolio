@@ -606,4 +606,33 @@ class WorkspaceStore {
   }
 }
 
+export function filterVisibleContent(content) {
+  if (!content || typeof content !== 'object') return content;
+  const vis = (arr) => (Array.isArray(arr) ? arr.filter((x) => x && x.visible !== false) : []);
+  const cs = content.creativeStudio && typeof content.creativeStudio === 'object'
+    ? {
+        ...content.creativeStudio,
+        pubmats: vis(content.creativeStudio.pubmats),
+        editorial: vis(content.creativeStudio.editorial),
+        branding: vis(content.creativeStudio.branding),
+        motion: vis(content.creativeStudio.motion),
+        artifacts: vis(content.creativeStudio.artifacts)
+      }
+    : content.creativeStudio;
+  return {
+    ...content,
+    projects: vis(content.projects),
+    achievements: vis(content.achievements),
+    certifications: vis(content.certifications),
+    experience: vis(content.experience),
+    techStack: vis(content.techStack),
+    creativeShowcase: vis(content.creativeShowcase),
+    customSections: vis(content.customSections).map((sec) => ({
+      ...sec,
+      items: vis(sec.items)
+    })),
+    creativeStudio: cs
+  };
+}
+
 export const workspaceStore = new WorkspaceStore();

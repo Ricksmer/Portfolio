@@ -2,7 +2,7 @@
  * V5 Application Bootstrap — Supabase-Synced Obsidian Atelier, Stealth Keyhole & Mobile Landscape Gate
  */
 
-import { workspaceStore, applyWorkspaceTheme } from './modules/supabase-client.js?v=28';
+import { workspaceStore, applyWorkspaceTheme, filterVisibleContent } from './modules/supabase-client.js?v=29';
 import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=46';
 import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=33';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
@@ -60,7 +60,8 @@ async function bootstrap() {
   document.documentElement.dataset.theme = savedTheme;
 
   // Load canonical portfolio content, 3D workspace layout & approved peer reviews from Supabase
-  const { content, sceneLayout, peerReviews } = await workspaceStore.load();
+  const { content: rawContent, sceneLayout, peerReviews } = await workspaceStore.load();
+  const content = filterVisibleContent(rawContent);
   applyWorkspaceTheme(sceneLayout, content);
 
   const landingEl = document.getElementById('atelier-landing');
@@ -206,7 +207,8 @@ async function bootstrap() {
 
   // Live Supabase Realtime + Cross-Tab Studio Sync
   workspaceStore.connectRealtime();
-  workspaceStore.subscribe(({ content: nextContent, sceneLayout: nextLayout, peerReviews: nextReviews }, ev) => {
+  workspaceStore.subscribe(({ content: rawNextContent, sceneLayout: nextLayout, peerReviews: nextReviews }, ev) => {
+    const nextContent = filterVisibleContent(rawNextContent);
     applyWorkspaceTheme(nextLayout, nextContent);
     syncOrbEmail(nextContent);
     if (summaryContentEl) summaryContentEl.innerHTML = renderLightweightSummary(nextContent);
@@ -358,7 +360,7 @@ async function bootstrap() {
     setDevTourBarProgress(idx, 0.06);
 
     const step = DEV_TOUR_ORDER[idx];
-    const live = workspaceStore.content || content;
+    const live = filterVisibleContent(workspaceStore.content || content);
     const liveRevs = workspaceStore.peerReviews || peerReviews || [];
     const leftBody = document.getElementById('atelier-focus-left-content');
     const rightBody = document.getElementById('atelier-focus-right-content');
