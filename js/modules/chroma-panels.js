@@ -60,6 +60,34 @@ function renderGalleryImages(item) {
   `;
 }
 
+function resolveArtTeasers(data) {
+  const studio = data?.creativeStudio;
+  if (studio && typeof studio === 'object') {
+    const combined = [
+      ...(studio.pubmats || []).map((x) => ({ ...x, _cat: x.kicker || 'PUBMATS & CAMPAIGNS' })),
+      ...(studio.editorial || []).map((x) => ({ ...x, _cat: x.kicker || 'EDITORIAL & PRINTS' })),
+      ...(studio.branding || []).map((x) => ({ ...x, _cat: x.kicker || 'BRAND SYSTEMS' })),
+      ...(studio.motion || []).map((x) => ({ ...x, _cat: x.kicker || 'MOTION & REELS' })),
+      ...(studio.artifacts || []).map((x) => ({ ...x, _cat: x.kicker || 'VISUAL ARTIFACTS' }))
+    ];
+    if (combined.length) {
+      // Showcase items with cover images first, then top Art Atelier highlights (up to 6 slides)
+      const sorted = [
+        ...combined.filter((x) => x.coverImage),
+        ...combined.filter((x) => !x.coverImage)
+      ].slice(0, 6);
+      return sorted.map((it) => ({
+        id: it.id,
+        title: it.title || 'Creative Work',
+        category: it._cat,
+        previewText: it.summary || '',
+        coverImage: it.coverImage || ''
+      }));
+    }
+  }
+  return data?.creativeShowcase || [];
+}
+
 function escapeHtml(str = '') {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -732,7 +760,7 @@ export function initChromaPanels({
   let peerReviewIdx = 0;
   let reviewFormOpen = false;
   let bookSpreads = getBookSpreads(liveData);
-  let creativeItems = liveData.creativeShowcase || [];
+  let creativeItems = resolveArtTeasers(liveData);
   let activeRoom = null;
   let activeDetail = null;
   let bookSpreadIdx = 0;
@@ -1468,7 +1496,8 @@ export function initChromaPanels({
   });
 
   penTextWrap?.addEventListener('click', () => {
-    if (penTextWrap.dataset.creativeId) openDetail('creative', penTextWrap.dataset.creativeId);
+    // All full creative case studies live exclusively in the Creative Edition (Art Portfolio)
+    penPortfolioBtn?.click();
   });
 
   document.addEventListener('keydown', (e) => {
@@ -1506,7 +1535,7 @@ export function initChromaPanels({
     if (!nextData) return;
     liveData = nextData;
     bookSpreads = getBookSpreads(liveData);
-    creativeItems = liveData.creativeShowcase || [];
+    creativeItems = resolveArtTeasers(liveData);
     if (penPortfolioBtn && liveData.contact?.creativePortfolio) {
       penPortfolioBtn.href = liveData.contact.creativePortfolio;
     }
@@ -1566,6 +1595,7 @@ export function initChromaPanels({
       onCreativeSlide?.(creativeIdx);
       updatePenText(true);
     },
+    getCreativeSlideCount: () => creativeItems.length,
     stepPeerReview: (idx) => {
       if (activeRoom !== 'reviews' || !livePeerReviews.length) return;
       peerReviewIdx = ((idx % livePeerReviews.length) + livePeerReviews.length) % livePeerReviews.length;

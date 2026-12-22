@@ -3,8 +3,8 @@
  */
 
 import { workspaceStore, applyWorkspaceTheme } from './modules/supabase-client.js?v=28';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=45';
-import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=32';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=46';
+import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=33';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
 function initLiveClock() {
@@ -496,10 +496,10 @@ async function bootstrap() {
     }
 
     if (step.id === 'creative') {
-      const list = live.creativeShowcase || [];
-      for (let i = 0; i < list.length; i++) {
+      const count = Math.max(panels?.getCreativeSlideCount?.() || 1, 1);
+      for (let i = 0; i < count; i++) {
         if (i > 0) panels?.stepCreativeSlide?.(i);
-        setDevTourBarProgress(idx, 0.18 + ((i + 1) / Math.max(list.length, 1)) * 0.78);
+        setDevTourBarProgress(idx, 0.18 + ((i + 1) / count) * 0.78);
         if (!(await waitTour(2500, token))) return;
       }
       setDevTourBarProgress(idx, 1);

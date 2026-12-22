@@ -2191,8 +2191,28 @@ export function initAtelierScene({
     projectorGroup.add(ring);
   });
 
+  const resolveArtTeaserSlides = (dataObj) => {
+    const st = dataObj?.creativeStudio;
+    if (st && typeof st === 'object') {
+      const all = [
+        ...(st.pubmats || []).map((x) => ({ ...x, category: x.kicker || 'PUBMATS & CAMPAIGNS' })),
+        ...(st.editorial || []).map((x) => ({ ...x, category: x.kicker || 'EDITORIAL & PRINTS' })),
+        ...(st.branding || []).map((x) => ({ ...x, category: x.kicker || 'BRAND SYSTEMS' })),
+        ...(st.motion || []).map((x) => ({ ...x, category: x.kicker || 'MOTION & REELS' })),
+        ...(st.artifacts || []).map((x) => ({ ...x, category: x.kicker || 'VISUAL ARTIFACTS' }))
+      ];
+      if (all.length) {
+        return [
+          ...all.filter((x) => x.coverImage),
+          ...all.filter((x) => !x.coverImage)
+        ].slice(0, 6);
+      }
+    }
+    return dataObj?.creativeShowcase || [];
+  };
+
   const carouselRing = new THREE.Group(); projectorGroup.add(carouselRing);
-  const creativeItems = portfolioData?.creativeShowcase || [];
+  const creativeItems = resolveArtTeaserSlides(portfolioData);
   const creativeCount = Math.max(creativeItems.length, 1);
   const carouselRadius = 0.84;
   creativeItems.forEach((item, i) => {
@@ -3620,7 +3640,7 @@ export function initAtelierScene({
       currentClipIdx = 0;
       clipPageCanvas.draw(currentClipExp, 0, nextData.experience.length);
     }
-    rebuildCreativeSlides(nextData.creativeShowcase || []);
+    rebuildCreativeSlides(resolveArtTeaserSlides(nextData));
     if (focusedRoomId === 'projects' && nextData.projects?.[0]) {
       liveScreen.setProject(nextData.projects[0]);
       liveScreen.render(clock.getElapsedTime());
@@ -4122,7 +4142,7 @@ export function initAtelierScene({
 
     trophyKnot.rotation.y = t * 0.35;
 
-    const liveCreativeCount = Math.max((liveData?.creativeShowcase || []).length, 1);
+    const liveCreativeCount = Math.max(resolveArtTeaserSlides(liveData).length, 1);
     if (focusedRoomId === 'creative' && penAnim.proj > 0.7) {
       if (!isDraggingCarousel) carouselAngle -= 0.0042;
       carouselRing.rotation.y += (carouselAngle - carouselRing.rotation.y) * 0.14;

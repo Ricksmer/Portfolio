@@ -86,7 +86,6 @@ const DETAILS_TABS = [
   { id: 'certifications', label: 'Certifications', icon: ICO.cert },
   { id: 'experience', label: 'Experience', icon: ICO.clipboard },
   { id: 'reviews', label: 'Peer Reviews (Moderation)', icon: ICO.sticky },
-  { id: 'creative', label: 'Creative Works', icon: ICO.pen },
   { id: 'stack', label: 'Tech Stack', icon: ICO.layers },
   { id: 'identity', label: 'Identity & Contact', icon: ICO.user },
   { id: 'workspace', label: 'Workspace, Sections & Borders', icon: ICO.sliders }
