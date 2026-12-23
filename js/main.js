@@ -257,7 +257,6 @@ async function bootstrap() {
     { id: 'certifications', label: 'Certifications', caption: 'Verified Credentials', accent: '#6ee7b7', hint: 'Hover any credential to preview on the desk stand · click to view full certificate.' },
     { id: 'stack', label: 'Tech Stack', caption: 'Languages & Cloud', accent: '#7dd3fc', hint: 'Hover any tool card in the drawer or side panels to float and inspect.' },
     { id: 'reviews', label: 'Peer Reviews', caption: 'Verified Sticky Notes', accent: '#f6d38b', hint: 'Click a review card to flip the sticky note, or tap + Add Review to leave one.' },
-    { id: 'creative', label: 'Creative Works', caption: 'Hologram Doorway', accent: '#c4b5fd', hint: 'Drag the 3D hologram to spin · click "View Creative Portfolio" to walk through the door.' },
     { id: 'contact', label: 'Contact', caption: 'Direct Channels', accent: '#f0abcb', hint: 'Click the floating chrome orb to open your email app directly.' },
     { id: 'coffee', label: 'Buy Me a Coffee', caption: 'Support Studio', accent: '#d6a77a', hint: 'Click the support button on the right to fuel late-night builds.' }
   ];

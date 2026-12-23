@@ -2670,42 +2670,37 @@ html[data-theme="light"] .corner-pill-btn.is-playing {
   border-color: #0d111a;
 }
 
-/* Play Mode Swap: Hide Navigate Pill & Show Red-Accented Square Exit Circle Button */
-.corner-exit-btn {
+/* Play Mode: Hide Bottom-Right Navigate Pill & Style Red-Accented Square Exit Circle on Center Dock */
+body.is-tour-active #dev-tour-play-btn {
   display: none;
-  background: rgba(127, 29, 29, 0.88);
-  color: #fecaca;
-  border: 1px solid rgba(248, 113, 113, 0.65);
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18), 0 10px 26px rgba(127, 29, 29, 0.45);
 }
 
-.corner-exit-btn:hover {
-  transform: translateY(-2px) scale(1.05);
+.tour-circle-btn.tour-exit-btn {
+  background: linear-gradient(165deg, rgba(153, 27, 27, 0.92) 0%, rgba(105, 18, 18, 0.96) 100%);
+  color: #fecaca;
+  border: 1px solid rgba(248, 113, 113, 0.65);
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.16), 0 12px 26px rgba(127, 29, 29, 0.45);
+}
+
+.tour-circle-btn.tour-exit-btn:hover {
+  transform: translateY(-2px) scale(1.06);
   background: #ef4444;
   color: #ffffff;
   border-color: #fca5a5;
-  box-shadow: 0 0 22px rgba(239, 68, 68, 0.55), 0 12px 28px rgba(0, 0, 0, 0.48);
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.55), 0 14px 30px rgba(0, 0, 0, 0.5);
 }
 
-html[data-theme="light"] .corner-exit-btn {
+html[data-theme="light"] .tour-circle-btn.tour-exit-btn {
   background: #dc2626;
   color: #ffffff;
   border-color: #ef4444;
   box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16), 0 10px 24px rgba(220, 38, 38, 0.28);
 }
 
-html[data-theme="light"] .corner-exit-btn:hover {
+html[data-theme="light"] .tour-circle-btn.tour-exit-btn:hover {
   background: #b91c1c;
   color: #ffffff;
   border-color: #dc2626;
-}
-
-body.is-tour-active #dev-tour-play-btn {
-  display: none;
-}
-
-body.is-tour-active .corner-exit-btn {
-  display: inline-flex;
 }
 
 /* Theme-Aware Guided Walkthrough Transition Overlay */

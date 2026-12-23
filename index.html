@@ -27,7 +27,7 @@
 
   <!-- V5 Obsidian Atelier × Dark CHROMA Styles -->
   <link rel="stylesheet" href="css/v5-tokens.css?v=20" />
-  <link rel="stylesheet" href="css/components/atelier.css?v=50" />
+  <link rel="stylesheet" href="css/components/atelier.css?v=51" />
   <link rel="stylesheet" href="css/components/chroma-panels.css?v=20" />
   <link rel="stylesheet" href="css/components/admin.css?v=20" />
 
@@ -126,6 +126,9 @@
       <span class="tour-hint-text" id="dev-tour-hint-text"></span>
     </div>
     <div class="tour-dock-row">
+      <button type="button" class="tour-circle-btn tour-exit-btn" id="dev-tour-exit-btn" aria-label="Return to Desk View" title="Return to Desk View">
+        <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+      </button>
       <button type="button" class="tour-circle-btn" id="dev-tour-prev" aria-label="Previous Section" title="Previous Section">
         <span class="cube-trail-fx" aria-hidden="true"></span>
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
@@ -142,7 +145,7 @@
             <span class="tour-pill-title" id="dev-tour-title">Portfolio Book</span>
             <span class="tour-pill-caption" id="dev-tour-caption">Overview &amp; Monograph</span>
           </span>
-          <span class="tour-pill-counter" id="dev-tour-counter">01/11</span>
+          <span class="tour-pill-counter" id="dev-tour-counter">01/10</span>
           <svg class="tour-pill-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>
         </button>
       </div>
@@ -153,14 +156,11 @@
     </div>
   </nav>
 
-  <!-- Right-Corner Controls: Silver "Navigate" Pill (Idle) / Red Square Exit Circle (Play Mode) + Summary Icon -->
+  <!-- Right-Corner Controls: Silver "Navigate" Pill (Idle) + Summary Icon -->
   <div class="corner-fab-bar" id="dev-corner-fab" aria-label="Atelier Quick Actions">
     <button type="button" class="corner-pill-btn" id="dev-tour-play-btn" aria-label="Navigate Atelier" title="Navigate Atelier">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>
       <span>Navigate</span>
-    </button>
-    <button type="button" class="corner-icon-btn corner-exit-btn" id="dev-tour-exit-btn" aria-label="Return to Desk View" title="Return to Desk View">
-      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
     </button>
     <button type="button" class="corner-icon-btn" id="dev-corner-summary-btn" aria-label="Open Summary" title="Open Summary">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -279,6 +279,6 @@
   </div>
 
   <!-- Native ES Module Application Bootstrap -->
-  <script type="module" src="js/main.js?v=53"></script>
+  <script type="module" src="js/main.js?v=54"></script>
 </body>
 </html>
