@@ -21,6 +21,35 @@ export function createStudioAudio() {
   let barIdx = 0;
   let pulseLevel = 0;
   let lastBeatMs = 0;
+  let unlockCleanup = null;
+
+  const clearUnlockListeners = () => {
+    if (unlockCleanup) {
+      unlockCleanup();
+      unlockCleanup = null;
+    }
+  };
+
+  const attachUnlockFallback = () => {
+    if (unlockCleanup) return;
+    const events = ['pointerdown', 'keydown', 'touchstart', 'click'];
+    const unlock = () => {
+      clearUnlockListeners();
+      if (!playing || !ctx || !masterGain) return;
+      ctx.resume().then(() => {
+        if (!playing || !ctx || !masterGain) return;
+        const now = ctx.currentTime;
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
+        masterGain.gain.linearRampToValueAtTime(0.62, now + 0.65);
+        triggerBar();
+        if (stepTimer) clearInterval(stepTimer);
+        stepTimer = setInterval(triggerBar, 3600);
+      }).catch(() => {});
+    };
+    events.forEach((ev) => window.addEventListener(ev, unlock, { passive: true, capture: true }));
+    unlockCleanup = () => events.forEach((ev) => window.removeEventListener(ev, unlock, { capture: true }));
+  };
 
   const ensureContext = () => {
     if (ctx) return ctx;
@@ -154,23 +183,38 @@ export function createStudioAudio() {
   const start = () => {
     const c = ensureContext();
     if (!c) return false;
-    if (c.state === 'suspended') c.resume().catch(() => {});
+    clearUnlockListeners();
     playing = true;
-    playSwitchClick(true);
 
-    const now = c.currentTime;
-    masterGain.gain.cancelScheduledValues(now);
-    masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
-    masterGain.gain.linearRampToValueAtTime(0.62, now + 0.75);
+    const launchLoop = () => {
+      if (!playing || !ctx || !masterGain) return;
+      const now = ctx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
+      masterGain.gain.linearRampToValueAtTime(0.62, now + 0.75);
+      triggerBar();
+      if (stepTimer) clearInterval(stepTimer);
+      stepTimer = setInterval(triggerBar, 3600);
+    };
 
-    triggerBar();
-    if (stepTimer) clearInterval(stepTimer);
-    stepTimer = setInterval(triggerBar, 3600);
+    if (c.state === 'suspended') {
+      c.resume().then(() => {
+        clearUnlockListeners();
+        launchLoop();
+      }).catch(() => {
+        attachUnlockFallback();
+      });
+      attachUnlockFallback();
+    } else {
+      playSwitchClick(true);
+      launchLoop();
+    }
     return true;
   };
 
   const stop = () => {
     playing = false;
+    clearUnlockListeners();
     if (stepTimer) {
       clearInterval(stepTimer);
       stepTimer = null;
@@ -199,6 +243,7 @@ export function createStudioAudio() {
   };
 
   const destroy = () => {
+    clearUnlockListeners();
     if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
     playing = false;
     if (ctx) {

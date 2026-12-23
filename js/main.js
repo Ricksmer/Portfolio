@@ -3,7 +3,7 @@
  */
 
 import { workspaceStore, applyWorkspaceTheme, filterVisibleContent } from './modules/supabase-client.js?v=30';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=55';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=56';
 import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=35';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
@@ -765,8 +765,7 @@ async function bootstrap() {
   if (urlParams.get('portal') === 'door' || document.documentElement.classList.contains('is-portal-entry')) {
     history.replaceState(null, '', window.location.pathname);
     enter3DAtelierInstant(false);
-    // Start studio audio cleanly on first gesture after doorway arrival (browser autoplay policy)
-    window.addEventListener('pointerdown', () => atelier?.ensureAudioPlaying?.(), { once: true });
+    atelier?.ensureAudioPlaying?.();
     atelier?.playDoorArrival?.();
     const entryVeil = document.getElementById('portal-entry-veil');
     requestAnimationFrame(() => {
