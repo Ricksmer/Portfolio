@@ -276,7 +276,41 @@ async function bootstrap() {
   const devTourNextEl = document.getElementById('dev-tour-next');
   const devTourHintTextEl = document.getElementById('dev-tour-hint-text');
   const devTourPlayBtn = document.getElementById('dev-tour-play-btn');
+  const devTourExitBtn = document.getElementById('dev-tour-exit-btn');
   const devCornerSummaryBtn = document.getElementById('dev-corner-summary-btn');
+  const devInterstitialEl = document.getElementById('dev-tour-interstitial');
+  const devInterstitialKicker = document.getElementById('dev-tour-interstitial-kicker');
+  const devInterstitialPhrase = document.getElementById('dev-tour-interstitial-phrase');
+  let isDevInterstitialRunning = false;
+
+  const playDevTourInterstitial = (phrase, kicker, onMidpoint) => {
+    if (!devInterstitialEl || !window.gsap) {
+      onMidpoint?.();
+      return;
+    }
+    if (isDevInterstitialRunning) return;
+    isDevInterstitialRunning = true;
+    const inner = devInterstitialEl.querySelector('.tour-interstitial-inner');
+    if (devInterstitialKicker) devInterstitialKicker.textContent = kicker || '';
+    if (devInterstitialPhrase) devInterstitialPhrase.textContent = phrase || '';
+    devInterstitialEl.classList.add('is-visible');
+    devInterstitialEl.setAttribute('aria-hidden', 'false');
+
+    const gsap = window.gsap;
+    gsap.killTweensOf([devInterstitialEl, inner]);
+    const tl = gsap.timeline({
+      onComplete: () => {
+        devInterstitialEl.classList.remove('is-visible');
+        devInterstitialEl.setAttribute('aria-hidden', 'true');
+        isDevInterstitialRunning = false;
+      }
+    });
+    tl.fromTo(devInterstitialEl, { opacity: 0 }, { opacity: 1, duration: 0.32, ease: 'power2.out' }, 0)
+      .fromTo(inner, { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.36, ease: 'power3.out' }, 0.06)
+      .add(() => { onMidpoint?.(); }, 0.42)
+      .to(inner, { opacity: 0, y: -10, duration: 0.32, ease: 'power2.in' }, 1.04)
+      .to(devInterstitialEl, { opacity: 0, duration: 0.38, ease: 'power2.inOut' }, 1.12);
+  };
 
   let devTourOpen = false;
   let devTourIdx = 0;
@@ -322,11 +356,12 @@ async function bootstrap() {
 
   const syncDevTourUI = () => {
     const item = DEV_TOUR_ORDER[devTourIdx] || DEV_TOUR_ORDER[0];
+    document.body.classList.toggle('is-tour-active', devTourOpen);
     if (devTourPlayBtn) {
-      devTourPlayBtn.innerHTML = `${devTourOpen ? STOP_ICON_SVG : PLAY_ICON_SVG}<span>Navigate</span>`;
+      devTourPlayBtn.innerHTML = `${PLAY_ICON_SVG}<span>Navigate</span>`;
       devTourPlayBtn.classList.toggle('is-playing', devTourOpen);
-      devTourPlayBtn.setAttribute('aria-label', devTourOpen ? 'Close Navigator' : 'Navigate Atelier');
-      devTourPlayBtn.setAttribute('title', devTourOpen ? 'Close Navigator' : 'Navigate Atelier');
+      devTourPlayBtn.setAttribute('aria-label', 'Navigate Atelier');
+      devTourPlayBtn.setAttribute('title', 'Navigate Atelier');
     }
     if (devTourCounterEl) {
       devTourCounterEl.textContent = `${String(devTourIdx + 1).padStart(2, '0')}/${String(DEV_TOUR_ORDER.length).padStart(2, '0')}`;
@@ -411,19 +446,27 @@ async function bootstrap() {
   });
 
   devTourPlayBtn?.addEventListener('click', () => {
-    if (devTourOpen) {
+    if (devTourOpen || isDevInterstitialRunning) return;
+    playDevTourInterstitial('Navigating the atelier…', 'GUIDED WALKTHROUGH', () => {
+      const curRoom = panels?.getActiveRoom?.();
+      if (!curRoom) {
+        jumpDevTourSection(0);
+      } else {
+        const match = DEV_TOUR_ORDER.findIndex((x) => x.id === curRoom);
+        devTourIdx = match >= 0 ? match : 0;
+        devTourOpen = true;
+        syncDevTourUI();
+      }
+    });
+  });
+
+  devTourExitBtn?.addEventListener('click', () => {
+    if (!devTourOpen || isDevInterstitialRunning) return;
+    playDevTourInterstitial('Stepping back to the desk…', 'FREE EXPLORATION', () => {
       stopDevTour({ closePanel: true, resetIdx: false });
-      return;
-    }
-    const curRoom = panels?.getActiveRoom?.();
-    if (!curRoom) {
-      jumpDevTourSection(0);
-    } else {
-      const match = DEV_TOUR_ORDER.findIndex((x) => x.id === curRoom);
-      devTourIdx = match >= 0 ? match : 0;
-      devTourOpen = true;
-      syncDevTourUI();
-    }
+      if (panels?.isDetailOpen()) panels.closeDetail();
+      if (panels?.isFocusOpen()) panels.closeFocus();
+    });
   });
 
   devCornerSummaryBtn?.addEventListener('click', () => {

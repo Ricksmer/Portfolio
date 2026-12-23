@@ -27,7 +27,7 @@
 
   <!-- V5 Obsidian Atelier × Dark CHROMA Styles -->
   <link rel="stylesheet" href="css/v5-tokens.css?v=20" />
-  <link rel="stylesheet" href="css/components/atelier.css?v=49" />
+  <link rel="stylesheet" href="css/components/atelier.css?v=50" />
   <link rel="stylesheet" href="css/components/chroma-panels.css?v=20" />
   <link rel="stylesheet" href="css/components/admin.css?v=20" />
 
@@ -153,11 +153,14 @@
     </div>
   </nav>
 
-  <!-- Right-Corner Controls: High-Contrast Silver "Navigate" Pill + Summary Icon -->
+  <!-- Right-Corner Controls: Silver "Navigate" Pill (Idle) / Red Square Exit Circle (Play Mode) + Summary Icon -->
   <div class="corner-fab-bar" id="dev-corner-fab" aria-label="Atelier Quick Actions">
     <button type="button" class="corner-pill-btn" id="dev-tour-play-btn" aria-label="Navigate Atelier" title="Navigate Atelier">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>
       <span>Navigate</span>
+    </button>
+    <button type="button" class="corner-icon-btn corner-exit-btn" id="dev-tour-exit-btn" aria-label="Return to Desk View" title="Return to Desk View">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
     </button>
     <button type="button" class="corner-icon-btn" id="dev-corner-summary-btn" aria-label="Open Summary" title="Open Summary">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -167,6 +170,14 @@
         <line x1="8" y1="17" x2="13" y2="17"/>
       </svg>
     </button>
+  </div>
+
+  <!-- Guided Mode Theme-Aware Interstitial Transition Overlay -->
+  <div class="tour-interstitial" id="dev-tour-interstitial" aria-hidden="true">
+    <div class="tour-interstitial-inner">
+      <span class="tour-interstitial-kicker" id="dev-tour-interstitial-kicker"></span>
+      <p class="tour-interstitial-phrase" id="dev-tour-interstitial-phrase"></p>
+    </div>
   </div>
 
   <!-- Live 3D Realistic Obsidian Atelier Stage -->
@@ -268,6 +279,6 @@
   </div>
 
   <!-- Native ES Module Application Bootstrap -->
-  <script type="module" src="js/main.js?v=52"></script>
+  <script type="module" src="js/main.js?v=53"></script>
 </body>
 </html>
