@@ -183,7 +183,14 @@ async function bootstrap() {
     sceneLayout: sceneLayout,
     initialTheme: savedTheme,
     mode: 'render',
-    onSelectRoom: (roomId) => setTimeout(() => panels?.openFocus(roomId), 260),
+    onSelectRoom: (roomId) => {
+      const mIdx = DEV_TOUR_ORDER.findIndex((x) => x.id === roomId);
+      if (mIdx >= 0) {
+        devTourIdx = mIdx;
+        if (devTourOpen) syncDevTourUI();
+      }
+      setTimeout(() => panels?.openFocus(roomId), 260);
+    },
     onCardSwap: (topCardIdx) => panels?.refreshIdentityCard(topCardIdx),
     onCreativeIndexChange: (idx) => panels?.syncCreativeIndex(idx),
     onSafeClick: () => stealthAuth?.openModal(),
@@ -222,20 +229,20 @@ async function bootstrap() {
   });
 
   // =========================================================================
-  // Guided Atelier Auto-Tour (Calm Full-Scroll Choreography + Single-Icon Toggle)
+  // Guided Atelier Navigator (Collapsible Top Pill + Per-Section Hints — Zero Auto-Flip!)
   // =========================================================================
   const DEV_TOUR_ORDER = [
-    { id: 'monograph', label: 'Portfolio Book', accent: '#e6dfd5' },
-    { id: 'about', label: 'Identity', accent: '#93c5fd' },
-    { id: 'projects', label: 'Projects', accent: '#818cf8' },
-    { id: 'experience', label: 'Experience', accent: '#7dd3c8' },
-    { id: 'achievements', label: 'Honors & Awards', accent: '#e6c78b' },
-    { id: 'certifications', label: 'Certifications', accent: '#6ee7b7' },
-    { id: 'stack', label: 'Tech Stack', accent: '#7dd3fc' },
-    { id: 'reviews', label: 'Peer Reviews', accent: '#f6d38b' },
-    { id: 'creative', label: 'Creative Works', accent: '#c4b5fd' },
-    { id: 'contact', label: 'Contact', accent: '#f0abcb' },
-    { id: 'coffee', label: 'Buy Me a Coffee', accent: '#d6a77a' }
+    { id: 'monograph', label: 'Portfolio Book', accent: '#e6dfd5', hint: 'Use the left & right arrow buttons to flip through every spread.' },
+    { id: 'about', label: 'Identity', accent: '#93c5fd', hint: 'Click the floating cards or swap icon to cycle each profile card.' },
+    { id: 'projects', label: 'Projects', accent: '#818cf8', hint: 'Hover any project on either side to preview on the laptop · click to inspect.' },
+    { id: 'experience', label: 'Experience', accent: '#7dd3c8', hint: 'Use the arrows or list items on the right to flip clipboard pages.' },
+    { id: 'achievements', label: 'Honors & Awards', accent: '#e6c78b', hint: 'Hover an award to update the 3D plaque & photo frame · click for details.' },
+    { id: 'certifications', label: 'Certifications', accent: '#6ee7b7', hint: 'Hover any credential to preview on the desk stand · click to view full certificate.' },
+    { id: 'stack', label: 'Tech Stack', accent: '#7dd3fc', hint: 'Hover the 3D logo cards inside the open drawer to lift and inspect.' },
+    { id: 'reviews', label: 'Peer Reviews', accent: '#f6d38b', hint: 'Click a review card to flip the sticky note, or tap + Add Review to leave one.' },
+    { id: 'creative', label: 'Creative Works', accent: '#c4b5fd', hint: 'Drag the 3D hologram to spin · click "View Creative Portfolio" to walk through the door.' },
+    { id: 'contact', label: 'Contact', accent: '#f0abcb', hint: 'Click the floating chrome orb to open your email app directly.' },
+    { id: 'coffee', label: 'Buy Me a Coffee', accent: '#d6a77a', hint: 'Click the support button on the right to fuel late-night builds.' }
   ];
 
   const PLAY_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>';
@@ -244,282 +251,62 @@ async function bootstrap() {
   const devTourPanelEl = document.getElementById('dev-tour-panel');
   const devTourListEl = document.getElementById('dev-tour-list');
   const devTourCounterEl = document.getElementById('dev-tour-counter');
+  const devTourTitleEl = document.getElementById('dev-tour-title');
+  const devTourDotEl = document.getElementById('dev-tour-dot');
+  const devTourTriggerEl = document.getElementById('dev-tour-trigger');
+  const devTourPrevEl = document.getElementById('dev-tour-prev');
+  const devTourNextEl = document.getElementById('dev-tour-next');
+  const devTourHintTextEl = document.getElementById('dev-tour-hint-text');
   const devTourPlayBtn = document.getElementById('dev-tour-play-btn');
   const devCornerSummaryBtn = document.getElementById('dev-corner-summary-btn');
 
   let devTourOpen = false;
-  let devTourPlaying = false;
   let devTourIdx = 0;
-  let devTourToken = 0;
-  let devTourTimers = [];
-  let devTourScrollTweens = [];
 
-  const clearDevTourTimers = () => {
-    devTourTimers.forEach((id) => clearTimeout(id));
-    devTourTimers = [];
-    devTourScrollTweens.forEach((tw) => tw?.kill?.());
-    devTourScrollTweens = [];
-  };
-
-  const setDevTourBarProgress = (idx, ratio) => {
-    const bar = devTourListEl?.querySelector(`[data-tour-idx="${idx}"] .tour-item-bar`);
-    if (bar) bar.style.transform = `scaleX(${Math.max(0, Math.min(1, ratio))})`;
+  const setDevDropdownExpanded = (expanded) => {
+    devTourPanelEl?.classList.toggle('is-expanded', !!expanded);
+    devTourTriggerEl?.setAttribute('aria-expanded', expanded ? 'true' : 'false');
   };
 
   const syncDevTourUI = () => {
+    const item = DEV_TOUR_ORDER[devTourIdx] || DEV_TOUR_ORDER[0];
     if (devTourPlayBtn) {
-      devTourPlayBtn.innerHTML = devTourPlaying ? STOP_ICON_SVG : PLAY_ICON_SVG;
-      devTourPlayBtn.classList.toggle('is-playing', devTourPlaying);
-      devTourPlayBtn.setAttribute('aria-label', devTourPlaying ? 'Stop Guided Tour' : 'Play Guided Tour');
-      devTourPlayBtn.setAttribute('title', devTourPlaying ? 'Stop Guided Tour' : 'Play Guided Tour');
+      devTourPlayBtn.innerHTML = devTourOpen ? STOP_ICON_SVG : PLAY_ICON_SVG;
+      devTourPlayBtn.classList.toggle('is-playing', devTourOpen);
+      devTourPlayBtn.setAttribute('aria-label', devTourOpen ? 'Close Guided Navigator' : 'Open Guided Navigator');
+      devTourPlayBtn.setAttribute('title', devTourOpen ? 'Close Guided Navigator' : 'Open Guided Navigator');
     }
     if (devTourCounterEl) {
-      devTourCounterEl.textContent = `${String(devTourIdx + 1).padStart(2, '0')} / ${String(DEV_TOUR_ORDER.length).padStart(2, '0')}`;
+      devTourCounterEl.textContent = `${String(devTourIdx + 1).padStart(2, '0')}/${String(DEV_TOUR_ORDER.length).padStart(2, '0')}`;
     }
+    if (devTourTitleEl && item) devTourTitleEl.textContent = item.label;
+    if (devTourDotEl && item) devTourDotEl.style.background = item.accent;
+    if (devTourHintTextEl && item) devTourHintTextEl.textContent = item.hint;
     devTourPanelEl?.classList.toggle('is-open', devTourOpen);
     devTourPanelEl?.setAttribute('aria-hidden', devTourOpen ? 'false' : 'true');
-    document.body.classList.toggle('is-tour-open', devTourOpen);
+    if (!devTourOpen) setDevDropdownExpanded(false);
 
     if (devTourListEl) {
       devTourListEl.querySelectorAll('.tour-item-btn').forEach((btn, i) => {
-        const active = devTourOpen && i === devTourIdx;
-        btn.classList.toggle('is-active', active);
-        const bar = btn.querySelector('.tour-item-bar');
-        if (bar && !active) bar.style.transform = 'scaleX(0)';
-        if (active) btn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        btn.classList.toggle('is-active', devTourOpen && i === devTourIdx);
       });
     }
   };
 
   function stopDevTour({ closePanel = false, resetIdx = false } = {}) {
-    devTourToken++;
-    clearDevTourTimers();
-    devTourPlaying = false;
     if (closePanel) devTourOpen = false;
     if (resetIdx) devTourIdx = 0;
+    setDevDropdownExpanded(false);
     syncDevTourUI();
   }
 
-  const waitTour = (ms, token) => new Promise((resolve) => {
-    if (token !== devTourToken || !devTourPlaying) { resolve(false); return; }
-    const tid = setTimeout(() => {
-      resolve(token === devTourToken && devTourPlaying);
-    }, ms);
-    devTourTimers.push(tid);
-  });
-
-  // Calm smooth auto-scroll of a focus panel body from top -> bottom so every detail is readable
-  const smoothScrollContainer = (el, token) => new Promise((resolve) => {
-    if (!el || token !== devTourToken || !devTourPlaying) { resolve(token === devTourToken && devTourPlaying); return; }
-    const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
-    if (maxScroll <= 18) { resolve(true); return; }
-    const dur = Math.min(5.2, Math.max(1.8, maxScroll / 150));
-    if (window.gsap) {
-      const tw = window.gsap.to(el, {
-        scrollTop: maxScroll,
-        duration: dur,
-        ease: 'sine.inOut',
-        onComplete: () => resolve(token === devTourToken && devTourPlaying)
-      });
-      devTourScrollTweens.push(tw);
-    } else {
-      el.scrollTo({ top: maxScroll, behavior: 'smooth' });
-      const tid = setTimeout(() => resolve(token === devTourToken && devTourPlaying), dur * 1000);
-      devTourTimers.push(tid);
-    }
-  });
-
-  const scrollCardIntoViewCalm = (selector, containerEl) => {
-    if (!containerEl) return;
-    const card = containerEl.querySelector(selector);
-    if (!card) return;
-    containerEl.querySelectorAll('.is-selected').forEach((el) => el.classList.remove('is-selected'));
-    card.classList.add('is-selected');
-    const targetTop = Math.max(0, card.offsetTop - Math.max(40, (containerEl.clientHeight - card.offsetHeight) * 0.35));
-    if (window.gsap) {
-      const tw = window.gsap.to(containerEl, { scrollTop: targetTop, duration: 0.72, ease: 'power2.out' });
-      devTourScrollTweens.push(tw);
-    } else {
-      containerEl.scrollTo({ top: targetTop, behavior: 'smooth' });
-    }
-  };
-
-  const runDevTourAt = async (idx) => {
-    if (!devTourPlaying) return;
-    if (idx >= DEV_TOUR_ORDER.length) {
-      stopDevTour({ closePanel: true, resetIdx: true });
-      if (panels?.isFocusOpen()) panels.closeFocus();
-      return;
-    }
-
-    const token = ++devTourToken;
-    clearDevTourTimers();
-    devTourIdx = idx;
+  const jumpDevTourSection = (idx) => {
+    const total = DEV_TOUR_ORDER.length;
+    devTourIdx = ((idx % total) + total) % total;
     devTourOpen = true;
+    setDevDropdownExpanded(false);
     syncDevTourUI();
-    setDevTourBarProgress(idx, 0.06);
-
-    const step = DEV_TOUR_ORDER[idx];
-    const live = filterVisibleContent(workspaceStore.content || content);
-    const liveRevs = workspaceStore.peerReviews || peerReviews || [];
-    const leftBody = document.getElementById('atelier-focus-left-content');
-    const rightBody = document.getElementById('atelier-focus-right-content');
-
-    if (panels?.getActiveRoom?.() !== step.id) {
-      focusObject(step.id);
-    }
-
-    // 1. Wait for camera flight + 3D prop choreography + panel slide-in to COMPLETELY settle first
-    const settleMs = step.id === 'creative' ? 2400 : (step.id === 'about' || step.id === 'coffee' ? 2100 : 1850);
-    if (!(await waitTour(settleMs, token))) return;
-    setDevTourBarProgress(idx, 0.18);
-
-    if (step.id === 'monograph') {
-      const total = Math.max(panels?.getBookSpreadCount?.() || 5, 1);
-      // Let Spread 1 settle nicely so portrait + summary are readable
-      if (!(await waitTour(2200, token))) return;
-      for (let s = 1; s < total; s++) {
-        panels?.stepBookSpread?.(s);
-        setDevTourBarProgress(idx, 0.18 + (s / total) * 0.78);
-        // Wait for 0.6s paper curl animation + calm reading settle
-        if (!(await waitTour(2900, token))) return;
-      }
-      setDevTourBarProgress(idx, 1);
-      if (!(await waitTour(900, token))) return;
-      runDevTourAt(idx + 1);
-      return;
-    }
-
-    if (step.id === 'about') {
-      const totalCards = 4;
-      for (let c = 0; c < totalCards; c++) {
-        if (c > 0) {
-          panels?.stepIdentitySwap?.();
-          // Wait for card swap animation to settle cleanly
-          if (!(await waitTour(1400, token))) return;
-        }
-        setDevTourBarProgress(idx, 0.2 + ((c + 0.5) / totalCards) * 0.75);
-        if (rightBody) rightBody.scrollTop = 0;
-        if (!(await smoothScrollContainer(rightBody, token))) return;
-        if (!(await waitTour(1900, token))) return;
-      }
-      setDevTourBarProgress(idx, 1);
-      if (!(await waitTour(800, token))) return;
-      runDevTourAt(idx + 1);
-      return;
-    }
-
-    if (step.id === 'projects') {
-      const list = live.projects || [];
-      for (let i = 0; i < list.length; i++) {
-        const p = list[i];
-        atelier?.previewProject?.(p);
-        scrollCardIntoViewCalm(`[data-preview-project="${CSS.escape(p.id)}"]`, leftBody);
-        scrollCardIntoViewCalm(`[data-preview-project="${CSS.escape(p.id)}"]`, rightBody);
-        setDevTourBarProgress(idx, 0.18 + ((i + 1) / Math.max(list.length, 1)) * 0.78);
-        if (!(await waitTour(2400, token))) return;
-      }
-      setDevTourBarProgress(idx, 1);
-      if (!(await waitTour(800, token))) return;
-      runDevTourAt(idx + 1);
-      return;
-    }
-
-    if (step.id === 'experience') {
-      const list = live.experience || [];
-      for (let i = 0; i < list.length; i++) {
-        if (i > 0) {
-          panels?.stepClipboardPage?.(i);
-          if (!(await waitTour(1300, token))) return;
-        }
-        setDevTourBarProgress(idx, 0.18 + ((i + 0.6) / Math.max(list.length, 1)) * 0.76);
-        if (rightBody) rightBody.scrollTop = 0;
-        if (!(await waitTour(1800, token))) return;
-      }
-      if (!(await smoothScrollContainer(rightBody, token))) return;
-      setDevTourBarProgress(idx, 1);
-      if (!(await waitTour(900, token))) return;
-      runDevTourAt(idx + 1);
-      return;
-    }
-
-    if (step.id === 'achievements') {
-      const list = live.achievements || [];
-      for (let i = 0; i < list.length; i++) {
-        const a = list[i];
-        atelier?.previewAchievement?.(a);
-        scrollCardIntoViewCalm(`[data-preview-achievement="${CSS.escape(a.id)}"]`, leftBody);
-        scrollCardIntoViewCalm(`[data-preview-achievement="${CSS.escape(a.id)}"]`, rightBody);
-        setDevTourBarProgress(idx, 0.18 + ((i + 1) / Math.max(list.length, 1)) * 0.78);
-        if (!(await waitTour(2400, token))) return;
-      }
-      setDevTourBarProgress(idx, 1);
-      if (!(await waitTour(800, token))) return;
-      runDevTourAt(idx + 1);
-      return;
-    }
-
-    if (step.id === 'certifications') {
-      const list = live.certifications || [];
-      for (let i = 0; i < list.length; i++) {
-        const c = list[i];
-        atelier?.previewCertification?.(c);
-        scrollCardIntoViewCalm(`[data-preview-certification="${CSS.escape(c.id)}"]`, leftBody);
-        scrollCardIntoViewCalm(`[data-preview-certification="${CSS.escape(c.id)}"]`, rightBody);
-        setDevTourBarProgress(idx, 0.18 + ((i + 1) / Math.max(list.length, 1)) * 0.78);
-        if (!(await waitTour(2300, token))) return;
-      }
-      setDevTourBarProgress(idx, 1);
-      if (!(await waitTour(800, token))) return;
-      runDevTourAt(idx + 1);
-      return;
-    }
-
-    if (step.id === 'reviews') {
-      if (liveRevs.length) {
-        for (let i = 0; i < liveRevs.length; i++) {
-          if (i > 0) {
-            panels?.stepPeerReview?.(i);
-            if (!(await waitTour(900, token))) return;
-          }
-          const cards = rightBody?.querySelectorAll('.review-note-card');
-          if (cards?.[i]) cards[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-          setDevTourBarProgress(idx, 0.2 + ((i + 1) / liveRevs.length) * 0.76);
-          if (!(await waitTour(2300, token))) return;
-        }
-      } else {
-        if (!(await smoothScrollContainer(rightBody, token))) return;
-        if (!(await waitTour(2200, token))) return;
-      }
-      setDevTourBarProgress(idx, 1);
-      if (!(await waitTour(800, token))) return;
-      runDevTourAt(idx + 1);
-      return;
-    }
-
-    if (step.id === 'creative') {
-      const count = Math.max(panels?.getCreativeSlideCount?.() || 1, 1);
-      for (let i = 0; i < count; i++) {
-        if (i > 0) panels?.stepCreativeSlide?.(i);
-        setDevTourBarProgress(idx, 0.18 + ((i + 1) / count) * 0.78);
-        if (!(await waitTour(2500, token))) return;
-      }
-      setDevTourBarProgress(idx, 1);
-      if (!(await waitTour(900, token))) return;
-      runDevTourAt(idx + 1);
-      return;
-    }
-
-    // stack, contact, coffee — smoothly scroll any overflowing panel content + settle calmly
-    setDevTourBarProgress(idx, 0.45);
-    await Promise.all([
-      smoothScrollContainer(leftBody, token),
-      smoothScrollContainer(rightBody, token)
-    ]);
-    if (token !== devTourToken || !devTourPlaying) return;
-    setDevTourBarProgress(idx, 1);
-    if (!(await waitTour(2400, token))) return;
-    runDevTourAt(idx + 1);
+    focusObject(DEV_TOUR_ORDER[devTourIdx].id);
   };
 
   if (devTourListEl) {
@@ -527,7 +314,6 @@ async function bootstrap() {
       <button type="button" class="tour-item-btn" data-tour-idx="${i}" style="--tour-accent:${item.accent}">
         <span class="tour-item-idx">${String(i + 1).padStart(2, '0')}</span>
         <span class="tour-item-label">${item.label}</span>
-        <span class="tour-item-bar" aria-hidden="true"></span>
       </button>
     `).join('');
 
@@ -536,44 +322,201 @@ async function bootstrap() {
       if (!btn) return;
       const picked = parseInt(btn.dataset.tourIdx, 10);
       if (Number.isNaN(picked) || !DEV_TOUR_ORDER[picked]) return;
-      // Selecting a section stops play immediately and focuses that section; pressing Play resumes from here!
-      stopDevTour({ closePanel: false, resetIdx: false });
-      devTourIdx = picked;
-      devTourOpen = true;
-      syncDevTourUI();
-      focusObject(DEV_TOUR_ORDER[picked].id);
+      jumpDevTourSection(picked);
     });
   }
 
+  devTourTriggerEl?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const next = !devTourPanelEl?.classList.contains('is-expanded');
+    setDevDropdownExpanded(next);
+  });
+
+  devTourPrevEl?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    jumpDevTourSection(devTourIdx - 1);
+  });
+
+  devTourNextEl?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    jumpDevTourSection(devTourIdx + 1);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (devTourOpen && devTourPanelEl?.classList.contains('is-expanded') && !devTourPanelEl.contains(e.target)) {
+      setDevDropdownExpanded(false);
+    }
+  });
+
   devTourPlayBtn?.addEventListener('click', () => {
-    if (devTourPlaying) {
-      stopDevTour({ closePanel: false, resetIdx: false });
+    if (devTourOpen) {
+      stopDevTour({ closePanel: true, resetIdx: false });
       return;
     }
     const curRoom = panels?.getActiveRoom?.();
     if (!curRoom) {
-      devTourIdx = 0;
+      jumpDevTourSection(0);
     } else {
       const match = DEV_TOUR_ORDER.findIndex((x) => x.id === curRoom);
-      if (match >= 0) devTourIdx = match;
+      devTourIdx = match >= 0 ? match : 0;
+      devTourOpen = true;
+      syncDevTourUI();
     }
-    devTourOpen = true;
-    devTourPlaying = true;
-    syncDevTourUI();
-    runDevTourAt(devTourIdx);
   });
 
   devCornerSummaryBtn?.addEventListener('click', () => {
-    if (devTourPlaying) stopDevTour({ closePanel: false, resetIdx: false });
+    if (devTourOpen) stopDevTour({ closePanel: true, resetIdx: false });
     openSummary();
   });
 
-  const enter3DAtelier = () => {
+  // =========================================================================
+  // Landing Quote -> Particle Scatter/Clump Shrink into Play Button -> Glide to Corner!
+  // =========================================================================
+  let isLandingMorphing = false;
+
+  const enter3DAtelierInstant = () => {
     inAtelierMode = true;
     summaryOverlayEl?.classList.remove('is-open');
     summaryOverlayEl?.setAttribute('aria-hidden', 'true');
+    landingEl?.classList.remove('is-morphing');
     landingEl?.classList.add('is-dismissed');
     evaluateOrientationGate();
+  };
+
+  const runDevParticleClumpMorph = () => {
+    if (isLandingMorphing) return;
+    if (isMobilePortrait() || !window.gsap || !landingEl) {
+      enter3DAtelierInstant();
+      return;
+    }
+    isLandingMorphing = true;
+    const gsap = window.gsap;
+    const innerEl = document.getElementById('dev-landing-inner');
+    const quoteEl = document.getElementById('dev-landing-quote');
+    const backdropEl = document.getElementById('dev-landing-backdrop');
+    const canvas = document.getElementById('dev-morph-canvas');
+    const morphBtn = document.getElementById('dev-morph-btn');
+    const morphSvg = morphBtn?.querySelector('svg');
+    const morphPulse = morphBtn?.querySelector('.landing-morph-pulse');
+
+    // Start rendering the 3D Atelier immediately underneath the landing backdrop!
+    inAtelierMode = true;
+    summaryOverlayEl?.classList.remove('is-open');
+    summaryOverlayEl?.setAttribute('aria-hidden', 'true');
+    evaluateOrientationGate();
+    landingEl.classList.add('is-morphing');
+
+    // Hide the real Play button briefly until our morphed button glides right into its slot
+    if (devTourPlayBtn) devTourPlayBtn.style.opacity = '0';
+
+    // Setup high-DPI particle scatter -> clump canvas
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const cx = W * 0.5;
+    const cy = H * 0.5;
+    const maxR = Math.hypot(cx, cy) * 1.08;
+    const isLight = document.documentElement.dataset.theme === 'light';
+
+    let pRaf = null;
+    const particles = [];
+    const ctx = canvas?.getContext('2d');
+    if (canvas && ctx) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = W < 820 ? 96 : 156;
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+        const dist = 56 + Math.random() * maxR * 0.88;
+        particles.push({
+          ang,
+          dist,
+          swirl: (Math.random() > 0.5 ? 1 : -1) * (0.55 + Math.random() * 1.15),
+          size: 1.2 + Math.random() * 2.5,
+          jitter: Math.random() * Math.PI * 2,
+          alpha: 0.35 + Math.random() * 0.65
+        });
+      }
+    }
+
+    const anim = { clipR: maxR, clump: 0, pAlpha: 0, burst: 0 };
+    const drawParticles = () => {
+      if (!ctx || !canvas) return;
+      ctx.clearRect(0, 0, W, H);
+      if (anim.pAlpha <= 0.005) return;
+      const p = anim.clump;
+      const easeIn = 1 - Math.pow(1 - p, 3);
+      for (let i = 0; i < particles.length; i++) {
+        const pt = particles[i];
+        // Slight outward scatter first, then crisp magnetic clump into the 21px center circle!
+        const scatterBoost = Math.sin(p * Math.PI) * 34 * (1 - p);
+        const r = Math.max(2, (pt.dist + scatterBoost) * (1 - easeIn) + (1 - p) * 6);
+        const a = pt.ang + pt.swirl * easeIn * 1.35;
+        const px = cx + Math.cos(a) * r;
+        const py = cy + Math.sin(a) * r;
+        const sz = pt.size * (1.15 - easeIn * 0.35);
+        ctx.fillStyle = isLight
+          ? `rgba(15, 23, 42, ${(pt.alpha * anim.pAlpha * 0.85).toFixed(3)})`
+          : `rgba(226, 234, 250, ${(pt.alpha * anim.pAlpha).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(px, py, sz, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      pRaf = requestAnimationFrame(drawParticles);
+    };
+
+    const targetRect = devTourPlayBtn?.getBoundingClientRect();
+    const targetDx = targetRect ? (targetRect.left + targetRect.width * 0.5 - cx) : (W * 0.5 - 43);
+    const targetDy = targetRect ? (targetRect.top + targetRect.height * 0.5 - cy) : (H * 0.5 - 43);
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        if (pRaf) cancelAnimationFrame(pRaf);
+        ctx?.clearRect(0, 0, W, H);
+        if (devTourPlayBtn) {
+          devTourPlayBtn.style.opacity = '';
+          devTourPlayBtn.classList.add('is-intro-arrived');
+          setTimeout(() => devTourPlayBtn.classList.remove('is-intro-arrived'), 900);
+        }
+        landingEl.classList.remove('is-morphing');
+        landingEl.classList.add('is-dismissed');
+        isLandingMorphing = false;
+      }
+    });
+
+    // 1. Fade out "Get to know Ricksmer?" + actions + keyhole cleanly
+    tl.to([innerEl, keyholeBtn].filter(Boolean), { opacity: 0, y: -12, duration: 0.36, ease: 'power2.in' }, 0)
+      // 2. Reveal single-line Dev quote for a calm ~2.1s reading beat
+      .to(quoteEl, { opacity: 1, y: '-50%', duration: 0.52, ease: 'power3.out' }, 0.34)
+      // 3. Fade quote out, leaving plain obsidian background
+      .to(quoteEl, { opacity: 0, y: '-58%', duration: 0.42, ease: 'power2.in' }, 2.45)
+      // 4. Start particle scatter -> clump + shrink plain background into a crisp 42px center circle
+      .add(() => { pRaf = requestAnimationFrame(drawParticles); }, 2.86)
+      .to(anim, { pAlpha: 1, duration: 0.25, ease: 'power2.out' }, 2.86)
+      .to(anim, {
+        clipR: 21,
+        clump: 1,
+        duration: 1.05,
+        ease: 'expo.inOut',
+        onUpdate: () => {
+          if (backdropEl) backdropEl.style.clipPath = `circle(${anim.clipR.toFixed(1)}px at 50% 50%)`;
+        }
+      }, 2.90)
+      .to(morphBtn, { opacity: 1, scale: 1, duration: 0.28, ease: 'back.out(1.7)' }, 3.74)
+      .to(backdropEl, { opacity: 0, duration: 0.2, ease: 'power1.out' }, 3.80)
+      .to(anim, { pAlpha: 0, duration: 0.24, ease: 'power2.out' }, 3.82)
+      // 5. Pop up Play icon inside centered circular button + subtle attention ring pulse
+      .to(morphSvg, { opacity: 1, scale: 1, duration: 0.36, ease: 'back.out(2.4)' }, 3.92)
+      .fromTo(morphPulse, { opacity: 0.9, scale: 0.75 }, { opacity: 0, scale: 2.35, duration: 0.65, ease: 'power2.out' }, 3.96)
+      // 6. Glide circular Play button cleanly to its resting position in the right corner!
+      .to(morphBtn, {
+        x: targetDx,
+        y: targetDy,
+        duration: 0.72,
+        ease: 'power3.inOut'
+      }, 4.42)
+      .to(morphBtn, { opacity: 0, duration: 0.14, ease: 'power1.out' }, 5.08);
   };
 
   const openSummary = () => {
@@ -585,8 +528,8 @@ async function bootstrap() {
     if (summaryContentEl) summaryContentEl.scrollTop = 0;
   };
 
-  landingYesBtn?.addEventListener('click', enter3DAtelier);
-  summaryEnter3dBtn?.addEventListener('click', enter3DAtelier);
+  landingYesBtn?.addEventListener('click', runDevParticleClumpMorph);
+  summaryEnter3dBtn?.addEventListener('click', enter3DAtelierInstant);
   landingSummaryBtn?.addEventListener('click', openSummary);
   landscapeSummaryBtn?.addEventListener('click', openSummary);
 
@@ -667,7 +610,7 @@ async function bootstrap() {
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('portal') === 'door' || document.documentElement.classList.contains('is-portal-entry')) {
     history.replaceState(null, '', window.location.pathname);
-    enter3DAtelier();
+    enter3DAtelierInstant();
     atelier?.playDoorArrival?.();
     const entryVeil = document.getElementById('portal-entry-veil');
     requestAnimationFrame(() => {

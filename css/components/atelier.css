@@ -726,8 +726,86 @@
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: radial-gradient(ellipse 70% 55% at 50% 45%, #12151f 0%, #060609 68%, #040406 100%);
+  background: transparent;
   transition: opacity 640ms var(--ease-editorial), visibility 0s linear 640ms;
+}
+
+.landing-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 70% 55% at 50% 45%, #12151f 0%, #060609 68%, #040406 100%);
+  clip-path: circle(85vmax at 50% 50%);
+  will-change: clip-path, opacity;
+  z-index: 1;
+}
+
+.landing-morph-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.landing-quote {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -44%);
+  z-index: 4;
+  font-family: var(--font-serif);
+  font-weight: 500;
+  font-size: clamp(1.05rem, 2.35vw, 1.9rem);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  padding: 0 20px;
+}
+
+.landing-morph-btn {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 42px;
+  height: 42px;
+  margin-left: -21px;
+  margin-top: -21px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 15, 22, 0.94);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow: 0 0 26px rgba(226, 232, 240, 0.35), 0 12px 28px rgba(0, 0, 0, 0.55);
+  z-index: 6;
+  opacity: 0;
+  transform: scale(0.35);
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.landing-morph-btn svg {
+  opacity: 0;
+  transform: scale(0.25);
+  will-change: transform, opacity;
+}
+
+.landing-morph-pulse {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(226, 232, 240, 0.72);
+  opacity: 0;
+  transform: scale(0.75);
+  pointer-events: none;
+}
+
+.atelier-landing.is-morphing {
+  pointer-events: none;
 }
 
 .atelier-landing.is-dismissed {
@@ -737,6 +815,8 @@
 }
 
 .landing-inner {
+  position: relative;
+  z-index: 3;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -1457,7 +1537,22 @@ html[data-theme="light"] .atelier-vignette {
 }
 
 html[data-theme="light"] .atelier-landing {
+  background: transparent;
+}
+
+html[data-theme="light"] .landing-backdrop {
   background: radial-gradient(ellipse 70% 55% at 50% 45%, #ffffff 0%, #edf0f6 68%, #dfe5ef 100%);
+}
+
+html[data-theme="light"] .landing-morph-btn {
+  background: rgba(255, 255, 255, 0.96);
+  color: #0d111a;
+  border-color: rgba(15, 23, 42, 0.28);
+  box-shadow: 0 0 24px rgba(15, 23, 42, 0.16), 0 10px 24px rgba(15, 23, 42, 0.14);
+}
+
+html[data-theme="light"] .landing-morph-pulse {
+  border-color: rgba(15, 23, 42, 0.52);
 }
 
 html[data-theme="light"] .landing-yes-btn {
@@ -2534,59 +2629,171 @@ html[data-theme="light"] .corner-icon-btn.is-playing {
   border-color: #0d111a;
 }
 
-/* Left Guided Tour Panel — Sleek Auto-Height Floating Editorial Rail */
-.tour-panel {
+/* Attention Arrival Ring after Landing Morph -> Play Button */
+.corner-icon-btn.is-intro-arrived {
+  animation: devCornerBtnPing 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes devCornerBtnPing {
+  0% { transform: scale(1.18); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.72), 0 10px 26px rgba(0, 0, 0, 0.5); }
+  55% { transform: scale(1.0); box-shadow: 0 0 0 16px rgba(255, 255, 255, 0), 0 10px 26px rgba(0, 0, 0, 0.45); }
+  100% { transform: scale(1.0); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); }
+}
+
+/* Collapsible Top Guided Section Navigator — Never Overlaps Side Panels or 3D Objects */
+.tour-nav {
   position: fixed;
-  top: 50%;
-  left: max(18px, env(safe-area-inset-left));
-  width: 204px;
-  max-height: calc(100vh - 148px);
-  z-index: 42;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 46;
   display: flex;
   flex-direction: column;
-  padding: 14px 12px 12px;
-  border-radius: 14px;
-  background: linear-gradient(165deg, rgba(14, 17, 25, 0.86) 0%, rgba(8, 10, 15, 0.92) 100%);
-  backdrop-filter: blur(22px) saturate(135%);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  align-items: center;
+  gap: 8px;
   opacity: 0;
   pointer-events: none;
-  transform: translate3d(-20px, -50%, 0);
-  transition: opacity 0.34s ease, transform 0.42s var(--ease-expo);
+  transform: translate3d(-50%, -14px, 0);
+  transition: opacity 0.3s ease, transform 0.38s var(--ease-expo);
 }
 
-.tour-panel.is-open {
+.tour-nav.is-open {
   opacity: 1;
   pointer-events: auto;
-  transform: translate3d(0, -50%, 0);
+  transform: translate3d(-50%, 0, 0);
 }
 
-.tour-panel-head {
-  display: flex;
+.tour-pill {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 6px 10px;
-  margin-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 4px;
+  padding: 4px 5px;
+  border-radius: 999px;
+  background: linear-gradient(165deg, rgba(16, 19, 28, 0.9) 0%, rgba(8, 10, 16, 0.94) 100%);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
-.tour-panel-kicker {
-  font-family: var(--font-mono);
-  font-size: 0.54rem;
-  letter-spacing: 0.2em;
-  color: var(--ink-muted);
+.tour-step-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(226, 232, 240, 0.72);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
 
-.tour-panel-counter {
+.tour-step-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.tour-pill-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: transparent;
+  border: none;
+  color: #f8fafc;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.tour-pill-trigger:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.tour-pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--section-accent, #e2e8f0);
+  box-shadow: 0 0 10px var(--section-accent, rgba(226, 232, 240, 0.65));
+  flex-shrink: 0;
+}
+
+.tour-pill-counter {
   font-family: var(--font-mono);
-  font-size: 0.56rem;
-  letter-spacing: 0.1em;
-  color: var(--section-accent, #e2e8f0);
+  font-size: 0.58rem;
+  letter-spacing: 0.12em;
+  color: rgba(226, 232, 240, 0.55);
+}
+
+.tour-pill-title {
+  font-family: var(--font-sans, 'DM Sans', sans-serif);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.tour-pill-chevron {
+  color: rgba(226, 232, 240, 0.62);
+  transition: transform 0.24s var(--ease-expo);
+}
+
+.tour-nav.is-expanded .tour-pill-chevron {
+  transform: rotate(180deg);
+}
+
+/* Collapsible Dropdown — Revealed ONLY on Hover (Desktop) or Click/Tap (Mobile) */
+.tour-dropdown {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 50%;
+  width: 244px;
+  max-height: min(62vh, 380px);
+  padding: 8px;
+  border-radius: 14px;
+  background: linear-gradient(165deg, rgba(14, 17, 25, 0.94) 0%, rgba(8, 10, 15, 0.97) 100%);
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 52px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(-50%, -8px, 0) scale(0.97);
+  transform-origin: top center;
+  transition: opacity 0.22s ease, transform 0.28s var(--ease-expo), visibility 0s linear 0.22s;
+  z-index: 48;
+}
+
+.tour-nav.is-expanded .tour-dropdown {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(-50%, 6px, 0) scale(1);
+  transition: opacity 0.22s ease, transform 0.28s var(--ease-expo), visibility 0s linear 0s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tour-nav:hover .tour-dropdown {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(-50%, 6px, 0) scale(1);
+    transition: opacity 0.22s ease, transform 0.28s var(--ease-expo), visibility 0s linear 0s;
+  }
+  .tour-nav:hover .tour-pill-chevron {
+    transform: rotate(180deg);
+  }
+  .tour-nav:hover .tour-hint-pill {
+    opacity: 0;
+  }
 }
 
 .tour-panel-list {
+  max-height: calc(min(62vh, 380px) - 16px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -2602,28 +2809,27 @@ html[data-theme="light"] .corner-icon-btn.is-playing {
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 7px 8px;
+  padding: 7px 9px;
   border-radius: 8px;
   text-align: left;
   background: transparent;
   border: none;
-  color: rgba(226, 232, 240, 0.56);
+  color: rgba(226, 232, 240, 0.62);
   font-family: var(--font-sans, 'DM Sans', sans-serif);
   font-size: 0.74rem;
   font-weight: 500;
   letter-spacing: 0.01em;
   cursor: pointer;
-  overflow: hidden;
-  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  transition: background 0.18s ease, color 0.18s ease;
 }
 
 .tour-item-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
 }
 
 .tour-item-btn.is-active {
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(255, 255, 255, 0.12);
   color: #ffffff;
   font-weight: 600;
 }
@@ -2632,10 +2838,9 @@ html[data-theme="light"] .corner-icon-btn.is-playing {
   font-family: var(--font-mono);
   font-size: 0.54rem;
   letter-spacing: 0.06em;
-  color: rgba(226, 232, 240, 0.34);
+  color: rgba(226, 232, 240, 0.36);
   width: 16px;
   flex-shrink: 0;
-  transition: color 0.2s ease;
 }
 
 .tour-item-btn.is-active .tour-item-idx {
@@ -2649,56 +2854,83 @@ html[data-theme="light"] .corner-icon-btn.is-playing {
   text-overflow: ellipsis;
 }
 
-.tour-item-bar {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 2px;
-  height: 1.5px;
-  background: var(--tour-accent, var(--section-accent, #e2e8f0));
-  transform-origin: left center;
-  transform: scaleX(0);
+/* Slim Per-Section Interactive Navigation Hint (Sits cleanly beneath Top Pill) */
+.tour-hint-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: min(440px, 86vw);
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(10, 12, 18, 0.74);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: rgba(226, 232, 240, 0.86);
+  font-family: var(--font-sans, 'DM Sans', sans-serif);
+  font-size: 0.68rem;
+  letter-spacing: 0.015em;
+  line-height: 1.3;
+  text-align: center;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.25s ease;
+}
+
+.tour-nav.is-expanded .tour-hint-pill {
   opacity: 0;
-  border-radius: 2px;
-  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
 }
 
-.tour-item-btn.is-active .tour-item-bar {
-  opacity: 0.9;
+.tour-hint-icon {
+  color: var(--section-accent, #93c5fd);
+  font-size: 0.66rem;
+  flex-shrink: 0;
 }
 
-html[data-theme="light"] .tour-panel {
-  background: linear-gradient(165deg, rgba(252, 253, 255, 0.9) 0%, rgba(242, 245, 251, 0.94) 100%);
-  border-color: rgba(15, 23, 42, 0.12);
-  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+html[data-theme="light"] .tour-pill,
+html[data-theme="light"] .tour-dropdown {
+  background: linear-gradient(165deg, rgba(252, 253, 255, 0.94) 0%, rgba(242, 245, 251, 0.97) 100%);
+  border-color: rgba(15, 23, 42, 0.13);
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
-html[data-theme="light"] .tour-panel-head {
-  border-bottom-color: rgba(15, 23, 42, 0.09);
+html[data-theme="light"] .tour-pill-title,
+html[data-theme="light"] .tour-item-btn.is-active,
+html[data-theme="light"] .tour-item-btn:hover {
+  color: #0d111a;
+}
+
+html[data-theme="light"] .tour-step-btn,
+html[data-theme="light"] .tour-pill-counter,
+html[data-theme="light"] .tour-pill-chevron {
+  color: rgba(15, 23, 42, 0.6);
+}
+
+html[data-theme="light"] .tour-step-btn:hover,
+html[data-theme="light"] .tour-pill-trigger:hover {
+  background: rgba(15, 23, 42, 0.06);
+  color: #0d111a;
 }
 
 html[data-theme="light"] .tour-item-btn {
-  color: rgba(15, 23, 42, 0.58);
+  color: rgba(15, 23, 42, 0.62);
 }
 
 html[data-theme="light"] .tour-item-btn:hover {
   background: rgba(15, 23, 42, 0.05);
-  color: #0d111a;
 }
 
 html[data-theme="light"] .tour-item-btn.is-active {
-  background: rgba(15, 23, 42, 0.08);
-  color: #0d111a;
+  background: rgba(15, 23, 42, 0.09);
 }
 
 html[data-theme="light"] .tour-item-idx {
-  color: rgba(15, 23, 42, 0.34);
+  color: rgba(15, 23, 42, 0.38);
 }
 
-@media (min-width: 961px) {
-  body.is-tour-open .atelier-focus-panel--left {
-    left: 234px;
-  }
+html[data-theme="light"] .tour-hint-pill {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(15, 23, 42, 0.12);
+  color: rgba(15, 23, 42, 0.84);
 }
 
 @media (max-width: 960px), (max-height: 560px) and (orientation: landscape) {
@@ -2711,18 +2943,42 @@ html[data-theme="light"] .tour-item-idx {
     width: 36px;
     height: 36px;
   }
-  .tour-panel {
-    top: 52%;
-    left: max(10px, env(safe-area-inset-left));
-    width: 158px;
-    max-height: calc(100vh - 96px);
-    padding: 9px 8px;
-    border-radius: 11px;
+  .landing-quote {
+    white-space: normal;
+    max-width: 88vw;
+    font-size: clamp(0.95rem, 3.6vw, 1.35rem);
   }
-  .tour-panel-head { padding: 0 4px 6px; margin-bottom: 5px; }
-  .tour-item-btn {
-    padding: 5px 6px;
-    font-size: 0.64rem;
+  .tour-nav {
+    top: max(10px, env(safe-area-inset-top));
+    gap: 5px;
+  }
+  .tour-pill {
+    padding: 3px 4px;
+  }
+  .tour-step-btn {
+    width: 24px;
+    height: 24px;
+  }
+  .tour-pill-trigger {
+    padding: 3px 7px;
     gap: 6px;
+  }
+  .tour-pill-title {
+    font-size: 0.68rem;
+  }
+  .tour-dropdown {
+    width: 210px;
+    max-height: 54vh;
+    padding: 6px;
+  }
+  .tour-item-btn {
+    padding: 5px 7px;
+    font-size: 0.66rem;
+    gap: 6px;
+  }
+  .tour-hint-pill {
+    font-size: 0.61rem;
+    padding: 4px 10px;
+    max-width: 78vw;
   }
 }
