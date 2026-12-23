@@ -13,8 +13,8 @@ import {
   changeAdminPassword,
   createDefaultSceneLayout
 } from './modules/supabase-client.js?v=29';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=53';
-import { initChromaPanels } from './modules/chroma-panels.js?v=34';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=54';
+import { initChromaPanels } from './modules/chroma-panels.js?v=35';
 
 // ============================================================================
 // Crisp Minimal SVG Icons

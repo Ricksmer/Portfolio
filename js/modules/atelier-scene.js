@@ -43,9 +43,9 @@ export const ATELIER_ROOMS = [
     label: 'Peer Reviews',
     objectName: 'Sticky Notes',
     accent: '#f6d38b',
-    // Centered cleanly inside the left 50% viewport while the 50% right Peer Reviews panel opens
-    cameraPos: [2.52, 1.80, 2.92],
-    cameraTarget: [2.50, 0.22, 1.56],
+    // Centered cleanly inside the RIGHT 50% viewport while the 50% LEFT Peer Reviews panel opens
+    cameraPos: [1.24, 1.80, 2.92],
+    cameraTarget: [1.26, 0.22, 1.56],
     pinOffset: [1.88, 0.56, 1.56]
   },
   {

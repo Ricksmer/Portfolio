@@ -1256,7 +1256,7 @@ export function initChromaPanels({
     activeRoom = roomId;
     document.body.classList.toggle('is-gaeo-open', roomId === 'gaeo');
     applySectionAccent(roomId, liveData);
-    leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack');
+    leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack', 'is-reviews-panel');
     rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack', 'is-gaeo-chat', 'is-reviews-panel');
     leftPanelEl?.setAttribute('aria-hidden', 'true');
     rightPanelEl?.setAttribute('aria-hidden', 'true');
@@ -1330,10 +1330,10 @@ export function initChromaPanels({
     } else if (roomId === 'reviews') {
       reviewFormOpen = false;
       if (peerReviewIdx >= livePeerReviews.length) peerReviewIdx = 0;
-      if (rightContentEl) {
-        mountPeerReviewsPanel(rightContentEl);
+      if (leftContentEl) {
+        mountPeerReviewsPanel(leftContentEl);
       }
-      rightPanelEl?.classList.add('is-open', 'is-wide-single', 'is-reviews-panel');
+      leftPanelEl?.classList.add('is-open', 'is-half-screen', 'is-reviews-panel');
       onPeerReviewSelect?.(livePeerReviews[peerReviewIdx] || null, peerReviewIdx, livePeerReviews.length, true);
     } else if (roomId === 'gaeo') {
       if (rightContentEl) {
@@ -1342,8 +1342,13 @@ export function initChromaPanels({
       rightPanelEl?.classList.add('is-open', 'is-wide-single', 'is-gaeo-chat');
     }
 
-    if (leftPanelEl?.classList.contains('is-open')) leftPanelEl.setAttribute('aria-hidden', 'false');
-    if (rightPanelEl?.classList.contains('is-open')) rightPanelEl.setAttribute('aria-hidden', 'false');
+    const leftIsOpen = !!leftPanelEl?.classList.contains('is-open');
+    const rightIsOpen = !!rightPanelEl?.classList.contains('is-open');
+    if (leftIsOpen) leftPanelEl.setAttribute('aria-hidden', 'false');
+    if (rightIsOpen) rightPanelEl.setAttribute('aria-hidden', 'false');
+    // Slide bottom navigation horizontally into the item's free viewport space when a single side panel is open!
+    document.body.classList.toggle('nav-align-left', rightIsOpen && !leftIsOpen);
+    document.body.classList.toggle('nav-align-right', leftIsOpen && !rightIsOpen);
 
     if (pushHash && syncHash && roomId !== 'gaeo') {
       const target = `#${roomId}`;
@@ -1355,12 +1360,12 @@ export function initChromaPanels({
   function closeFocus(pushHash = syncHash) {
     if (!activeRoom) return;
     activeRoom = null;
-    document.body.classList.remove('is-gaeo-open');
+    document.body.classList.remove('is-gaeo-open', 'nav-align-left', 'nav-align-right');
     if (gaeoReplyTimer) {
       clearTimeout(gaeoReplyTimer);
       gaeoReplyTimer = null;
     }
-    leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack');
+    leftPanelEl?.classList.remove('is-open', 'is-half-screen', 'is-compact-stack', 'is-reviews-panel');
     rightPanelEl?.classList.remove('is-open', 'is-wide-single', 'is-compact-stack', 'is-gaeo-chat', 'is-reviews-panel');
     leftPanelEl?.setAttribute('aria-hidden', 'true');
     rightPanelEl?.setAttribute('aria-hidden', 'true');

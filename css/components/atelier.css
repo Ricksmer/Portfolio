@@ -2821,7 +2821,18 @@ html[data-theme="light"] .corner-icon-btn.is-playing {
   opacity: 0;
   pointer-events: none;
   transform: translate3d(-50%, 16px, 0);
-  transition: opacity 0.3s ease, transform 0.42s var(--ease-expo), bottom 0.38s var(--ease-expo);
+  transition: opacity 0.3s ease, transform 0.42s var(--ease-expo), left 0.45s cubic-bezier(0.22, 1, 0.36, 1), width 0.4s cubic-bezier(0.22, 1, 0.36, 1), bottom 0.38s var(--ease-expo);
+}
+
+/* Single-Panel Adaptive X-Positioning: center navigation cleanly inside the 3D item's free viewport half! */
+body.nav-align-left .tour-nav {
+  left: 25%;
+  width: min(464px, calc(50vw - 24px));
+}
+
+body.nav-align-right .tour-nav {
+  left: 75%;
+  width: min(464px, calc(50vw - 24px));
 }
 
 .tour-nav.is-open {
@@ -3355,6 +3366,14 @@ html[data-theme="light"] .tour-hint-pill {
     padding: 5px 6px 6px;
     border-radius: 15px;
     gap: 5px;
+  }
+  body.nav-align-left .tour-nav {
+    left: 20%;
+    width: min(350px, calc(40vw - 12px));
+  }
+  body.nav-align-right .tour-nav {
+    left: 80%;
+    width: min(350px, calc(40vw - 12px));
   }
   body.is-pen-carousel-open .tour-nav {
     top: max(10px, env(safe-area-inset-top));
