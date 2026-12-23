@@ -1708,23 +1708,47 @@ export function initAtelierScene({
     scene.add(deskGrid);
   }
 
-  // Centered Dramatic Architectural Lighting (Moody Task Spot in Dark Mode + Overhead Architectural Flood in Light Mode!)
-  const ambient = new THREE.AmbientLight(0x131724, 0.56); scene.add(ambient);
-  const lampSpot = new THREE.SpotLight(0xfff5e8, 28, 18, Math.PI / 2.7, 0.58, 1.3);
+  // Centered Dramatic Architectural Lighting
+  // Dark Mode = Desk Lamp ON (warm pool lighting the whole desk) + Ceiling Room Light OFF
+  // Light Mode = Desk Lamp OFF + Ceiling Room Light ON from the top of the room!
+  const ambient = new THREE.AmbientLight(0x131724, 0.65); scene.add(ambient);
+  const lampSpot = new THREE.SpotLight(0xfff5e8, 26, 18, Math.PI / 2.7, 0.58, 1.3);
   lampSpot.position.set(0.0, 3.08, -0.82); lampSpot.target.position.set(0.0, 0.0, 0.15);
   lampSpot.castShadow = true; lampSpot.shadow.mapSize.width = 512; lampSpot.shadow.mapSize.height = 512;
   lampSpot.shadow.bias = -0.0008; lampSpot.shadow.radius = 3.5;
   scene.add(lampSpot); scene.add(lampSpot.target);
 
-  // Dedicated Overhead Ceiling/Lamp Light + Desk Bounce Light (Ignites from ABOVE when switching to Light Mode!)
-  const overheadSpot = new THREE.SpotLight(0xfffaf2, 0, 28, Math.PI / 2.15, 0.56, 1.05);
-  overheadSpot.position.set(0.0, 4.45, 0.10);
-  overheadSpot.target.position.set(0.0, 0.0, 0.05);
+  // Room Ceiling Light mounted high at the TOP of the room (NOT on the desk lamp — turns ON in Light Mode!)
+  const overheadSpot = new THREE.SpotLight(0xfcfdff, 0, 34, Math.PI / 1.85, 0.65, 0.9);
+  overheadSpot.position.set(0.0, 6.4, -0.35);
+  overheadSpot.target.position.set(0.0, 0.0, 0.0);
   scene.add(overheadSpot); scene.add(overheadSpot.target);
 
-  const overheadBounce = new THREE.PointLight(0xf4efe6, 0, 16, 1.35);
-  overheadBounce.position.set(0.0, 0.72, 0.18);
+  const overheadBounce = new THREE.PointLight(0xf4f7fc, 0, 18, 1.3);
+  overheadBounce.position.set(0.0, 0.95, 0.25);
   scene.add(overheadBounce);
+
+  // Soft Volumetric Ceiling Light Wash pouring down from the TOP of the room (visible during & in Light Mode)
+  const ceilingBeamCanvas = document.createElement('canvas');
+  ceilingBeamCanvas.width = 128; ceilingBeamCanvas.height = 256;
+  const cbCtx = ceilingBeamCanvas.getContext('2d');
+  const cbGrad = cbCtx.createLinearGradient(0, 0, 0, 256);
+  cbGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.45)');
+  cbGrad.addColorStop(0.35, 'rgba(244, 248, 255, 0.18)');
+  cbGrad.addColorStop(0.78, 'rgba(238, 243, 252, 0.04)');
+  cbGrad.addColorStop(1.0, 'rgba(238, 243, 252, 0.0)');
+  cbCtx.fillStyle = cbGrad;
+  cbCtx.fillRect(0, 0, 128, 256);
+  const ceilingBeamTex = new THREE.CanvasTexture(ceilingBeamCanvas);
+  ceilingBeamTex.colorSpace = THREE.SRGBColorSpace;
+  const roomCeilingBeamMat = new THREE.MeshBasicMaterial({
+    map: ceilingBeamTex, transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+  });
+  const roomCeilingBeamMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 7.6, 7.2, 32, 1, true), roomCeilingBeamMat);
+  roomCeilingBeamMesh.position.set(0.0, 3.6, -0.45);
+  roomCeilingBeamMesh.userData.skipLowPoly = true;
+  roomCeilingBeamMesh.visible = false;
+  scene.add(roomCeilingBeamMesh);
 
   const sweepLight = new THREE.PointLight(0xb8d4ff, 2.6, 12, 1.6);
   sweepLight.position.set(0, 2.4, 2.2); scene.add(sweepLight);
@@ -1865,39 +1889,18 @@ export function initAtelierScene({
   const lampBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.022, 1.22, 16), matAnodizedBlack); lampBoom.rotation.x = Math.PI / 2 - 0.1; lampBoom.position.set(0, 1.94, 0.56); lampGroup.add(lampBoom);
   const lampBar = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.052, 0.12), matAnodizedBlack); lampBar.position.set(0, 2.0, 1.16); lampGroup.add(lampBar);
   const lampBarTrim = new THREE.Mesh(new THREE.BoxGeometry(1.49, 0.012, 0.124), matBrushedTitanium); lampBarTrim.position.set(0, 2.026, 1.16); lampGroup.add(lampBarTrim);
-  const lampDiffuserMat = new THREE.MeshBasicMaterial({ color: 0xffe8c6 });
+  const lampDiffuserMat = new THREE.MeshBasicMaterial({ color: 0xfff6e8 });
   const lampDiffuser = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.078), lampDiffuserMat); lampDiffuser.rotation.x = Math.PI / 2; lampDiffuser.position.set(0, 1.972, 1.16); lampGroup.add(lampDiffuser);
 
-  // Subtle Volumetric Top-Down Light Cone & Glow Halo directly under the Lamp Bar (Ignites in Light Mode!)
-  const overheadBeamCanvas = document.createElement('canvas');
-  overheadBeamCanvas.width = 128; overheadBeamCanvas.height = 256;
-  const obCtx = overheadBeamCanvas.getContext('2d');
-  const obGrad = obCtx.createLinearGradient(0, 0, 0, 256);
-  obGrad.addColorStop(0.0, 'rgba(255, 251, 240, 0.58)');
-  obGrad.addColorStop(0.32, 'rgba(255, 248, 232, 0.22)');
-  obGrad.addColorStop(0.75, 'rgba(248, 246, 240, 0.05)');
-  obGrad.addColorStop(1.0, 'rgba(248, 246, 240, 0.0)');
-  obCtx.fillStyle = obGrad;
-  obCtx.fillRect(0, 0, 128, 256);
-  const overheadBeamTex = new THREE.CanvasTexture(overheadBeamCanvas);
-  overheadBeamTex.colorSpace = THREE.SRGBColorSpace;
-  const lampBeamMat = new THREE.MeshBasicMaterial({
-    map: overheadBeamTex, transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
-  });
-  const lampBeamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 2.85, 2.05, 32, 1, true), lampBeamMat);
-  lampBeamMesh.position.set(0, 0.94, 1.16);
-  lampBeamMesh.userData.skipLowPoly = true;
-  lampBeamMesh.visible = false;
-  lampGroup.add(lampBeamMesh);
-
+  // Subtle Warm Glow Halo directly beneath the Desk Lamp Bar (ON in Dark Mode, turns OFF in Light Mode!)
   const lampHaloMat = new THREE.SpriteMaterial({
-    map: createHoloGlowTexture(THREE), color: 0xfff8e7, transparent: true, opacity: 0.0, depthWrite: false, blending: THREE.AdditiveBlending
+    map: createHoloGlowTexture(THREE), color: 0xfff2d8, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending
   });
   const lampHaloSprite = new THREE.Sprite(lampHaloMat);
-  lampHaloSprite.scale.set(2.4, 0.65, 1);
-  lampHaloSprite.position.set(0, 1.94, 1.16);
+  lampHaloSprite.scale.set(2.1, 0.55, 1);
+  lampHaloSprite.position.set(0, 1.92, 1.16);
   lampHaloSprite.userData.skipLowPoly = true;
-  lampHaloSprite.visible = false;
+  lampHaloSprite.visible = !isModelMode;
   lampGroup.add(lampHaloSprite);
 
   // Dangling Chrome Pull-Chain Light Switch (Toggles Dark <-> Light Workspace Mode!)
@@ -3494,7 +3497,9 @@ export function initAtelierScene({
   let isSwitchHovered = false;
   let isPullingSwitch = false;
   const switchSway = { amp: 0, phase: 0 };
-  const themeMix = { lamp: isLightMode ? 1 : 0, room: isLightMode ? 1 : 0 };
+  // lampOn: 1 = Desk Lamp ON (Dark Mode), 0 = Desk Lamp OFF (Light Mode)
+  // roomOn: 0 = Room Ceiling Light OFF (Dark Mode), 1 = Room Ceiling Light ON from top of room (Light Mode)
+  const themeMix = { lampOn: isLightMode ? 0 : 1, roomOn: isLightMode ? 1 : 0 };
 
   const darkCol = {
     fog: new THREE.Color(0x050608),
@@ -3503,54 +3508,54 @@ export function initAtelierScene({
     door: new THREE.Color(0x08090f),
     doorGap: new THREE.Color(0x020204),
     baseboard: new THREE.Color(0x0b0c10),
-    diffuser: new THREE.Color(0xdccdb8),
+    diffuserOn: new THREE.Color(0xfff6e8),
+    diffuserOff: new THREE.Color(0x7e8796),
     ring: new THREE.Color(0xfff0c8),
     veil: new THREE.Color(0x040509),
     outline: new THREE.Color(0xeef4ff)
   };
   const lightCol = {
-    fog: new THREE.Color(0xe5e9f2),
-    ambient: new THREE.Color(0xf6f3ec),
-    wall: new THREE.Color(0xe8ebf2),
-    door: new THREE.Color(0xdde2ec),
-    doorGap: new THREE.Color(0xc2cad8),
-    baseboard: new THREE.Color(0xd0d6e2),
-    diffuser: new THREE.Color(0xffffff),
+    fog: new THREE.Color(0xe6eaf2),
+    ambient: new THREE.Color(0xf6f8fc),
+    wall: new THREE.Color(0xebeff6),
+    door: new THREE.Color(0xe0e5ef),
+    doorGap: new THREE.Color(0xc4ccd9),
+    baseboard: new THREE.Color(0xd2d8e4),
     ring: new THREE.Color(0x38bdf8),
-    veil: new THREE.Color(0xd8dfe9),
+    veil: new THREE.Color(0xdbe1ec),
     outline: new THREE.Color(0x0f172a)
   };
 
   const applyThemeMix = () => {
-    const l = themeMix.lamp; // Instant overhead lamp ignition / shutoff
-    const v = themeMix.room; // Top-down light bounce filling the studio room
+    const l = themeMix.lampOn; // 1 in Dark Mode (desk lamp lit), 0 in Light Mode (desk lamp turned off)
+    const r = themeMix.roomOn; // 0 in Dark Mode (ceiling light off), 1 in Light Mode (ceiling light pouring from top of room)
     if (!isModelMode) {
-      // Overhead lamp fixture & volumetric beam shining straight down from the top
-      lampDiffuserMat.color.copy(darkCol.diffuser).lerp(lightCol.diffuser, l);
-      lampSpot.intensity = 28 + l * 38;
-      overheadSpot.intensity = l * 74;
-      overheadBounce.intensity = v * 12.5;
-      lampBeamMesh.visible = l > 0.01;
-      lampBeamMat.opacity = l * 0.24;
+      // Desk Lamp state (ON in Dark Mode, OFF in Light Mode)
+      lampDiffuserMat.color.copy(darkCol.diffuserOff).lerp(darkCol.diffuserOn, l);
       lampHaloSprite.visible = l > 0.01;
-      lampHaloMat.opacity = l * 0.42;
+      lampHaloMat.opacity = l * 0.28;
+      switchRingMat.color.copy(lightCol.ring).lerp(darkCol.ring, l);
 
-      // Grounded top-down room fill (keeps real overhead light falloff & soft shadows instead of flat ambient wash!)
-      scene.fog.color.copy(darkCol.fog).lerp(lightCol.fog, v);
-      scene.fog.density = 0.036 - v * 0.016;
-      ambient.color.copy(darkCol.ambient).lerp(lightCol.ambient, v);
-      ambient.intensity = 0.56 + v * 0.88;
-      sweepLight.intensity = 2.6 - v * 1.45;
-      rimDir.intensity = 1.15 + v * 0.55;
-      matWall.color.copy(darkCol.wall).lerp(lightCol.wall, v);
-      matDoorPanel.color.copy(darkCol.door).lerp(lightCol.door, v);
-      matDoorGap.color.copy(darkCol.doorGap).lerp(lightCol.doorGap, v);
-      matBaseboard.color.copy(darkCol.baseboard).lerp(lightCol.baseboard, v);
-      switchRingMat.color.copy(darkCol.ring).lerp(lightCol.ring, l);
-      veilMat.color.copy(darkCol.veil).lerp(lightCol.veil, v);
-      renderer.toneMappingExposure = 1.24 - v * 0.16;
+      // Ceiling Room Light from the TOP of the room (OFF in Dark Mode, ON in Light Mode)
+      overheadSpot.intensity = r * 86;
+      overheadBounce.intensity = r * 14.5;
+      roomCeilingBeamMesh.visible = r > 0.01;
+      roomCeilingBeamMat.opacity = r * 0.22;
+
+      // Room atmosphere responding naturally to the ceiling light turning ON/OFF
+      scene.fog.color.copy(darkCol.fog).lerp(lightCol.fog, r);
+      scene.fog.density = 0.036 - r * 0.017;
+      ambient.color.copy(darkCol.ambient).lerp(lightCol.ambient, r);
+      ambient.intensity = 0.65 + r * 0.95;
+      rimDir.intensity = 1.15 + r * 0.72;
+      matWall.color.copy(darkCol.wall).lerp(lightCol.wall, r);
+      matDoorPanel.color.copy(darkCol.door).lerp(lightCol.door, r);
+      matDoorGap.color.copy(darkCol.doorGap).lerp(lightCol.doorGap, r);
+      matBaseboard.color.copy(darkCol.baseboard).lerp(lightCol.baseboard, r);
+      veilMat.color.copy(darkCol.veil).lerp(lightCol.veil, r);
+      renderer.toneMappingExposure = 1.24 - r * 0.16;
       interactiveMap.forEach((entry) => {
-        if (entry.outlineMat) entry.outlineMat.color.copy(darkCol.outline).lerp(lightCol.outline, v);
+        if (entry.outlineMat) entry.outlineMat.color.copy(darkCol.outline).lerp(lightCol.outline, r);
       });
     }
   };
@@ -3573,23 +3578,22 @@ export function initAtelierScene({
     if (animate && window.gsap) {
       window.gsap.killTweensOf(themeMix);
       if (isLightMode) {
-        // Turning Overhead Light ON: crisp instant lamp bulb/beam ignition from the top -> warm desk bounce cascades outward!
+        // Switching to Light Mode: Desk Lamp clicks OFF first -> Ceiling Room Light blooms ON from top of room!
         const tl = window.gsap.timeline({ onUpdate: applyThemeMix });
-        tl.to(themeMix, { lamp: 1.08, duration: 0.14, ease: 'power3.out' }, 0)
-          .add(() => swapSurfacesForTheme(true), 0.11)
-          .to(themeMix, { lamp: 1.0, duration: 0.24, ease: 'power2.out' }, 0.14)
-          .to(themeMix, { room: 1.0, duration: 0.56, ease: 'power2.out' }, 0.08);
+        tl.to(themeMix, { lampOn: 0.0, duration: 0.14, ease: 'power3.in' }, 0)
+          .add(() => swapSurfacesForTheme(true), 0.20)
+          .to(themeMix, { roomOn: 1.0, duration: 0.58, ease: 'power2.out' }, 0.12);
       } else {
-        // Turning Overhead Light OFF: crisp shutoff from above -> room settles back into moody obsidian dark!
+        // Switching to Dark Mode: Ceiling Room Light shuts OFF -> Desk Lamp clicks back ON lighting the whole desk!
         const tl = window.gsap.timeline({ onUpdate: applyThemeMix });
-        tl.to(themeMix, { lamp: 0.0, duration: 0.16, ease: 'power3.in' }, 0)
+        tl.to(themeMix, { roomOn: 0.0, duration: 0.34, ease: 'power2.inOut' }, 0)
           .add(() => swapSurfacesForTheme(false), 0.16)
-          .to(themeMix, { room: 0.0, duration: 0.44, ease: 'power2.inOut' }, 0.06);
+          .to(themeMix, { lampOn: 1.0, duration: 0.24, ease: 'power2.out' }, 0.18);
       }
     } else {
       swapSurfacesForTheme(isLightMode);
-      themeMix.lamp = isLightMode ? 1 : 0;
-      themeMix.room = isLightMode ? 1 : 0;
+      themeMix.lampOn = isLightMode ? 0 : 1;
+      themeMix.roomOn = isLightMode ? 1 : 0;
       applyThemeMix();
     }
     onThemeChange?.(isLightMode ? 'light' : 'dark');
@@ -4454,11 +4458,12 @@ export function initAtelierScene({
     const sweepTargetZ = 1.8 + Math.cos(t * 0.35) * 1.2;
     sweepLight.position.x += (sweepTargetX - sweepLight.position.x) * 0.04;
     sweepLight.position.z += (sweepTargetZ - sweepLight.position.z) * 0.04;
-    const targetSweepIntensity = (2.6 - themeMix.room * 1.45) * ((focusedRoomId === 'projects' || focusedRoomId === 'monograph') ? 0.28 : 1.0);
+    const targetSweepIntensity = (2.6 - themeMix.roomOn * 1.35) * ((focusedRoomId === 'projects' || focusedRoomId === 'monograph') ? 0.28 : 1.0);
     sweepLight.intensity += (targetSweepIntensity - sweepLight.intensity) * 0.08;
-    const bookLampDim = focusedRoomId === 'monograph' ? 0.56 : 1.0;
-    const targetLampIntensity = (26.0 + themeMix.lamp * 32.0) * bookLampDim + Math.sin(t * 0.75) * (1.2 - themeMix.lamp * 0.6) * bookLampDim;
-    lampSpot.intensity += (targetLampIntensity - lampSpot.intensity) * 0.12;
+    const bookLampDim = focusedRoomId === 'monograph' ? 0.52 : 1.0;
+    // Desk lamp lights the entire desk in Dark Mode (lampOn = 1) and turns completely OFF in Light Mode (lampOn = 0)!
+    const targetLampIntensity = themeMix.lampOn * (25.0 * bookLampDim + Math.sin(t * 0.75) * 1.2 * bookLampDim);
+    lampSpot.intensity += (targetLampIntensity - lampSpot.intensity) * 0.14;
 
     // Natural gentle dangling pendulum sway + pull impulse on the lamp switch chain
     switchSway.phase += 0.14;
