@@ -12,7 +12,7 @@ import {
   signOutAdmin,
   changeAdminPassword,
   createDefaultSceneLayout
-} from './modules/supabase-client.js?v=29';
+} from './modules/supabase-client.js?v=30';
 import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=54';
 import { initChromaPanels } from './modules/chroma-panels.js?v=35';
 
@@ -467,7 +467,7 @@ async function mountStudioShell() {
     try {
       adminPeerReviews = await workspaceStore.loadAllPeerReviewsAdmin();
       renderDetailsRail();
-      if (activeMode === 'details' && activeDetailsTab === 'reviews') renderDetailsStage();
+      if (activeMode === 'details' && (activeDetailsTab === 'reviews' || activeDetailsTab === 'art-reviews')) renderDetailsStage();
     } catch (err) {
       console.warn('[Studio] Could not load peer reviews:', err);
     }
@@ -2116,9 +2116,11 @@ async function mountStudioShell() {
     if (activeDetailsTab === 'reviews' || activeDetailsTab === 'art-reviews') {
       const targetPort = activeDetailsTab === 'art-reviews' ? 'art' : 'dev';
       const scopedReviews = adminPeerReviews.filter((r) => (r.portfolio || 'dev') === targetPort);
+      const approvedList = scopedReviews.filter((r) => r.status === 'approved');
+      const displayedCount = approvedList.filter((r) => r.is_displayed !== false).length;
       const counts = {
         pending: scopedReviews.filter((r) => r.status === 'pending').length,
-        approved: scopedReviews.filter((r) => r.status === 'approved').length,
+        approved: approvedList.length,
         rejected: scopedReviews.filter((r) => r.status === 'rejected').length,
         all: scopedReviews.length
       };
@@ -2133,7 +2135,7 @@ async function mountStudioShell() {
         <div class="dt-filter-row">
           ${[
             ['pending', `Pending (${counts.pending})`],
-            ['approved', `Approved (${counts.approved})`],
+            ['approved', `Approved (${displayedCount}/${counts.approved} shown)`],
             ['rejected', `Rejected (${counts.rejected})`],
             ['all', `All (${counts.all})`]
           ].map(([k, lbl]) => `
@@ -2145,21 +2147,32 @@ async function mountStudioShell() {
       stage.innerHTML = renderSideShell({
         icon: ICO.sticky,
         title: targetPort === 'art' ? 'Creative Reviews' : 'Dev Peer Reviews',
-        count: counts.all,
+        count: `${displayedCount}/${counts.approved}`,
         subHtml: filterSub,
         actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-admin-rev-btn" title="Add Approved ${targetPort === 'art' ? 'Creative' : 'Dev'} Review">${ICO.plus}</button>`,
-        itemsHtml: filtered.length ? filtered.map((r) => `
-          <button type="button" class="dt-side-item ${selRev?.id === r.id ? 'is-selected' : ''}" data-pick-rev="${esc(r.id)}">
-            ${r.avatar_url
-              ? `<img class="dt-side-thumb" style="border-radius:50%;object-fit:cover;" src="${esc(r.avatar_url)}" alt="" />`
-              : `<div class="dt-side-thumb dt-rev-initials">${esc((r.reviewer_name || 'PR').slice(0, 2).toUpperCase())}</div>`}
-            <div class="dt-side-meta">
-              <span class="dt-side-name">${esc(r.reviewer_name || 'Anonymous')}</span>
-              <span class="dt-side-kicker">${esc([r.position, r.organization].filter(Boolean).join(' · ') || 'Peer')}</span>
+        itemsHtml: filtered.length ? filtered.map((r) => {
+          const isApproved = r.status === 'approved';
+          const isShown = r.is_displayed !== false;
+          return `
+            <div class="dt-side-row ${isApproved && !isShown ? 'is-hidden' : ''}">
+              ${isApproved ? `
+                <label class="dt-vis-wrap" title="${isShown ? 'Displayed on live portfolio (click to hide)' : 'Approved but hidden from live portfolio (click to display)'}">
+                  <input type="checkbox" class="dt-vis-chk" data-toggle-rev-vis="${esc(r.id)}" ${isShown ? 'checked' : ''} />
+                </label>
+              ` : ''}
+              <button type="button" class="dt-side-item ${selRev?.id === r.id ? 'is-selected' : ''}" data-pick-rev="${esc(r.id)}">
+                ${r.avatar_url
+                  ? `<img class="dt-side-thumb" style="border-radius:50%;object-fit:cover;" src="${esc(r.avatar_url)}" alt="" />`
+                  : `<div class="dt-side-thumb dt-rev-initials">${esc((r.reviewer_name || 'PR').slice(0, 2).toUpperCase())}</div>`}
+                <div class="dt-side-meta">
+                  <span class="dt-side-name">${esc(r.reviewer_name || 'Anonymous')}${isApproved && !isShown ? '<span class="dt-hidden-tag">Hidden</span>' : ''}</span>
+                  <span class="dt-side-kicker">${esc([r.position, r.organization].filter(Boolean).join(' · ') || 'Peer')}</span>
+                </div>
+                <span class="st-rev-pill st-rev-pill--${esc(r.status)}">${esc(r.status)}</span>
+              </button>
             </div>
-            <span class="st-rev-pill st-rev-pill--${esc(r.status)}">${esc(r.status)}</span>
-          </button>
-        `).join('') : `<div class="dt-empty" style="padding:28px 12px;">${ICO.sticky}<span>No ${activeReviewFilter} reviews</span></div>`,
+          `;
+        }).join('') : `<div class="dt-empty" style="padding:28px 12px;">${ICO.sticky}<span>No ${activeReviewFilter} reviews</span></div>`,
         detailHtml: selRev ? `
           <div class="dt-head">
             <div class="dt-head-title">
@@ -2167,9 +2180,10 @@ async function mountStudioShell() {
               <span class="st-rev-pill st-rev-pill--${esc(selRev.status)}">${esc(selRev.status)}</span>
             </div>
             <div class="dt-head-actions">
-              <button type="button" class="st-mod-btn st-mod-btn--approve ${selRev.status === 'approved' ? 'is-current' : ''}" data-rev-status="approved" title="Approve & Publish to 3D Desk">${ICO.check}<span>Approve</span></button>
+              ${selRev.status === 'approved' ? renderVisTogglePill(selRev.is_displayed !== false) : ''}
+              <button type="button" class="st-mod-btn st-mod-btn--approve ${selRev.status === 'approved' ? 'is-current' : ''}" data-rev-status="approved" title="Approve Review">${ICO.check}<span>Approve</span></button>
               <button type="button" class="st-mod-btn st-mod-btn--pending ${selRev.status === 'pending' ? 'is-current' : ''}" data-rev-status="pending" title="Move back to Pending">Pending</button>
-              <button type="button" class="st-mod-btn st-mod-btn--reject ${selRev.status === 'rejected' ? 'is-current' : ''}" data-rev-status="rejected" title="Reject / Hide from Desk">${ICO.close}<span>Reject</span></button>
+              <button type="button" class="st-mod-btn st-mod-btn--reject ${selRev.status === 'rejected' ? 'is-current' : ''}" data-rev-status="rejected" title="Reject Review">${ICO.close}<span>Reject</span></button>
               <button type="button" class="st-icon-btn st-icon-btn--danger" id="del-rev-btn" title="Delete Permanently">${ICO.trash}</button>
             </div>
           </div>
@@ -2221,6 +2235,21 @@ async function mountStudioShell() {
         });
       });
 
+      stage.querySelectorAll('[data-toggle-rev-vis]').forEach((chk) => {
+        chk.addEventListener('change', async () => {
+          const revId = chk.dataset.toggleRevVis;
+          const nextVis = chk.checked;
+          try {
+            await workspaceStore.moderatePeerReview(revId, { is_displayed: nextVis });
+            await refreshAdminPeerReviews();
+            toast(nextVis ? 'Review displayed on live portfolio' : 'Approved review hidden from live portfolio');
+          } catch (err) {
+            chk.checked = !nextVis;
+            toast('Visibility update failed: ' + err.message);
+          }
+        });
+      });
+
       stage.querySelector('#add-admin-rev-btn')?.addEventListener('click', async () => {
         try {
           const created = await workspaceStore.addAdminPeerReview({
@@ -2243,6 +2272,18 @@ async function mountStudioShell() {
       });
 
       if (selRev) {
+        stage.querySelector('[data-item-vis-head]')?.addEventListener('change', async (e) => {
+          const nextVis = e.target.checked;
+          try {
+            await workspaceStore.moderatePeerReview(selRev.id, { is_displayed: nextVis });
+            await refreshAdminPeerReviews();
+            toast(nextVis ? 'Review displayed on live portfolio' : 'Approved review hidden from live portfolio');
+          } catch (err) {
+            e.target.checked = !nextVis;
+            toast('Visibility update failed: ' + err.message);
+          }
+        });
+
         stage.querySelectorAll('[data-rev-status]').forEach((btn) => {
           btn.addEventListener('click', async () => {
             const nextStatus = btn.dataset.revStatus;

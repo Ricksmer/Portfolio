@@ -246,7 +246,7 @@ class WorkspaceStore {
       const [wsRes, assetRes, revRes] = await Promise.all([
         sb.from('portfolio_workspace').select('content, scene_layout, updated_at').eq('id', 'main').maybeSingle(),
         sb.from('portfolio_assets').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
-        sb.from('peer_reviews').select('*').eq('portfolio', 'dev').eq('status', 'approved').order('featured_order', { ascending: true }).order('created_at', { ascending: false })
+        sb.from('peer_reviews').select('*').eq('portfolio', 'dev').eq('status', 'approved').eq('is_displayed', true).order('featured_order', { ascending: true }).order('created_at', { ascending: false })
       ]);
 
       if (wsRes.data) {
@@ -307,6 +307,7 @@ class WorkspaceStore {
         .select('*')
         .eq('portfolio', 'dev')
         .eq('status', 'approved')
+        .eq('is_displayed', true)
         .order('featured_order', { ascending: true })
         .order('created_at', { ascending: false });
       if (!error && Array.isArray(data)) {
@@ -421,7 +422,7 @@ class WorkspaceStore {
     return data;
   }
 
-  async addAdminPeerReview({ reviewer_name, organization = '', position = '', review_text, avatar_url = '', status = 'approved', portfolio = 'dev' }) {
+  async addAdminPeerReview({ reviewer_name, organization = '', position = '', review_text, avatar_url = '', status = 'approved', is_displayed = true, portfolio = 'dev' }) {
     const sb = getSupabase();
     const { data, error } = await sb
       .from('peer_reviews')
@@ -432,7 +433,8 @@ class WorkspaceStore {
         avatar_url: String(avatar_url || '').trim().slice(0, 500),
         review_text: String(review_text || 'Great collaborator to work with.').trim().slice(0, 500),
         portfolio: portfolio === 'art' ? 'art' : 'dev',
-        status
+        status,
+        is_displayed: is_displayed !== false
       }])
       .select('*')
       .single();

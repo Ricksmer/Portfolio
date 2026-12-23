@@ -2,7 +2,7 @@
  * V5 Application Bootstrap — Supabase-Synced Obsidian Atelier, Stealth Keyhole & Mobile Landscape Gate
  */
 
-import { workspaceStore, applyWorkspaceTheme, filterVisibleContent } from './modules/supabase-client.js?v=29';
+import { workspaceStore, applyWorkspaceTheme, filterVisibleContent } from './modules/supabase-client.js?v=30';
 import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=54';
 import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=35';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
