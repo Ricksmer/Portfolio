@@ -10,7 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Space+Mono:wght@400;700&family=Syne:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/v5-tokens.css?v=20" />
-  <link rel="stylesheet" href="css/components/atelier.css?v=49" />
+  <link rel="stylesheet" href="css/components/atelier.css?v=51" />
   <link rel="stylesheet" href="css/components/chroma-panels.css?v=20" />
   <link rel="stylesheet" href="css/components/studio.css?v=32" />
 
@@ -78,6 +78,12 @@
           <span class="sync-dot"></span>
           <span class="sync-label">Synced</span>
         </span>
+        <button type="button" class="st-icon-btn" id="studio-undo-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button type="button" class="st-icon-btn" id="studio-redo-btn" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+        </button>
         <button type="button" class="st-icon-btn st-icon-btn--accent" id="studio-save-btn" title="Save to Supabase (Ctrl+S)" aria-label="Save">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
         </button>
@@ -172,7 +178,7 @@
             <button type="button" class="st-icon-btn" id="model-cam-reset" title="Reset Overview Camera">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
             </button>
-            <span class="model-cam-hint" title="Controls">Drag Object · Orbit · Shift+Drag Pan · Scroll Zoom</span>
+            <span class="model-cam-hint" title="Controls">Drag Object · Arrows Nudge · R Reset · Ctrl+Z/Y Undo/Redo · Orbit · Shift+Pan · Scroll Zoom</span>
           </div>
         </div>
 
@@ -210,6 +216,6 @@
   <!-- Minimal Toast Notification -->
   <div class="studio-toast" id="studio-toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio.js?v=36"></script>
+  <script type="module" src="js/studio.js?v=37"></script>
 </body>
 </html>

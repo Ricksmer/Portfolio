@@ -1708,13 +1708,23 @@ export function initAtelierScene({
     scene.add(deskGrid);
   }
 
-  // Centered Dramatic Architectural Lighting
-  const ambient = new THREE.AmbientLight(0x131724, 0.65); scene.add(ambient);
-  const lampSpot = new THREE.SpotLight(0xfff5e8, 30, 18, Math.PI / 2.7, 0.58, 1.3);
+  // Centered Dramatic Architectural Lighting (Moody Task Spot in Dark Mode + Overhead Architectural Flood in Light Mode!)
+  const ambient = new THREE.AmbientLight(0x131724, 0.56); scene.add(ambient);
+  const lampSpot = new THREE.SpotLight(0xfff5e8, 28, 18, Math.PI / 2.7, 0.58, 1.3);
   lampSpot.position.set(0.0, 3.08, -0.82); lampSpot.target.position.set(0.0, 0.0, 0.15);
   lampSpot.castShadow = true; lampSpot.shadow.mapSize.width = 512; lampSpot.shadow.mapSize.height = 512;
   lampSpot.shadow.bias = -0.0008; lampSpot.shadow.radius = 3.5;
   scene.add(lampSpot); scene.add(lampSpot.target);
+
+  // Dedicated Overhead Ceiling/Lamp Light + Desk Bounce Light (Ignites from ABOVE when switching to Light Mode!)
+  const overheadSpot = new THREE.SpotLight(0xfffaf2, 0, 28, Math.PI / 2.15, 0.56, 1.05);
+  overheadSpot.position.set(0.0, 4.45, 0.10);
+  overheadSpot.target.position.set(0.0, 0.0, 0.05);
+  scene.add(overheadSpot); scene.add(overheadSpot.target);
+
+  const overheadBounce = new THREE.PointLight(0xf4efe6, 0, 16, 1.35);
+  overheadBounce.position.set(0.0, 0.72, 0.18);
+  scene.add(overheadBounce);
 
   const sweepLight = new THREE.PointLight(0xb8d4ff, 2.6, 12, 1.6);
   sweepLight.position.set(0, 2.4, 2.2); scene.add(sweepLight);
@@ -1728,7 +1738,7 @@ export function initAtelierScene({
   const veilMat = new THREE.MeshBasicMaterial({ color: 0x040509, transparent: true, opacity: 0, depthTest: false, depthWrite: false });
   veilScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), veilMat));
 
-  ambient.layers.enable(1); lampSpot.layers.enable(1); sweepLight.layers.enable(1); rimDir.layers.enable(1);
+  ambient.layers.enable(1); lampSpot.layers.enable(1); overheadSpot.layers.enable(1); overheadBounce.layers.enable(1); sweepLight.layers.enable(1); rimDir.layers.enable(1);
   const setGroupLayer = (group, layer) => {
     group.traverse((child) => { if (child.isMesh || child.isLineSegments || child.isSprite) child.layers.set(layer); });
   };
@@ -1855,8 +1865,40 @@ export function initAtelierScene({
   const lampBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.022, 1.22, 16), matAnodizedBlack); lampBoom.rotation.x = Math.PI / 2 - 0.1; lampBoom.position.set(0, 1.94, 0.56); lampGroup.add(lampBoom);
   const lampBar = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.052, 0.12), matAnodizedBlack); lampBar.position.set(0, 2.0, 1.16); lampGroup.add(lampBar);
   const lampBarTrim = new THREE.Mesh(new THREE.BoxGeometry(1.49, 0.012, 0.124), matBrushedTitanium); lampBarTrim.position.set(0, 2.026, 1.16); lampGroup.add(lampBarTrim);
-  const lampDiffuserMat = new THREE.MeshBasicMaterial({ color: 0xfff6e8 });
+  const lampDiffuserMat = new THREE.MeshBasicMaterial({ color: 0xffe8c6 });
   const lampDiffuser = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.078), lampDiffuserMat); lampDiffuser.rotation.x = Math.PI / 2; lampDiffuser.position.set(0, 1.972, 1.16); lampGroup.add(lampDiffuser);
+
+  // Subtle Volumetric Top-Down Light Cone & Glow Halo directly under the Lamp Bar (Ignites in Light Mode!)
+  const overheadBeamCanvas = document.createElement('canvas');
+  overheadBeamCanvas.width = 128; overheadBeamCanvas.height = 256;
+  const obCtx = overheadBeamCanvas.getContext('2d');
+  const obGrad = obCtx.createLinearGradient(0, 0, 0, 256);
+  obGrad.addColorStop(0.0, 'rgba(255, 251, 240, 0.58)');
+  obGrad.addColorStop(0.32, 'rgba(255, 248, 232, 0.22)');
+  obGrad.addColorStop(0.75, 'rgba(248, 246, 240, 0.05)');
+  obGrad.addColorStop(1.0, 'rgba(248, 246, 240, 0.0)');
+  obCtx.fillStyle = obGrad;
+  obCtx.fillRect(0, 0, 128, 256);
+  const overheadBeamTex = new THREE.CanvasTexture(overheadBeamCanvas);
+  overheadBeamTex.colorSpace = THREE.SRGBColorSpace;
+  const lampBeamMat = new THREE.MeshBasicMaterial({
+    map: overheadBeamTex, transparent: true, opacity: 0.0, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+  });
+  const lampBeamMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 2.85, 2.05, 32, 1, true), lampBeamMat);
+  lampBeamMesh.position.set(0, 0.94, 1.16);
+  lampBeamMesh.userData.skipLowPoly = true;
+  lampBeamMesh.visible = false;
+  lampGroup.add(lampBeamMesh);
+
+  const lampHaloMat = new THREE.SpriteMaterial({
+    map: createHoloGlowTexture(THREE), color: 0xfff8e7, transparent: true, opacity: 0.0, depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  const lampHaloSprite = new THREE.Sprite(lampHaloMat);
+  lampHaloSprite.scale.set(2.4, 0.65, 1);
+  lampHaloSprite.position.set(0, 1.94, 1.16);
+  lampHaloSprite.userData.skipLowPoly = true;
+  lampHaloSprite.visible = false;
+  lampGroup.add(lampHaloSprite);
 
   // Dangling Chrome Pull-Chain Light Switch (Toggles Dark <-> Light Workspace Mode!)
   const switchChainPivot = new THREE.Group();
@@ -3452,7 +3494,7 @@ export function initAtelierScene({
   let isSwitchHovered = false;
   let isPullingSwitch = false;
   const switchSway = { amp: 0, phase: 0 };
-  const themeMix = { val: isLightMode ? 1 : 0 };
+  const themeMix = { lamp: isLightMode ? 1 : 0, room: isLightMode ? 1 : 0 };
 
   const darkCol = {
     fog: new THREE.Color(0x050608),
@@ -3461,45 +3503,65 @@ export function initAtelierScene({
     door: new THREE.Color(0x08090f),
     doorGap: new THREE.Color(0x020204),
     baseboard: new THREE.Color(0x0b0c10),
-    diffuser: new THREE.Color(0xfff6e8),
+    diffuser: new THREE.Color(0xdccdb8),
     ring: new THREE.Color(0xfff0c8),
     veil: new THREE.Color(0x040509),
     outline: new THREE.Color(0xeef4ff)
   };
   const lightCol = {
-    fog: new THREE.Color(0xe6eaf2),
-    ambient: new THREE.Color(0xf6f8fc),
-    wall: new THREE.Color(0xedf0f6),
-    door: new THREE.Color(0xe2e6f0),
-    doorGap: new THREE.Color(0xc5cddb),
-    baseboard: new THREE.Color(0xd2d8e4),
-    diffuser: new THREE.Color(0xdbe2ee),
+    fog: new THREE.Color(0xe5e9f2),
+    ambient: new THREE.Color(0xf6f3ec),
+    wall: new THREE.Color(0xe8ebf2),
+    door: new THREE.Color(0xdde2ec),
+    doorGap: new THREE.Color(0xc2cad8),
+    baseboard: new THREE.Color(0xd0d6e2),
+    diffuser: new THREE.Color(0xffffff),
     ring: new THREE.Color(0x38bdf8),
-    veil: new THREE.Color(0xdbe1ec),
+    veil: new THREE.Color(0xd8dfe9),
     outline: new THREE.Color(0x0f172a)
   };
 
   const applyThemeMix = () => {
-    const v = themeMix.val;
+    const l = themeMix.lamp; // Instant overhead lamp ignition / shutoff
+    const v = themeMix.room; // Top-down light bounce filling the studio room
     if (!isModelMode) {
+      // Overhead lamp fixture & volumetric beam shining straight down from the top
+      lampDiffuserMat.color.copy(darkCol.diffuser).lerp(lightCol.diffuser, l);
+      lampSpot.intensity = 28 + l * 38;
+      overheadSpot.intensity = l * 74;
+      overheadBounce.intensity = v * 12.5;
+      lampBeamMesh.visible = l > 0.01;
+      lampBeamMat.opacity = l * 0.24;
+      lampHaloSprite.visible = l > 0.01;
+      lampHaloMat.opacity = l * 0.42;
+
+      // Grounded top-down room fill (keeps real overhead light falloff & soft shadows instead of flat ambient wash!)
       scene.fog.color.copy(darkCol.fog).lerp(lightCol.fog, v);
-      scene.fog.density = 0.036 - v * 0.017;
+      scene.fog.density = 0.036 - v * 0.016;
       ambient.color.copy(darkCol.ambient).lerp(lightCol.ambient, v);
-      ambient.intensity = 0.65 + v * 1.45;
-      sweepLight.intensity = 2.6 - v * 1.1;
-      rimDir.intensity = 1.15 + v * 1.05;
+      ambient.intensity = 0.56 + v * 0.88;
+      sweepLight.intensity = 2.6 - v * 1.45;
+      rimDir.intensity = 1.15 + v * 0.55;
       matWall.color.copy(darkCol.wall).lerp(lightCol.wall, v);
       matDoorPanel.color.copy(darkCol.door).lerp(lightCol.door, v);
       matDoorGap.color.copy(darkCol.doorGap).lerp(lightCol.doorGap, v);
       matBaseboard.color.copy(darkCol.baseboard).lerp(lightCol.baseboard, v);
-      lampDiffuserMat.color.copy(darkCol.diffuser).lerp(lightCol.diffuser, v);
-      switchRingMat.color.copy(darkCol.ring).lerp(lightCol.ring, v);
+      switchRingMat.color.copy(darkCol.ring).lerp(lightCol.ring, l);
       veilMat.color.copy(darkCol.veil).lerp(lightCol.veil, v);
-      renderer.toneMappingExposure = 1.24 - v * 0.14;
+      renderer.toneMappingExposure = 1.24 - v * 0.16;
       interactiveMap.forEach((entry) => {
         if (entry.outlineMat) entry.outlineMat.color.copy(darkCol.outline).lerp(lightCol.outline, v);
       });
     }
+  };
+
+  const swapSurfacesForTheme = (light) => {
+    if (isModelMode) return;
+    matDeskSlate.map = light ? slateTexLight.map : slateTexDark.map;
+    matDeskSlate.needsUpdate = true;
+    matStudioFloor.map = light ? tiledFloorLight : tiledFloorDark;
+    matStudioFloor.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = true;
   };
 
   const setLightMode = (light, animate = true) => {
@@ -3508,19 +3570,26 @@ export function initAtelierScene({
       const lbl = switchPinEl.querySelector('.atelier-pin-label');
       if (lbl) lbl.textContent = isLightMode ? 'Dark Mode' : 'Light Mode';
     }
-    if (!isModelMode) {
-      matDeskSlate.map = isLightMode ? slateTexLight.map : slateTexDark.map;
-      matDeskSlate.needsUpdate = true;
-      matStudioFloor.map = isLightMode ? tiledFloorLight : tiledFloorDark;
-      matStudioFloor.needsUpdate = true;
-      renderer.shadowMap.needsUpdate = true;
-    }
-    const target = isLightMode ? 1 : 0;
     if (animate && window.gsap) {
       window.gsap.killTweensOf(themeMix);
-      window.gsap.to(themeMix, { val: target, duration: 0.62, ease: 'power2.inOut', onUpdate: applyThemeMix });
+      if (isLightMode) {
+        // Turning Overhead Light ON: crisp instant lamp bulb/beam ignition from the top -> warm desk bounce cascades outward!
+        const tl = window.gsap.timeline({ onUpdate: applyThemeMix });
+        tl.to(themeMix, { lamp: 1.08, duration: 0.14, ease: 'power3.out' }, 0)
+          .add(() => swapSurfacesForTheme(true), 0.11)
+          .to(themeMix, { lamp: 1.0, duration: 0.24, ease: 'power2.out' }, 0.14)
+          .to(themeMix, { room: 1.0, duration: 0.56, ease: 'power2.out' }, 0.08);
+      } else {
+        // Turning Overhead Light OFF: crisp shutoff from above -> room settles back into moody obsidian dark!
+        const tl = window.gsap.timeline({ onUpdate: applyThemeMix });
+        tl.to(themeMix, { lamp: 0.0, duration: 0.16, ease: 'power3.in' }, 0)
+          .add(() => swapSurfacesForTheme(false), 0.16)
+          .to(themeMix, { room: 0.0, duration: 0.44, ease: 'power2.inOut' }, 0.06);
+      }
     } else {
-      themeMix.val = target;
+      swapSurfacesForTheme(isLightMode);
+      themeMix.lamp = isLightMode ? 1 : 0;
+      themeMix.room = isLightMode ? 1 : 0;
       applyThemeMix();
     }
     onThemeChange?.(isLightMode ? 'light' : 'dark');
@@ -3760,6 +3829,117 @@ export function initAtelierScene({
   let pointerDirty = false;
   const onContextMenu = (e) => { if (isModelMode) e.preventDefault(); };
 
+  // =========================================================================
+  // Model Mode Non-Clipping Solid Collision Solver (Stops Cleanly — Zero Physics Pushing!)
+  // =========================================================================
+  const computeGroupCollisionBox = (group, outBox) => {
+    outBox.makeEmpty();
+    group.updateWorldMatrix(true, true);
+    group.traverse((child) => {
+      if (!child.isMesh || !child.visible) return;
+      if (child.userData?.roomId || child.userData?.isOutline || child.userData?.skipLowPoly) return;
+      if (child.material && child.material.visible === false) return;
+      if (!child.geometry) return;
+      if (!child.geometry.boundingBox) child.geometry.computeBoundingBox();
+      if (child.geometry.boundingBox) {
+        const b = child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld);
+        outBox.union(b);
+      }
+    });
+    return outBox;
+  };
+
+  const _tmpDragBox = new THREE.Box3();
+  const _tmpOtherBox = new THREE.Box3();
+  const _staticObstacleBoxes = new Map();
+
+  const cacheStaticModelObstacles = (dragRoomId) => {
+    _staticObstacleBoxes.clear();
+    const PAD = 0.04;
+    interactiveMap.forEach((entry, rid) => {
+      if (rid === dragRoomId || !entry.group?.visible) return;
+      const b = computeGroupCollisionBox(entry.group, new THREE.Box3());
+      if (!b.isEmpty()) {
+        b.expandByScalar(PAD);
+        _staticObstacleBoxes.set(rid, b);
+      }
+    });
+  };
+
+  const collidesAtXZ = (dragRoomId, grp, testX, testZ) => {
+    const ox = grp.position.x;
+    const oz = grp.position.z;
+    grp.position.x = testX;
+    grp.position.z = testZ;
+    computeGroupCollisionBox(grp, _tmpDragBox);
+    grp.position.x = ox;
+    grp.position.z = oz;
+    if (_tmpDragBox.isEmpty()) return false;
+    for (const [, otherBox] of _staticObstacleBoxes) {
+      if (_tmpDragBox.intersectsBox(otherBox)) return true;
+    }
+    return false;
+  };
+
+  const moveModelObjectWithCollision = (roomId, targetX, targetZ) => {
+    const grp = interactiveMap.get(roomId)?.group;
+    if (!grp) return false;
+    const clampX = Math.max(-3.9, Math.min(3.9, targetX));
+    const clampZ = Math.max(-1.95, Math.min(2.15, targetZ));
+    const prevX = grp.position.x;
+    const prevZ = grp.position.z;
+    if (!_staticObstacleBoxes.size) cacheStaticModelObstacles(roomId);
+
+    let finalX = clampX;
+    let finalZ = clampZ;
+    let hitWall = false;
+
+    if (collidesAtXZ(roomId, grp, clampX, clampZ)) {
+      hitWall = true;
+      // Slide cleanly along whichever single axis is unobstructed, or binary-search up to solid contact edge!
+      const xClear = !collidesAtXZ(roomId, grp, clampX, prevZ);
+      const zClear = !collidesAtXZ(roomId, grp, prevX, clampZ);
+      if (xClear && !zClear) {
+        finalX = clampX;
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 6; i++) {
+          const mid = (lo + hi) * 0.5;
+          if (!collidesAtXZ(roomId, grp, finalX, prevZ + (clampZ - prevZ) * mid)) lo = mid;
+          else hi = mid;
+        }
+        finalZ = prevZ + (clampZ - prevZ) * lo;
+      } else if (zClear && !xClear) {
+        finalZ = clampZ;
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 6; i++) {
+          const mid = (lo + hi) * 0.5;
+          if (!collidesAtXZ(roomId, grp, prevX + (clampX - prevX) * mid, finalZ)) lo = mid;
+          else hi = mid;
+        }
+        finalX = prevX + (clampX - prevX) * lo;
+      } else {
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 7; i++) {
+          const mid = (lo + hi) * 0.5;
+          if (!collidesAtXZ(roomId, grp, prevX + (clampX - prevX) * mid, prevZ + (clampZ - prevZ) * mid)) lo = mid;
+          else hi = mid;
+        }
+        finalX = prevX + (clampX - prevX) * lo;
+        finalZ = prevZ + (clampZ - prevZ) * lo;
+      }
+    }
+
+    grp.position.x = finalX;
+    grp.position.z = finalZ;
+    if (modelSelectionBox) {
+      modelSelectionBox.update();
+      if (modelSelectionBox.material?.color) {
+        modelSelectionBox.material.color.setHex(hitWall ? 0xf59e0b : 0x7dd3fc);
+      }
+    }
+    return hitWall;
+  };
+
   const onPointerDown = (e) => {
     if (isPaused) return;
     const { nx, ny } = getPointerNDC(e);
@@ -3786,6 +3966,7 @@ export function initAtelierScene({
         if (grp) {
           modelOrbit.isDraggingObj = true;
           modelOrbit.dragRoomId = rid;
+          cacheStaticModelObstacles(rid);
           modelOrbit.dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), grp.position);
           if (raycaster.ray.intersectPlane(modelOrbit.dragPlane, modelOrbit.dragIntersect)) {
             modelOrbit.dragOffset.copy(grp.position).sub(modelOrbit.dragIntersect);
@@ -3810,8 +3991,12 @@ export function initAtelierScene({
   const onPointerUp = () => {
     if (isModelMode) {
       if (modelOrbit.isDraggingObj && modelOrbit.dragRoomId) {
-        emitObjectTransform(modelOrbit.dragRoomId);
+        const rid = modelOrbit.dragRoomId;
+        if (modelSelectionBox?.material?.color) modelSelectionBox.material.color.setHex(0x7dd3fc);
+        emitObjectTransform(rid);
+        onLayoutChange?.({ type: 'dragEnd', roomId: rid });
       }
+      _staticObstacleBoxes.clear();
       modelOrbit.isOrbiting = false;
       modelOrbit.isPanning = false;
       modelOrbit.isDraggingObj = false;
@@ -3841,11 +4026,9 @@ export function initAtelierScene({
         if (raycaster.ray.intersectPlane(modelOrbit.dragPlane, modelOrbit.dragIntersect)) {
           const grp = interactiveMap.get(modelOrbit.dragRoomId)?.group;
           if (grp) {
-            const nextX = Math.max(-3.9, Math.min(3.9, modelOrbit.dragIntersect.x + modelOrbit.dragOffset.x));
-            const nextZ = Math.max(-1.95, Math.min(2.15, modelOrbit.dragIntersect.z + modelOrbit.dragOffset.z));
-            grp.position.x = nextX;
-            grp.position.z = nextZ;
-            if (modelSelectionBox) modelSelectionBox.update();
+            const nextX = modelOrbit.dragIntersect.x + modelOrbit.dragOffset.x;
+            const nextZ = modelOrbit.dragIntersect.z + modelOrbit.dragOffset.z;
+            moveModelObjectWithCollision(modelOrbit.dragRoomId, nextX, nextZ);
             emitObjectTransform(modelOrbit.dragRoomId);
           }
         }
@@ -4723,6 +4906,17 @@ export function initAtelierScene({
   return {
     pause, resume, resize, focusRoom, resetCamera, setExternalHover,
     applySceneLayout, updatePortfolioData, selectModelObject,
+    nudgeSelectedObject: (dx = 0, dz = 0) => {
+      if (!isModelMode || !selectedModelId) return false;
+      const grp = interactiveMap.get(selectedModelId)?.group;
+      if (!grp) return false;
+      cacheStaticModelObstacles(selectedModelId);
+      const hit = moveModelObjectWithCollision(selectedModelId, grp.position.x + dx, grp.position.z + dz);
+      _staticObstacleBoxes.clear();
+      emitObjectTransform(selectedModelId);
+      onLayoutChange?.({ type: 'dragEnd', roomId: selectedModelId });
+      return hit;
+    },
     getCameraSnapshot, setCameraSnapshot, setLightMode, pullLightSwitch,
     openCreativeDoorPortal, playDoorArrival,
     previewProject: (proj) => { liveScreen.setProject(proj); liveScreen.render(clock.getElapsedTime()); },

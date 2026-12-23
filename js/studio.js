@@ -13,7 +13,7 @@ import {
   changeAdminPassword,
   createDefaultSceneLayout
 } from './modules/supabase-client.js?v=29';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=49';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=50';
 import { initChromaPanels } from './modules/chroma-panels.js?v=34';
 
 // ============================================================================
@@ -478,6 +478,92 @@ async function mountStudioShell() {
   let renderPanels = null;
   let modelScene = null;
 
+  // ==========================================================================
+  // Unified Undo / Redo History Stack (Syncs Model Mode, Details Mode & Render!)
+  // ==========================================================================
+  const MAX_HISTORY = 60;
+  const cloneWorkspaceSnap = () => ({
+    content: JSON.parse(JSON.stringify(workspaceStore.content)),
+    sceneLayout: JSON.parse(JSON.stringify(workspaceStore.sceneLayout))
+  });
+  let historyStack = [cloneWorkspaceSnap()];
+  let historyIdx = 0;
+  let lastHistoryCommitTs = 0;
+  let isApplyingHistory = false;
+
+  const undoBtn = document.getElementById('studio-undo-btn');
+  const redoBtn = document.getElementById('studio-redo-btn');
+
+  const syncUndoRedoButtons = () => {
+    if (undoBtn) undoBtn.disabled = historyIdx <= 0;
+    if (redoBtn) redoBtn.disabled = historyIdx >= historyStack.length - 1;
+  };
+  syncUndoRedoButtons();
+
+  const recordHistorySnapshot = (coalesce = false) => {
+    if (isApplyingHistory) return;
+    const now = Date.now();
+    const snap = cloneWorkspaceSnap();
+    if (historyIdx < historyStack.length - 1) {
+      historyStack = historyStack.slice(0, historyIdx + 1);
+    }
+    if (coalesce && historyIdx > 0 && now - lastHistoryCommitTs < 650) {
+      historyStack[historyIdx] = snap;
+    } else {
+      historyStack.push(snap);
+      if (historyStack.length > MAX_HISTORY) historyStack.shift();
+      historyIdx = historyStack.length - 1;
+    }
+    lastHistoryCommitTs = now;
+    syncUndoRedoButtons();
+  };
+
+  const applyHistoryAt = (nextIdx, verb) => {
+    if (nextIdx < 0 || nextIdx >= historyStack.length) return;
+    isApplyingHistory = true;
+    historyIdx = nextIdx;
+    const snap = historyStack[historyIdx];
+    workspaceStore.updateLocal((c, l) => {
+      Object.keys(c).forEach((k) => { delete c[k]; });
+      Object.assign(c, JSON.parse(JSON.stringify(snap.content)));
+      Object.keys(l).forEach((k) => { delete l[k]; });
+      Object.assign(l, JSON.parse(JSON.stringify(snap.sceneLayout)));
+    });
+    const visContent = filterVisibleContent(workspaceStore.content);
+    applyWorkspaceTheme(workspaceStore.sceneLayout, visContent);
+    renderPanels?.updateData(visContent);
+    renderScene?.updatePortfolioData(visContent);
+    renderScene?.applySceneLayout(workspaceStore.sceneLayout);
+    modelScene?.updatePortfolioData(workspaceStore.content);
+    modelScene?.applySceneLayout(workspaceStore.sceneLayout);
+    const al = ensureArtLayoutBucket(workspaceStore.sceneLayout);
+    postToArtModel({ type: 'ART_MODEL_APPLY_LAYOUT', artLayout: al, selectedId: selectedArtRoom });
+    postToArtRender({ type: 'ART_MODEL_APPLY_LAYOUT', artLayout: al });
+    if (activeMode === 'model') {
+      renderModelOutliner();
+      renderModelInspector();
+    } else if (activeMode === 'details') {
+      renderDetailsStage();
+    }
+    isApplyingHistory = false;
+    syncUndoRedoButtons();
+    scheduleSave();
+    toast(verb);
+  };
+
+  const undoEdit = () => {
+    if (historyIdx <= 0) { toast('Nothing to undo'); return; }
+    applyHistoryAt(historyIdx - 1, 'Undone');
+  };
+
+  const redoEdit = () => {
+    if (historyIdx >= historyStack.length - 1) { toast('Nothing to redo'); return; }
+    applyHistoryAt(historyIdx + 1, 'Redone');
+  };
+
+  undoBtn?.addEventListener('click', undoEdit);
+  redoBtn?.addEventListener('click', redoEdit);
+
   // Debounced auto-save to Supabase so every edit persists & syncs effortlessly
   const scheduleSave = () => {
     setSyncState('dirty');
@@ -502,6 +588,8 @@ async function mountStudioShell() {
 
   const mutateAndSync = (fn, { rerenderDetails = false, rerenderInspector = false } = {}) => {
     workspaceStore.updateLocal(fn);
+    // Coalesce rapid text/slider typing bursts into 1 clean Undo step; commit structural edits immediately!
+    recordHistorySnapshot(!rerenderDetails && !rerenderInspector);
     const visContent = filterVisibleContent(workspaceStore.content);
     applyWorkspaceTheme(workspaceStore.sceneLayout, visContent);
     renderPanels?.updateData(visContent);
@@ -981,6 +1069,7 @@ async function mountStudioShell() {
             scale: msg.payload.scale
           };
         });
+        if (msg.payload.dragEnd) recordHistorySnapshot(false);
         postToArtRender({ type: 'ART_MODEL_APPLY_LAYOUT', artLayout: ensureArtLayoutBucket(workspaceStore.sceneLayout) });
         if (activePortfolio === 'art' && activeMode === 'model') renderModelInspector();
         scheduleSave();
@@ -988,6 +1077,8 @@ async function mountStudioShell() {
         mutateAndSync((_c, l) => { ensureArtLayoutBucket(l).camera = msg.camera; }, { rerenderInspector: true });
         postToArtRender({ type: 'ART_MODEL_APPLY_LAYOUT', artLayout: ensureArtLayoutBucket(workspaceStore.sceneLayout) });
         toast('Art overview camera updated');
+      } else if (msg.type === 'STUDIO_KEY_SHORTCUT') {
+        handleStudioShortcut(msg);
       }
     });
   }
@@ -1011,6 +1102,10 @@ async function mountStudioShell() {
         }
       },
       onLayoutChange: (evt) => {
+        if (evt.type === 'dragEnd') {
+          recordHistorySnapshot(false);
+          return;
+        }
         if (evt.type === 'object' && evt.roomId) {
           workspaceStore.updateLocal((_c, l) => {
             if (!l.objects[evt.roomId]) l.objects[evt.roomId] = {};
@@ -2852,14 +2947,93 @@ async function mountStudioShell() {
     btn.addEventListener('click', () => switchMode(btn.dataset.mode));
   });
 
-  // Topbar Global Actions
+  // Topbar Global Actions & Keyboard Shortcuts (Model + Details Modes!)
   document.getElementById('studio-save-btn')?.addEventListener('click', () => persistToSupabase('Manual Save'));
 
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-      e.preventDefault();
+  const handleStudioShortcut = (e, isTypingTarget = false) => {
+    const mod = !!(e.ctrlKey || e.metaKey);
+    const key = String(e.key || '').toLowerCase();
+
+    // Ctrl/Cmd + S -> Save to Supabase
+    if (mod && key === 's') {
+      e.preventDefault?.();
       persistToSupabase('Manual Save');
+      return;
     }
+
+    // Ctrl/Cmd + Z -> Undo | Ctrl/Cmd + Shift + Z or Ctrl/Cmd + Y -> Redo (Works across Model & Details!)
+    if (mod && key === 'z') {
+      e.preventDefault?.();
+      if (e.shiftKey) redoEdit();
+      else undoEdit();
+      return;
+    }
+    if (mod && key === 'y') {
+      e.preventDefault?.();
+      redoEdit();
+      return;
+    }
+
+    // Escape -> Close open modal or deselect active object in Model Mode
+    if (key === 'escape') {
+      const dlg = document.getElementById('studio-dialog');
+      if (dlg && !dlg.hidden) {
+        closeDialog();
+        return;
+      }
+      if (activeMode === 'model') {
+        if (activePortfolio === 'art') postToArtModel({ type: 'ART_MODEL_SELECT_OBJ', id: null });
+        else modelScene?.selectModelObject?.(null);
+      }
+      return;
+    }
+
+    // Non-modifier shortcuts only fire when not typing inside an input/textarea/select
+    if (isTypingTarget || mod) return;
+
+    // 1 / 2 / 3 -> Switch between Render, Model & Details modes
+    if (key === '1') { switchMode('render'); return; }
+    if (key === '2') { switchMode('model'); return; }
+    if (key === '3') { switchMode('details'); return; }
+
+    // Model Mode Precision Controls: Arrows (Collision-Safe Nudge), R (Reset Selected Object), 0 (Reset Camera)
+    if (activeMode === 'model') {
+      if (key === '0') {
+        document.getElementById('model-cam-reset')?.click();
+        return;
+      }
+      if (key === 'r') {
+        const resetBtn = document.getElementById('insp-reset-obj') || document.getElementById('art-insp-reset-obj');
+        if (resetBtn) {
+          e.preventDefault?.();
+          resetBtn.click();
+        }
+        return;
+      }
+      if (key.startsWith('arrow')) {
+        e.preventDefault?.();
+        const step = e.shiftKey ? 0.025 : 0.08;
+        const dx = key === 'arrowleft' ? -step : key === 'arrowright' ? step : 0;
+        const dz = key === 'arrowup' ? -step : key === 'arrowdown' ? step : 0;
+        if (activePortfolio === 'art') {
+          const isWall = selectedArtRoom === 'pubmats';
+          postToArtModel({
+            type: 'ART_MODEL_NUDGE',
+            dx,
+            dy: isWall ? -dz : 0,
+            dz: isWall ? 0 : dz
+          });
+        } else {
+          modelScene?.nudgeSelectedObject?.(dx, dz);
+        }
+      }
+    }
+  };
+
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target?.tagName || '').toLowerCase();
+    const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target?.isContentEditable;
+    handleStudioShortcut(e, isTyping);
   });
 
   document.getElementById('studio-history-btn')?.addEventListener('click', async () => {
