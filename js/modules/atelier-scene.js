@@ -214,11 +214,11 @@ function createStudioEnvMap(THREE, renderer) {
 function createTiledFloorTexture(THREE, maxAniso, isLight = false) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 512;
   const ctx = c.getContext('2d');
-  ctx.fillStyle = isLight ? '#dde1ea' : '#07080c'; ctx.fillRect(0, 0, 512, 512);
-  ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.08)' : 'rgba(255,255,255,0.032)'; ctx.lineWidth = 2;
+  ctx.fillStyle = isLight ? '#bcc3cf' : '#07080c'; ctx.fillRect(0, 0, 512, 512);
+  ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.11)' : 'rgba(255,255,255,0.032)'; ctx.lineWidth = 2;
   ctx.strokeRect(1, 1, 254, 254); ctx.strokeRect(257, 1, 254, 254);
   ctx.strokeRect(1, 257, 254, 254); ctx.strokeRect(257, 257, 254, 254);
-  ctx.fillStyle = isLight ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.012)';
+  ctx.fillStyle = isLight ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.012)';
   ctx.fillRect(2, 2, 252, 252); ctx.fillRect(258, 258, 252, 252);
 
   const tex = new THREE.CanvasTexture(c);
@@ -239,15 +239,15 @@ function createCheckeredSlateTextures(THREE, maxAniso, isLight = false) {
   for (let y = 0; y < h; y += tile) {
     for (let x = 0; x < w; x += tile) {
       const alt = ((x / tile) + (y / tile)) % 2 === 0;
-      ctx.fillStyle = isLight ? (alt ? '#eaeef5' : '#e0e5ef') : (alt ? '#0a0b10' : '#0f1118');
+      ctx.fillStyle = isLight ? (alt ? '#cdd3de' : '#c2c9d6') : (alt ? '#0a0b10' : '#0f1118');
       ctx.fillRect(x, y, tile, tile);
       bctx.fillStyle = alt ? '#7a7a7a' : '#868686'; bctx.fillRect(x, y, tile, tile);
     }
   }
-  ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.06)' : 'rgba(255,255,255,0.032)'; ctx.lineWidth = 1;
+  ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.09)' : 'rgba(255,255,255,0.032)'; ctx.lineWidth = 1;
   for (let x = 0; x <= w; x += tile) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, h); ctx.stroke(); }
   for (let y = 0; y <= h; y += tile) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(w, y + 0.5); ctx.stroke(); }
-  ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1.5; ctx.strokeRect(48, 36, w - 96, h - 72);
+  ctx.strokeStyle = isLight ? 'rgba(15,23,42,0.16)' : 'rgba(255,255,255,0.08)'; ctx.lineWidth = 1.5; ctx.strokeRect(48, 36, w - 96, h - 72);
 
   const map = new THREE.CanvasTexture(albedo); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = maxAniso;
   const bumpMap = new THREE.CanvasTexture(bump); bumpMap.anisotropy = maxAniso;
@@ -1718,16 +1718,16 @@ export function initAtelierScene({
   lampSpot.shadow.bias = -0.0008; lampSpot.shadow.radius = 3.5;
   scene.add(lampSpot); scene.add(lampSpot.target);
 
-  // Room Ceiling Light from the TOP of the room (OFF in Dark Mode, ON in Light Mode — zero fake cone around the desk lamp!)
-  const ceilingHemi = new THREE.HemisphereLight(0xffffff, 0xbec8d8, 0);
+  // Room Ceiling Light from the TOP of the room (OFF in Dark Mode, soft balanced studio light in Light Mode)
+  const ceilingHemi = new THREE.HemisphereLight(0xe8edf5, 0x7c8799, 0);
   scene.add(ceilingHemi);
 
-  const overheadSpot = new THREE.SpotLight(0xfdfeff, 0, 38, Math.PI / 1.75, 0.72, 0.85);
+  const overheadSpot = new THREE.SpotLight(0xf5f7fb, 0, 34, Math.PI / 2.0, 0.84, 1.45);
   overheadSpot.position.set(0.0, 7.2, -0.2);
   overheadSpot.target.position.set(0.0, 0.0, 0.0);
   scene.add(overheadSpot); scene.add(overheadSpot.target);
 
-  const overheadBounce = new THREE.PointLight(0xf3f6fc, 0, 20, 1.25);
+  const overheadBounce = new THREE.PointLight(0xe4e9f2, 0, 16, 1.5);
   overheadBounce.position.set(0.0, 1.05, 0.35);
   scene.add(overheadBounce);
 
@@ -3520,14 +3520,14 @@ export function initAtelierScene({
     outline: new THREE.Color(0xeef4ff)
   };
   const lightCol = {
-    fog: new THREE.Color(0xe6eaf2),
-    ambient: new THREE.Color(0xf6f8fc),
-    wall: new THREE.Color(0xebeff6),
-    door: new THREE.Color(0xe0e5ef),
-    doorGap: new THREE.Color(0xc4ccd9),
-    baseboard: new THREE.Color(0xd2d8e4),
+    fog: new THREE.Color(0xbac2cf),
+    ambient: new THREE.Color(0xbcc4d2),
+    wall: new THREE.Color(0xbec6d2),
+    door: new THREE.Color(0xb4bcc9),
+    doorGap: new THREE.Color(0x919bab),
+    baseboard: new THREE.Color(0xa4adbc),
     ring: new THREE.Color(0x38bdf8),
-    veil: new THREE.Color(0xdbe1ec),
+    veil: new THREE.Color(0xb6becb),
     outline: new THREE.Color(0x0f172a)
   };
 
@@ -3543,23 +3543,23 @@ export function initAtelierScene({
       lampConeMat.opacity = l * 0.24;
       switchRingMat.color.copy(lightCol.ring).lerp(darkCol.ring, l);
 
-      // Room Ceiling Light from the TOP of the room (OFF in Dark Mode, cleanly illuminating whole room from above in Light Mode!)
-      ceilingHemi.intensity = r * 1.35;
-      overheadSpot.intensity = r * 78;
-      overheadBounce.intensity = r * 12;
+      // Room Ceiling Light from the TOP of the room (balanced architectural daylight without whiteout glare)
+      ceilingHemi.intensity = r * 0.45;
+      overheadSpot.intensity = r * 24;
+      overheadBounce.intensity = r * 1.2;
 
       // Room atmosphere responding cleanly to the ceiling light turning ON/OFF
       scene.fog.color.copy(darkCol.fog).lerp(lightCol.fog, r);
       scene.fog.density = 0.036 - r * 0.017;
       ambient.color.copy(darkCol.ambient).lerp(lightCol.ambient, r);
-      ambient.intensity = 0.65 + r * 0.55;
-      rimDir.intensity = 1.15 + r * 0.65;
+      ambient.intensity = 0.65 - r * 0.34;
+      rimDir.intensity = 1.15 - r * 0.60;
       matWall.color.copy(darkCol.wall).lerp(lightCol.wall, r);
       matDoorPanel.color.copy(darkCol.door).lerp(lightCol.door, r);
       matDoorGap.color.copy(darkCol.doorGap).lerp(lightCol.doorGap, r);
       matBaseboard.color.copy(darkCol.baseboard).lerp(lightCol.baseboard, r);
       veilMat.color.copy(darkCol.veil).lerp(lightCol.veil, r);
-      renderer.toneMappingExposure = 1.24 - r * 0.16;
+      renderer.toneMappingExposure = 1.24 - r * 0.38;
       interactiveMap.forEach((entry) => {
         if (entry.outlineMat) entry.outlineMat.color.copy(darkCol.outline).lerp(lightCol.outline, r);
       });
@@ -4467,7 +4467,7 @@ export function initAtelierScene({
     const sweepTargetZ = 1.8 + Math.cos(t * 0.35) * 1.2;
     sweepLight.position.x += (sweepTargetX - sweepLight.position.x) * 0.04;
     sweepLight.position.z += (sweepTargetZ - sweepLight.position.z) * 0.04;
-    const targetSweepIntensity = (2.6 - themeMix.roomOn * 1.35) * ((focusedRoomId === 'projects' || focusedRoomId === 'monograph') ? 0.28 : 1.0);
+    const targetSweepIntensity = (2.6 - themeMix.roomOn * 2.1) * ((focusedRoomId === 'projects' || focusedRoomId === 'monograph') ? 0.28 : 1.0);
     sweepLight.intensity += (targetSweepIntensity - sweepLight.intensity) * 0.08;
     const bookLampDim = focusedRoomId === 'monograph' ? 0.52 : 1.0;
     // Desk lamp lights the entire desk in Dark Mode (lampOn = 1) and turns completely OFF in Light Mode (lampOn = 0)!
