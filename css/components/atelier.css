@@ -1461,7 +1461,7 @@
     min-width: 190px;
   }
   .atelier-focus-body {
-    padding: 52px max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    padding: 62px max(16px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     -webkit-overflow-scrolling: touch;
   }
   .focus-header {
@@ -2022,14 +2022,14 @@ html[data-theme="light"] .gaeo-chat-input::placeholder {
 }
 
 /* ==========================================================================
-   Peer Reviews Sticky Notes — Single Wide Right Panel & Submission Form
+   Peer Reviews Sticky Notes — Single Wide Left Panel & Submission Form
    ========================================================================== */
 .atelier-focus-panel.is-reviews-panel .atelier-focus-body {
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
-  padding-top: 26px;
+  padding-top: 88px;
   padding-bottom: 24px;
 }
 
@@ -2468,14 +2468,16 @@ html[data-theme="light"] .reviews-char-count {
     min-width: 0;
   }
   .atelier-focus-body {
-    padding: 46px 16px 24px;
+    padding: 60px 16px 24px;
   }
   .atelier-focus-panel--left .atelier-focus-body,
-  .atelier-focus-panel--left.is-half-screen .atelier-focus-body {
-    padding: 46px 28px 24px max(16px, env(safe-area-inset-left));
+  .atelier-focus-panel--left.is-half-screen .atelier-focus-body,
+  .atelier-focus-panel--left.is-compact-stack .atelier-focus-body,
+  .atelier-focus-panel--left.is-reviews-panel .atelier-focus-body {
+    padding: 60px 28px 24px max(16px, env(safe-area-inset-left));
   }
   .atelier-focus-panel--right .atelier-focus-body {
-    padding: 46px max(16px, env(safe-area-inset-right)) 24px 28px;
+    padding: 28px max(16px, env(safe-area-inset-right)) 24px 28px;
   }
   .focus-kicker {
     font-size: 0.49rem;
