@@ -249,16 +249,16 @@ async function bootstrap() {
   };
 
   const DEV_TOUR_ORDER = [
-    { id: 'monograph', label: 'Portfolio Book', caption: 'Overview & Monograph', accent: '#e6dfd5', hint: 'Use the left & right arrow buttons to flip through every spread.' },
-    { id: 'about', label: 'Identity', caption: 'Profile & Bio Cards', accent: '#93c5fd', hint: 'Click the floating cards or swap icon to cycle each profile card.' },
-    { id: 'projects', label: 'Projects', caption: 'Engineering Builds', accent: '#818cf8', hint: 'Hover any project on either side to preview on the laptop · click to inspect.' },
-    { id: 'experience', label: 'Experience', caption: 'Roles & Leadership', accent: '#7dd3c8', hint: 'Use the arrows or list items on the right to flip clipboard pages.' },
-    { id: 'achievements', label: 'Honors & Awards', caption: 'Wins & Distinctions', accent: '#e6c78b', hint: 'Hover an award to update the 3D plaque & photo frame · click for details.' },
-    { id: 'certifications', label: 'Certifications', caption: 'Verified Credentials', accent: '#6ee7b7', hint: 'Hover any credential to preview on the desk stand · click to view full certificate.' },
-    { id: 'stack', label: 'Tech Stack', caption: 'Languages & Cloud', accent: '#7dd3fc', hint: 'Hover any tool card in the drawer or side panels to float and inspect.' },
-    { id: 'reviews', label: 'Peer Reviews', caption: 'Verified Sticky Notes', accent: '#f6d38b', hint: 'Click a review card to flip the sticky note, or tap + Add Review to leave one.' },
-    { id: 'contact', label: 'Contact', caption: 'Direct Channels', accent: '#f0abcb', hint: 'Click the floating chrome orb to open your email app directly.' },
-    { id: 'coffee', label: 'Buy Me a Coffee', caption: 'Support Studio', accent: '#d6a77a', hint: 'Click the support button on the right to fuel late-night builds.' }
+    { id: 'monograph', label: 'Portfolio Book', caption: 'Overview & Monograph', accent: '#e6dfd5', hint: 'Use left & right arrows to flip book spreads.' },
+    { id: 'about', label: 'Identity', caption: 'Profile & Bio Cards', accent: '#93c5fd', hint: 'Click the floating cards or swap to cycle bio.' },
+    { id: 'projects', label: 'Projects', caption: 'Engineering Builds', accent: '#818cf8', hint: 'Hover a project to preview · click for details.' },
+    { id: 'experience', label: 'Experience', caption: 'Roles & Leadership', accent: '#7dd3c8', hint: 'Flip clipboard pages with arrows or list items.' },
+    { id: 'achievements', label: 'Honors & Awards', caption: 'Wins & Distinctions', accent: '#e6c78b', hint: 'Hover to preview plaque · click for full story.' },
+    { id: 'certifications', label: 'Certifications', caption: 'Verified Credentials', accent: '#6ee7b7', hint: 'Hover a credential to preview on the stand.' },
+    { id: 'stack', label: 'Tech Stack', caption: 'Languages & Cloud', accent: '#7dd3fc', hint: 'Hover any tool card to float and inspect it.' },
+    { id: 'reviews', label: 'Peer Reviews', caption: 'Verified Sticky Notes', accent: '#f6d38b', hint: 'Click notes to flip, or tap + Add Review.' },
+    { id: 'contact', label: 'Contact', caption: 'Direct Channels', accent: '#f0abcb', hint: 'Click the floating orb to send an email.' },
+    { id: 'coffee', label: 'Buy Me a Coffee', caption: 'Support Studio', accent: '#d6a77a', hint: 'Click the support button to fuel late builds.' }
   ];
 
   const PLAY_ICON_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>';

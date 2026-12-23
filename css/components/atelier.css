@@ -2800,16 +2800,24 @@ html[data-theme="light"] .corner-icon-btn.is-playing {
   100% { transform: scale(1.0); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); }
 }
 
-/* Bottom-Centered Upward-Expanding Guided Navigator (Consistent Width + Separate Circle Buttons + Pixel/Cube Trail!) */
+/* Bottom-Centered Unified Fixed-Width Guided Navigator Frame (Hint + Exit + Arrows + Nav Tab Combined!) */
 .tour-nav {
   position: fixed;
   bottom: max(18px, env(safe-area-inset-bottom));
   left: 50%;
+  width: min(464px, calc(100vw - 24px));
+  padding: 7px 8px 8px;
+  border-radius: 18px;
+  background: linear-gradient(165deg, rgba(12, 15, 22, 0.88) 0%, rgba(7, 9, 15, 0.94) 100%);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   z-index: 46;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  align-items: stretch;
+  gap: 7px;
   opacity: 0;
   pointer-events: none;
   transform: translate3d(-50%, 16px, 0);
@@ -2825,7 +2833,14 @@ html[data-theme="light"] .corner-icon-btn.is-playing {
 body.is-pen-carousel-open .tour-nav {
   top: max(18px, env(safe-area-inset-top));
   bottom: auto;
+  padding: 8px 8px 7px;
   flex-direction: column-reverse;
+}
+
+body.is-pen-carousel-open .tour-hint-pill {
+  border-bottom: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  padding: 7px 10px 2px;
 }
 
 body.is-pen-carousel-open .tour-dropdown {
@@ -2858,9 +2873,10 @@ body.is-pen-carousel-open .tour-nav.is-expanded .tour-pill-chevron {
 }
 
 .tour-dock-row {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 10px;
+  width: 100%;
+  gap: 8px;
 }
 
 /* Detached Left/Right Circular Navigation Buttons with Pixel-Brick Trail Glide */
@@ -2896,7 +2912,8 @@ body.is-pen-carousel-open .tour-nav.is-expanded .tour-pill-chevron {
 
 .tour-tab-shell {
   position: relative;
-  width: 288px;
+  flex: 1;
+  min-width: 0;
 }
 
 .tour-pill-trigger {
@@ -3192,26 +3209,37 @@ body.is-pen-carousel-open .tour-nav.is-expanded .tour-pill-chevron {
   color: var(--tour-accent, #ffffff);
 }
 
-/* Slim Per-Section Interactive Navigation Hint (Sits cleanly above bottom dock) */
+/* Unified Fixed-Width Hint Strip (Flush Left-to-Right inside the Navigator Frame!) */
 .tour-hint-pill {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  max-width: min(440px, 86vw);
-  padding: 5px 13px;
-  border-radius: 999px;
-  background: rgba(10, 12, 18, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  color: rgba(226, 232, 240, 0.88);
+  width: 100%;
+  max-width: none;
+  padding: 2px 10px 7px;
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  color: rgba(226, 232, 240, 0.84);
   font-family: var(--font-sans, 'DM Sans', sans-serif);
-  font-size: 0.67rem;
+  font-size: 0.68rem;
   letter-spacing: 0.015em;
-  line-height: 1.3;
+  line-height: 1.25;
   text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
   pointer-events: none;
   transition: opacity 0.2s ease;
+}
+
+.tour-hint-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tour-nav.is-expanded .tour-hint-pill {
@@ -3224,13 +3252,19 @@ body.is-pen-carousel-open .tour-nav.is-expanded .tour-pill-chevron {
   flex-shrink: 0;
 }
 
-/* Light Mode Overrides for Bottom Navigator */
+/* Light Mode Overrides for Unified Bottom Navigator */
+html[data-theme="light"] .tour-nav {
+  background: linear-gradient(165deg, rgba(250, 252, 255, 0.92) 0%, rgba(238, 242, 249, 0.96) 100%);
+  border-color: rgba(15, 23, 42, 0.14);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
 html[data-theme="light"] .tour-circle-btn,
 html[data-theme="light"] .tour-pill-trigger,
 html[data-theme="light"] .tour-dropdown {
-  background: linear-gradient(165deg, rgba(252, 253, 255, 0.95) 0%, rgba(242, 245, 251, 0.98) 100%);
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 247, 252, 0.98) 100%);
+  border-color: rgba(15, 23, 42, 0.13);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 html[data-theme="light"] .tour-pill-title,
@@ -3271,9 +3305,10 @@ html[data-theme="light"] .tour-cube-rail {
 }
 
 html[data-theme="light"] .tour-hint-pill {
-  background: rgba(255, 255, 255, 0.9);
-  border-color: rgba(15, 23, 42, 0.12);
-  color: rgba(15, 23, 42, 0.86);
+  background: transparent;
+  border-bottom-color: rgba(15, 23, 42, 0.1);
+  border-top-color: rgba(15, 23, 42, 0.1);
+  color: rgba(15, 23, 42, 0.82);
 }
 
 /* Interactive Float on Dev Tech Stack Side-Panel Tiles (Mirrors 3D Drawer Float!) */
@@ -3316,15 +3351,19 @@ html[data-theme="light"] .tour-hint-pill {
   }
   .tour-nav {
     bottom: max(10px, env(safe-area-inset-bottom));
+    width: min(368px, calc(100vw - 20px));
+    padding: 5px 6px 6px;
+    border-radius: 15px;
     gap: 5px;
   }
   body.is-pen-carousel-open .tour-nav {
     top: max(10px, env(safe-area-inset-top));
     bottom: auto;
+    padding: 6px 6px 5px;
   }
-  .tour-dock-row { gap: 7px; }
+  .tour-dock-row { gap: 6px; }
   .tour-circle-btn { width: 34px; height: 34px; }
-  .tour-tab-shell { width: 224px; }
+  .tour-tab-shell { flex: 1; min-width: 0; width: auto; }
   .tour-pill-trigger { padding: 5px 10px 5px 7px; gap: 7px; border-radius: 12px; }
   .tour-trigger-icon { width: 24px; height: 24px; }
   .tour-pill-title { font-size: 0.68rem; }
@@ -3334,5 +3373,5 @@ html[data-theme="light"] .tour-hint-pill {
   .tour-item-icon { width: 22px; height: 22px; }
   .tour-item-label { font-size: 0.66rem; }
   .tour-item-cap { font-size: 0.46rem; }
-  .tour-hint-pill { font-size: 0.6rem; padding: 4px 10px; max-width: 78vw; }
+  .tour-hint-pill { font-size: 0.59rem; padding: 1px 6px 5px; }
 }
