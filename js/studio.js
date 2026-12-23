@@ -13,7 +13,7 @@ import {
   changeAdminPassword,
   createDefaultSceneLayout
 } from './modules/supabase-client.js?v=29';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=48';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=49';
 import { initChromaPanels } from './modules/chroma-panels.js?v=34';
 
 // ============================================================================
@@ -1185,11 +1185,11 @@ async function mountStudioShell() {
     // ART ATELIER UNIFIED TABS (Pubmats, Flippable Canvas, Brand Systems, Motion, Artifact Cards, Window)
     // =========================================================================
     const artCollections = {
-      'art-pubmats': { key: 'pubmats', title: 'Corkboard Pubmats', icon: ICO.clipboard, label: 'Pubmat' },
-      'art-editorial': { key: 'editorial', title: 'Flippable Canvas', icon: ICO.image, label: 'Canvas Proof' },
-      'art-branding': { key: 'branding', title: 'Brand Systems', icon: ICO.palette, label: 'Brand System' },
-      'art-motion': { key: 'motion', title: 'Motion & Visuals', icon: ICO.film, label: 'Motion Work' },
-      'art-artifacts': { key: 'artifacts', title: 'Artifact Cards', icon: ICO.layers, label: 'Artifact Card' }
+      'art-pubmats': { key: 'pubmats', title: 'Corkboard Pubmats', icon: ICO.clipboard, label: 'Pubmat', supportsSeries: true },
+      'art-editorial': { key: 'editorial', title: 'Flippable Canvas', icon: ICO.image, label: 'Poster Proof', supportsSeries: true },
+      'art-branding': { key: 'branding', title: 'Brand Systems', icon: ICO.palette, label: 'Brand System', isBrand: true },
+      'art-motion': { key: 'motion', title: 'Motion & Visuals', icon: ICO.film, label: 'Motion Work', supportsSeries: false },
+      'art-artifacts': { key: 'artifacts', title: 'Artifact Cards', icon: ICO.layers, label: 'Artifact', supportsSeries: true }
     };
     if (artCollections[activeDetailsTab]) {
       const cfg = artCollections[activeDetailsTab];
@@ -1199,24 +1199,43 @@ async function mountStudioShell() {
       if (idx < 0) idx = list.length ? 0 : -1;
       const item = idx >= 0 ? list[idx] : null;
       selectedByTab[activeDetailsTab] = item?.id || null;
+      const isSeriesItem = item ? (item.itemType === 'series' || (Array.isArray(item.works) && item.works.length > 0)) : false;
+
+      const sideActionsHtml = cfg.supportsSeries
+        ? `
+          <div class="dt-add-split">
+            <button type="button" class="st-mini-add-btn" id="add-art-raw-btn" title="Add Raw Single ${cfg.label}">${ICO.plus}<span>Item</span></button>
+            <button type="button" class="st-mini-add-btn st-mini-add-btn--accent" id="add-art-series-btn" title="Add New ${cfg.title} Series">${ICO.plus}<span>Series</span></button>
+          </div>
+        `
+        : `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-art-raw-btn" title="Add ${cfg.label}">${ICO.plus}</button>`;
 
       stage.innerHTML = renderSideShell({
         icon: cfg.icon,
         title: cfg.title,
         count: countVisLabel(list),
-        actionHtml: `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-art-rec-btn" title="Add ${cfg.label}">${ICO.plus}</button>`,
-        itemsHtml: list.map((it) => renderSideItemRow({
-          id: it.id,
-          selected: item?.id === it.id,
-          visible: it.visible !== false,
-          thumb: it.coverImage || '',
-          name: it.title || 'Untitled',
-          kicker: `${it.year || '2026'} · ${it.client || cfg.label}`
-        })).join(''),
+        actionHtml: sideActionsHtml,
+        itemsHtml: list.map((it) => {
+          const itSeries = it.itemType === 'series' || (Array.isArray(it.works) && it.works.length > 0);
+          const countTag = itSeries ? `SERIES (${(it.works || []).length})` : 'ITEM';
+          return renderSideItemRow({
+            id: it.id,
+            selected: item?.id === it.id,
+            visible: it.visible !== false,
+            thumb: it.coverImage || '',
+            name: it.title || 'Untitled',
+            kicker: `${countTag} · ${it.year || '2026'}`
+          });
+        }).join(''),
         detailHtml: item ? `
           <div class="dt-head">
             <div class="dt-head-title" id="dt-active-heading">${esc(item.title || 'Untitled')}</div>
             <div class="dt-head-actions">
+              ${cfg.supportsSeries ? `
+                <button type="button" class="st-type-pill ${isSeriesItem ? 'is-series' : ''}" id="toggle-art-type-btn" title="Switch between Raw Single Item and Series Container">
+                  ${isSeriesItem ? 'Series' : 'Raw Item'}
+                </button>
+              ` : ''}
               ${renderVisTogglePill(item.visible !== false)}
               <button type="button" class="st-icon-btn" data-art-move="-1" title="Move Up" ${idx === 0 ? 'disabled' : ''}>${ICO.up}</button>
               <button type="button" class="st-icon-btn" data-art-move="1" title="Move Down" ${idx === list.length - 1 ? 'disabled' : ''}>${ICO.down}</button>
@@ -1225,37 +1244,116 @@ async function mountStudioShell() {
           </div>
           <div class="dt-cover-row">
             ${item.coverImage ? `<img class="dt-mini-thumb" src="${esc(item.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
-            <input class="st-input" data-af="coverImage" value="${esc(item.coverImage || '')}" placeholder="Artwork / Poster Image URL" />
+            <input class="st-input" data-af="coverImage" value="${esc(item.coverImage || '')}" placeholder="${cfg.isBrand ? 'Brand Logo Image URL (Top Strip)' : 'Cover / Artwork Image URL'}" />
             <button type="button" class="st-icon-btn" data-pick-art-cover="1" title="Pick or Upload Image">${ICO.image}</button>
           </div>
           <div class="dt-grid-3">
             <div class="st-field"><label>Title</label><input class="st-input" data-af="title" value="${esc(item.title || '')}" /></div>
+            <div class="st-field"><label>${cfg.key === 'pubmats' ? 'Corkboard Subtitle' : 'Series Code'}</label><input class="st-input" data-af="${cfg.key === 'pubmats' ? 'subtitle' : 'seriesCode'}" value="${esc(cfg.key === 'pubmats' ? (item.subtitle || '') : (item.seriesCode || ''))}" placeholder="${cfg.key === 'pubmats' ? 'e.g. 2026 Social Campaigns' : 'e.g. SERIES 01'}" /></div>
             <div class="st-field"><label>Year</label><input class="st-input" data-af="year" value="${esc(item.year || '2026')}" /></div>
-            <div class="st-field"><label>Kicker</label><input class="st-input" data-af="kicker" value="${esc(item.kicker || '')}" /></div>
           </div>
-          <div class="dt-grid-2">
+          <div class="dt-grid-3">
             <div class="st-field"><label>Client / Context</label><input class="st-input" data-af="client" value="${esc(item.client || '')}" /></div>
+            <div class="st-field"><label>Kicker</label><input class="st-input" data-af="kicker" value="${esc(item.kicker || '')}" /></div>
             <div class="st-field"><label>Palette Hex (comma)</label><input class="st-input" data-art-pal="1" value="${esc((item.palette || ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928']).join(', '))}" /></div>
           </div>
+          ${cfg.isBrand ? `
+            <div class="dt-brand-box">
+              <div class="dt-subhead">Brand Swatch Fan Strips (Logo · 2 Fonts · Pattern · Moodboard · Palette)</div>
+              <div class="dt-grid-3">
+                <div class="st-field"><label>Logo Mark (Pattern Strip)</label><input class="st-input" data-af="logoMark" value="${esc(item.logoMark || '')}" placeholder="e.g. GDGoC / CSS" /></div>
+                <div class="st-field"><label>Display Font (Font 1)</label><input class="st-input" data-art-font="display" value="${esc(item.fonts?.display || '')}" placeholder="e.g. Instrument Serif" /></div>
+                <div class="st-field"><label>Body Font (Font 2)</label><input class="st-input" data-art-font="body" value="${esc(item.fonts?.body || '')}" placeholder="e.g. Plus Jakarta Sans" /></div>
+              </div>
+              <div class="dt-cover-row" style="margin-top:8px;">
+                ${item.moodImage ? `<img class="dt-mini-thumb" src="${esc(item.moodImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+                <input class="st-input" data-af="moodImage" value="${esc(item.moodImage || '')}" placeholder="Moodboard Photo URL (Moodboard Strip)" />
+                <button type="button" class="st-icon-btn" data-pick-art-mood="1" title="Pick or Upload Moodboard Photo">${ICO.image}</button>
+              </div>
+            </div>
+          ` : ''}
           <div class="st-field"><label>Deliverables</label><input class="st-input" data-af="deliverables" value="${esc(item.deliverables || '')}" /></div>
           <div class="st-field">${aiFieldHead('Summary', 'ach-body')}<textarea class="st-textarea" data-af="summary">${esc(item.summary || '')}</textarea></div>
-          <div class="st-field"><label>Case Study Paragraphs (blank line = new paragraph)</label><textarea class="st-textarea" style="min-height:110px;" data-art-body="1">${esc((item.body || []).join('\n\n'))}</textarea></div>
-        ` : `<div class="dt-empty">${cfg.icon}<span>Click + to add ${cfg.label} (defaults are active until you customize here)</span></div>`
+          <div class="st-field"><label>Case Study Paragraphs (blank line = new paragraph)</label><textarea class="st-textarea" style="min-height:90px;" data-art-body="1">${esc((item.body || []).join('\n\n'))}</textarea></div>
+          ${(cfg.supportsSeries && isSeriesItem) ? `
+            <div class="dt-series-works-box">
+              <div class="dt-series-works-head">
+                <div class="dt-subhead">Series Works (${(item.works || []).length})</div>
+                <button type="button" class="st-mini-add-btn st-mini-add-btn--accent" id="add-series-piece-btn">${ICO.plus}<span>Add Piece</span></button>
+              </div>
+              <div class="dt-series-works-list">
+                ${(item.works || []).length ? (item.works || []).map((w, wi) => `
+                  <div class="dt-work-row" data-work-idx="${wi}">
+                    <div class="dt-work-row-head">
+                      <span class="dt-work-badge">PIECE ${String(wi + 1).padStart(2, '0')}</span>
+                      <div class="dt-work-actions">
+                        <button type="button" class="st-icon-btn" data-work-move="-1" title="Move Up" ${wi === 0 ? 'disabled' : ''}>${ICO.up}</button>
+                        <button type="button" class="st-icon-btn" data-work-move="1" title="Move Down" ${wi === (item.works || []).length - 1 ? 'disabled' : ''}>${ICO.down}</button>
+                        <button type="button" class="st-icon-btn st-icon-btn--danger" data-work-del="1" title="Remove Piece">${ICO.trash}</button>
+                      </div>
+                    </div>
+                    <div class="dt-cover-row">
+                      ${w.image ? `<img class="dt-mini-thumb" src="${esc(w.image)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+                      <input class="st-input" data-wf="image" value="${esc(w.image || '')}" placeholder="Piece Image URL" />
+                      <button type="button" class="st-icon-btn" data-pick-work-img="1" title="Pick or Upload Image">${ICO.image}</button>
+                    </div>
+                    <div class="dt-grid-2">
+                      <div class="st-field"><label>Piece Title</label><input class="st-input" data-wf="title" value="${esc(w.title || '')}" /></div>
+                      <div class="st-field"><label>Year</label><input class="st-input" data-wf="year" value="${esc(w.year || item.year || '2026')}" /></div>
+                    </div>
+                    <div class="st-field"><label>Caption</label><textarea class="st-textarea" style="min-height:52px;" data-wf="caption">${esc(w.caption || '')}</textarea></div>
+                  </div>
+                `).join('') : `<div class="dt-empty-inline">No pieces inside this series yet. Click "+ Add Piece" to attach artworks.</div>`}
+              </div>
+            </div>
+          ` : ''}
+        ` : `<div class="dt-empty">${cfg.icon}<span>Click + Item or + Series to add to ${cfg.title}</span></div>`
       });
 
-      stage.querySelector('#add-art-rec-btn')?.addEventListener('click', () => {
-        const nid = slugId(cfg.key.slice(0, 3));
+      const createArtRecord = (asSeries) => {
+        const nid = slugId(asSeries ? 'series' : cfg.key.slice(0, 3));
         selectedByTab[activeDetailsTab] = nid;
         mutateAndSync((ct) => {
           const b = ensureCreativeStudioBucket(ct);
-          b[cfg.key].unshift({
-            id: nid, title: `New ${cfg.label}`, kicker: `${cfg.title.toUpperCase()} · 2026`,
-            client: 'Ricksmer Studio', year: '2026', palette: ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928'],
-            motif: 'bauhaus', summary: 'Visual concept and art direction overview.', coverImage: '',
-            body: ['Detailed creative notes and process overview.'], deliverables: 'Visual Direction'
-          });
+          const nextNum = String((b[cfg.key]?.length || 0) + 1).padStart(2, '0');
+          const rec = {
+            id: nid,
+            itemType: asSeries ? 'series' : 'raw',
+            seriesCode: asSeries ? `SERIES ${nextNum}` : '',
+            title: asSeries ? `New ${cfg.label} Series` : `New ${cfg.label}`,
+            subtitle: asSeries ? 'Campaign Collection' : 'Single Artwork',
+            kicker: `${cfg.title.toUpperCase()} · 2026`,
+            client: 'Ricksmer Studio',
+            year: '2026',
+            palette: ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928'],
+            motif: 'bauhaus',
+            visible: true,
+            summary: asSeries ? 'Curated series overview and visual art direction.' : 'Single visual artwork and design notes.',
+            coverImage: '',
+            body: ['Detailed creative notes and process overview.'],
+            deliverables: asSeries ? 'Series Collection' : 'Single Piece'
+          };
+          if (asSeries) {
+            rec.works = [{
+              id: slugId('wk'),
+              title: `${cfg.label} 01`,
+              caption: 'First piece in this series.',
+              image: '',
+              year: '2026'
+            }];
+          }
+          if (cfg.isBrand) {
+            rec.logoMark = 'BRAND';
+            rec.fonts = { display: 'Instrument Serif', body: 'Plus Jakarta Sans', specimen: 'Aa · Brand' };
+            rec.moodImage = '';
+          }
+          b[cfg.key].unshift(rec);
         }, { rerenderDetails: true });
-      });
+        toast(asSeries ? `Added new ${cfg.label} Series` : `Added new raw ${cfg.label}`);
+      };
+
+      stage.querySelector('#add-art-raw-btn')?.addEventListener('click', () => createArtRecord(false));
+      stage.querySelector('#add-art-series-btn')?.addEventListener('click', () => createArtRecord(true));
 
       stage.querySelectorAll('[data-pick-item]').forEach((btn) => {
         btn.addEventListener('click', () => { selectedByTab[activeDetailsTab] = btn.dataset.pickItem; renderDetailsStage(); });
@@ -1269,6 +1367,28 @@ async function mountStudioShell() {
         });
       });
       if (item) {
+        stage.querySelector('#toggle-art-type-btn')?.addEventListener('click', () => {
+          mutateAndSync(() => {
+            if (isSeriesItem) {
+              item.itemType = 'raw';
+              if (Array.isArray(item.works) && item.works.length > 0 && !item.coverImage) {
+                item.coverImage = item.works[0].image || '';
+              }
+              item.works = [];
+            } else {
+              item.itemType = 'series';
+              item.seriesCode = item.seriesCode || `SERIES ${String(idx + 1).padStart(2, '0')}`;
+              item.works = [{
+                id: slugId('wk'),
+                title: item.title || 'Piece 01',
+                caption: item.summary || '',
+                image: item.coverImage || '',
+                year: item.year || '2026'
+              }];
+            }
+          }, { rerenderDetails: true });
+          toast(isSeriesItem ? 'Converted to Raw Single Item' : 'Converted to Series Container');
+        });
         stage.querySelector('[data-item-vis-head]')?.addEventListener('change', (e) => {
           mutateAndSync(() => { item.visible = e.target.checked; }, { rerenderDetails: true });
           toast(e.target.checked ? 'Displayed on Art Atelier' : 'Hidden from Art Atelier');
@@ -1282,6 +1402,14 @@ async function mountStudioShell() {
             }
           });
         });
+        stage.querySelectorAll('[data-art-font]').forEach((inp) => {
+          inp.addEventListener('input', () => {
+            mutateAndSync(() => {
+              item.fonts = item.fonts && typeof item.fonts === 'object' ? item.fonts : { display: '', body: '', specimen: 'Aa' };
+              item.fonts[inp.dataset.artFont] = inp.value;
+            });
+          });
+        });
         stage.querySelector('[data-art-pal]')?.addEventListener('input', (e) => {
           mutateAndSync(() => { item.palette = e.target.value.split(',').map((s) => s.trim()).filter(Boolean); });
         });
@@ -1290,6 +1418,51 @@ async function mountStudioShell() {
         });
         stage.querySelector('[data-pick-art-cover]')?.addEventListener('click', () => {
           openAssetPicker('creative', (url) => mutateAndSync(() => { item.coverImage = url; }, { rerenderDetails: true }));
+        });
+        stage.querySelector('[data-pick-art-mood]')?.addEventListener('click', () => {
+          openAssetPicker('creative', (url) => mutateAndSync(() => { item.moodImage = url; }, { rerenderDetails: true }));
+        });
+        stage.querySelector('#add-series-piece-btn')?.addEventListener('click', () => {
+          mutateAndSync(() => {
+            item.itemType = 'series';
+            item.works = Array.isArray(item.works) ? item.works : [];
+            item.works.push({
+              id: slugId('wk'),
+              title: `${cfg.label} ${String(item.works.length + 1).padStart(2, '0')}`,
+              caption: '',
+              image: '',
+              year: item.year || '2026'
+            });
+          }, { rerenderDetails: true });
+        });
+        stage.querySelectorAll('[data-work-idx]').forEach((row) => {
+          const wi = parseInt(row.dataset.workIdx, 10);
+          row.querySelectorAll('[data-wf]').forEach((inp) => {
+            inp.addEventListener('input', () => {
+              mutateAndSync(() => {
+                if (item.works && item.works[wi]) item.works[wi][inp.dataset.wf] = inp.value;
+              });
+            });
+          });
+          row.querySelector('[data-pick-work-img]')?.addEventListener('click', () => {
+            openAssetPicker('creative', (url) => mutateAndSync(() => {
+              if (item.works && item.works[wi]) {
+                item.works[wi].image = url;
+                if (wi === 0 && !item.coverImage) item.coverImage = url;
+              }
+            }, { rerenderDetails: true }));
+          });
+          row.querySelectorAll('[data-work-move]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const next = wi + parseInt(btn.dataset.workMove, 10);
+              if (!item.works || next < 0 || next >= item.works.length) return;
+              mutateAndSync(() => { const [m] = item.works.splice(wi, 1); item.works.splice(next, 0, m); }, { rerenderDetails: true });
+            });
+          });
+          row.querySelector('[data-work-del]')?.addEventListener('click', () => {
+            if (!confirm('Remove this piece from the series?')) return;
+            mutateAndSync(() => { item.works.splice(wi, 1); }, { rerenderDetails: true });
+          });
         });
         stage.querySelectorAll('[data-art-move]').forEach((btn) => {
           btn.addEventListener('click', () => {

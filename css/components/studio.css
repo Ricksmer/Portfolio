@@ -1256,3 +1256,148 @@
   background: rgba(251, 191, 36, 0.1);
   vertical-align: middle;
 }
+
+/* Art Studio Editor: Raw Item vs Series Split Buttons & Series Pieces Manager */
+.dt-add-split {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.st-mini-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(241, 245, 249, 0.9);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.st-mini-add-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.st-mini-add-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+.st-mini-add-btn--accent {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.15);
+  color: #bae6fd;
+}
+
+.st-mini-add-btn--accent:hover {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+
+.st-type-pill {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(226, 232, 240, 0.78);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.st-type-pill.is-series {
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.16);
+  color: #fde68a;
+}
+
+.dt-subhead {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #93c5fd;
+  margin-bottom: 8px;
+}
+
+.dt-brand-box,
+.dt-series-works-box {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.dt-series-works-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.dt-series-works-head .dt-subhead {
+  margin-bottom: 0;
+}
+
+.dt-series-works-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dt-work-row {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(8, 11, 18, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dt-work-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dt-work-badge {
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: rgba(226, 232, 240, 0.64);
+}
+
+.dt-work-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dt-empty-inline {
+  padding: 14px;
+  text-align: center;
+  font-size: 0.72rem;
+  color: rgba(203, 213, 225, 0.56);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+}

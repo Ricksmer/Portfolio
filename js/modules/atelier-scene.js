@@ -82,9 +82,9 @@ export const ATELIER_ROOMS = [
     label: 'Creative Works',
     objectName: 'Digital Pen',
     accent: '#c4b5fd',
-    // Forward & clear of the laptop palm rest
-    cameraPos: [-1.54, 1.18, 3.16],
-    cameraTarget: [-1.54, 0.94, 1.02],
+    // Dead-centered directly onto the Digital Pen holographic ring!
+    cameraPos: [-1.54, 1.12, 3.24],
+    cameraTarget: [-1.54, 1.04, 1.04],
     pinOffset: [-1.54, 0.42, 1.12]
   },
   {
@@ -1148,50 +1148,74 @@ function createOrbTopScreenCanvas(THREE, maxAniso) {
 
   const draw = (isActive = false) => {
     ctx.clearRect(0, 0, 512, 512);
-    // Matte obsidian circular OLED screen fill
-    const bg = ctx.createRadialGradient(256, 224, 18, 256, 256, 256);
-    if (isActive) {
-      bg.addColorStop(0, '#161822');
-      bg.addColorStop(0.7, '#0b0d14');
-      bg.addColorStop(1, '#05060a');
-    } else {
-      bg.addColorStop(0, '#0c0e15');
-      bg.addColorStop(1, '#040508');
-    }
+    // Deep pitch-black Magic 8-Ball liquid aperture cavity (ZERO blue tint!)
+    const bg = ctx.createRadialGradient(256, 240, 14, 256, 256, 256);
+    bg.addColorStop(0, isActive ? '#121318' : '#0b0c10');
+    bg.addColorStop(0.75, '#050608');
+    bg.addColorStop(1, '#020203');
     ctx.fillStyle = bg;
     ctx.beginPath(); ctx.arc(256, 256, 254, 0, Math.PI * 2); ctx.fill();
 
-    // Subtle circular precision bezel track
-    ctx.strokeStyle = isActive ? 'rgba(240, 171, 203, 0.72)' : 'rgba(255, 255, 255, 0.16)';
-    ctx.lineWidth = isActive ? 5 : 2.5;
-    ctx.beginPath(); ctx.arc(256, 256, 226, 0, Math.PI * 2); ctx.stroke();
+    // Machined silver inner aperture ring
+    ctx.strokeStyle = isActive ? 'rgba(226, 232, 240, 0.42)' : 'rgba(226, 232, 240, 0.14)';
+    ctx.lineWidth = isActive ? 5 : 3;
+    ctx.beginPath(); ctx.arc(256, 256, 236, 0, Math.PI * 2); ctx.stroke();
+
+    // Floating Magic 8-Ball Silver-Obsidian Triangular Die (Pure Silver & Black — NO Blue!)
+    const triPts = [
+      [256, 94],
+      [112, 352],
+      [400, 352]
+    ];
+    ctx.save();
+    if (isActive) {
+      ctx.shadowColor = 'rgba(235, 240, 248, 0.34)';
+      ctx.shadowBlur = 24;
+    }
+    const triGrad = ctx.createLinearGradient(140, 110, 370, 360);
+    if (isActive) {
+      triGrad.addColorStop(0, '#30343d');
+      triGrad.addColorStop(0.5, '#1b1d24');
+      triGrad.addColorStop(1, '#0f1015');
+    } else {
+      triGrad.addColorStop(0, '#1c1e24');
+      triGrad.addColorStop(1, '#0c0d11');
+    }
+    ctx.fillStyle = triGrad;
+    ctx.beginPath();
+    ctx.moveTo(triPts[0][0], triPts[0][1]);
+    ctx.lineTo(triPts[1][0], triPts[1][1]);
+    ctx.lineTo(triPts[2][0], triPts[2][1]);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp silver beveled rim around the floating triangle
+    ctx.strokeStyle = isActive ? 'rgba(241, 245, 249, 0.85)' : 'rgba(203, 213, 225, 0.28)';
+    ctx.lineWidth = isActive ? 4.5 : 2.5;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+    ctx.restore();
 
     if (!isActive) {
-      // Minimal standby envelope glyph when idle on overview
-      ctx.strokeStyle = 'rgba(220, 228, 244, 0.28)';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(202, 218, 108, 76);
-      ctx.beginPath(); ctx.moveTo(202, 222); ctx.lineTo(256, 264); ctx.lineTo(310, 222); ctx.stroke();
+      // Minimal silver envelope icon inside idle triangle
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.42)';
+      ctx.lineWidth = 4.5;
+      ctx.strokeRect(218, 246, 76, 52);
+      ctx.beginPath(); ctx.moveTo(218, 248); ctx.lineTo(256, 276); ctx.lineTo(294, 248); ctx.stroke();
       tex.needsUpdate = true;
       return;
     }
 
-    // Illuminated active state when Contact section is open
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.lineWidth = 6.5;
-    ctx.lineJoin = 'round';
-    ctx.strokeRect(204, 134, 104, 72);
-    ctx.beginPath(); ctx.moveTo(206, 138); ctx.lineTo(256, 178); ctx.lineTo(306, 138); ctx.stroke();
-
+    // Crisp silver-white message inside the floating triangle (Send an Email)
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 40px sans-serif';
-    ctx.fillText('SEND AN', 256, 274);
-    ctx.fillText('EMAIL', 256, 322);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 30px sans-serif';
+    ctx.fillText('SEND AN', 256, 244);
+    ctx.fillText('EMAIL', 256, 282);
 
-    ctx.fillStyle = 'rgba(240, 171, 203, 0.94)';
-    ctx.font = '600 22px monospace';
-    ctx.fillText('CLICK ORB ↗', 256, 378);
+    ctx.fillStyle = 'rgba(203, 213, 225, 0.9)';
+    ctx.font = '700 18px monospace';
+    ctx.fillText('CLICK ORB ↗', 256, 326);
 
     tex.needsUpdate = true;
   };
@@ -1525,46 +1549,49 @@ export function initAtelierScene({
     const matCuff = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.72, metalness: 0.02 });
     const matSkin = new THREE.MeshStandardMaterial({ color: 0xd8b49a, roughness: 0.62, metalness: 0.02 });
 
-    // Forearm bridge: baked +Z geometry [0 -> 1] so scaling Z stretches length cleanly behind cuff with ZERO overlap!
+    // Continuous anatomical forearm bridge: wrist ball + skin wrist + shirt cuff + sleeve share ONE seamless axis!
     const armBridge = new THREE.Group();
     rigRoot.add(armBridge);
-    const sleeveGeo = new THREE.CylinderGeometry(0.040 * S, 0.052 * S, 1.0, 18);
+    const wristBall = new THREE.Mesh(new THREE.SphereGeometry(0.027 * S, 14, 12), matSkin);
+    armBridge.add(wristBall);
+    const wristGeo = new THREE.CylinderGeometry(0.027 * S, 0.031 * S, 0.048 * S, 16);
+    wristGeo.rotateX(Math.PI / 2);
+    const wristMesh = new THREE.Mesh(wristGeo, matSkin);
+    wristMesh.position.z = 0.024 * S;
+    armBridge.add(wristMesh);
+    const cuffGeo = new THREE.CylinderGeometry(0.035 * S, 0.039 * S, 0.036 * S, 18);
+    cuffGeo.rotateX(Math.PI / 2);
+    const cuffMesh = new THREE.Mesh(cuffGeo, matCuff);
+    cuffMesh.position.z = 0.060 * S;
+    armBridge.add(cuffMesh);
+    const sleeveGeo = new THREE.CylinderGeometry(0.040 * S, 0.054 * S, 1.0, 18);
     sleeveGeo.rotateX(Math.PI / 2);
     sleeveGeo.translate(0, 0, 0.5);
     const sleeveMesh = new THREE.Mesh(sleeveGeo, matSleeve);
-    sleeveMesh.position.z = 0.072 * S;
+    sleeveMesh.position.z = 0.076 * S;
     armBridge.add(sleeveMesh);
-    const cuffGeo = new THREE.CylinderGeometry(0.036 * S, 0.041 * S, 0.036 * S, 18);
-    cuffGeo.rotateX(Math.PI / 2);
-    const cuffMesh = new THREE.Mesh(cuffGeo, matCuff);
-    cuffMesh.position.z = 0.056 * S;
-    armBridge.add(cuffMesh);
 
-    // Sculpted natural hand centered near palm/grip so fingers wrap cleanly onto the 3D door handle!
+    // Sculpted natural hand anchored directly at the wrist ball joint (ZERO wrist/sleeve separation!)
     const handGroup = new THREE.Group();
     rigRoot.add(handGroup);
-    const wristGeo = new THREE.CylinderGeometry(0.028 * S, 0.033 * S, 0.044 * S, 16);
-    wristGeo.rotateX(Math.PI / 2);
-    const wrist = new THREE.Mesh(wristGeo, matSkin);
-    wrist.position.z = 0.034 * S; handGroup.add(wrist);
 
     const handPivot = new THREE.Group();
     handGroup.add(handPivot);
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.072 * S, 0.022 * S, 0.076 * S), matSkin);
-    palm.position.set(0, 0, -0.012 * S); handPivot.add(palm);
-    const palmBack = new THREE.Mesh(new THREE.SphereGeometry(0.036 * S, 14, 10), matSkin);
-    palmBack.scale.set(1.04, 0.34, 1.06);
-    palmBack.position.set(0, 0.004 * S, -0.010 * S); handPivot.add(palmBack);
+    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.068 * S, 0.021 * S, 0.074 * S), matSkin);
+    palm.position.set(0, 0, -0.036 * S); handPivot.add(palm);
+    const palmBack = new THREE.Mesh(new THREE.SphereGeometry(0.034 * S, 14, 10), matSkin);
+    palmBack.scale.set(1.04, 0.34, 1.08);
+    palmBack.position.set(0, 0.004 * S, -0.036 * S); handPivot.add(palmBack);
 
     const fingerSpecs = [
-      { x: -0.026 * S, len: 0.056 * S, r: 0.0082 * S },
-      { x: -0.009 * S, len: 0.062 * S, r: 0.0085 * S },
-      { x: 0.009 * S, len: 0.058 * S, r: 0.0082 * S },
-      { x: 0.026 * S, len: 0.046 * S, r: 0.0072 * S }
+      { x: -0.024 * S, len: 0.054 * S, r: 0.0078 * S },
+      { x: -0.008 * S, len: 0.060 * S, r: 0.0082 * S },
+      { x: 0.008 * S, len: 0.056 * S, r: 0.0078 * S },
+      { x: 0.024 * S, len: 0.045 * S, r: 0.0068 * S }
     ];
     const fingerPivots = fingerSpecs.map((f) => {
       const base = new THREE.Group();
-      base.position.set(f.x, 0, -0.048 * S); handPivot.add(base);
+      base.position.set(f.x, 0, -0.072 * S); handPivot.add(base);
       const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(f.r * 0.88, f.r, f.len * 0.56, 10), matSkin);
       seg1.rotation.x = Math.PI / 2; seg1.position.z = -f.len * 0.28; base.add(seg1);
       const tipPivot = new THREE.Group(); tipPivot.position.z = -f.len * 0.55; base.add(tipPivot);
@@ -1574,10 +1601,10 @@ export function initAtelierScene({
     });
 
     const thumbBase = new THREE.Group();
-    thumbBase.position.set(-0.040 * S, -0.004 * S, -0.01 * S);
-    thumbBase.rotation.set(0.18, 0.52, -0.15);
+    thumbBase.position.set(-0.037 * S, -0.004 * S, -0.032 * S);
+    thumbBase.rotation.set(0.16, 0.50, -0.14);
     handPivot.add(thumbBase);
-    const thumbMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0076 * S, 0.0094 * S, 0.050 * S, 10), matSkin);
+    const thumbMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0074 * S, 0.009 * S, 0.048 * S, 10), matSkin);
     thumbMesh.rotation.x = Math.PI / 2; thumbMesh.position.z = -0.024 * S; thumbBase.add(thumbMesh);
 
     const handFill = new THREE.PointLight(0xdce6f8, 1.4, 4.5, 1.8);
@@ -1620,18 +1647,20 @@ export function initAtelierScene({
     };
 
     const placeHand = (localPos, rx, ry, rz, curl) => {
-      // Keep hand cleanly beyond near clip plane so fingers/wrist never get cut off!
-      const clampedZ = Math.min(-0.34 * S, localPos.z);
-      handGroup.position.set(localPos.x, localPos.y, clampedZ);
-      handPivot.rotation.set(rx, ry, rz);
-      setCurl(curl);
-      // Orient forearm smoothly from wrist strictly BACKWARD toward right shoulder (zero palm/sleeve overlap!)
-      armBridge.position.set(localPos.x, localPos.y, clampedZ);
+      // Keep wrist safely in front of near clip plane & naturally aligned with forearm axis!
+      const clampedX = Math.max(-0.18 * S, Math.min(0.46 * S, localPos.x));
+      const clampedY = Math.max(-0.48 * S, Math.min(0.14 * S, localPos.y));
+      const clampedZ = Math.min(-0.34 * S, Math.max(-0.88 * S, localPos.z));
+      armBridge.position.set(clampedX, clampedY, clampedZ);
       tmpDir.copy(shoulderLocal).sub(armBridge.position);
-      const len = Math.max(0.28 * S, tmpDir.length());
+      const len = Math.max(0.32 * S, tmpDir.length());
       tmpDir.normalize();
       armBridge.quaternion.setFromUnitVectors(zAxis, tmpDir);
-      sleeveMesh.scale.set(1, 1, len);
+      sleeveMesh.scale.set(1, 1, Math.max(0.22 * S, len - 0.072 * S));
+      handGroup.position.set(clampedX, clampedY, clampedZ);
+      handGroup.quaternion.copy(armBridge.quaternion);
+      handPivot.rotation.set(rx, ry, rz);
+      setCurl(curl);
     };
 
     const placeHandWithHandle = (idleLocalPos, handleObj, gripWeight, rx, ry, rz, curl) => {
@@ -2195,18 +2224,40 @@ export function initAtelierScene({
   const resolveArtTeaserSlides = (dataObj) => {
     const st = dataObj?.creativeStudio;
     if (st && typeof st === 'object') {
+      const tagSeries = (arr, fallbackCat) => (arr || [])
+        .filter((x) => x && x.visible !== false)
+        .map((x) => {
+          const wCount = Array.isArray(x.works) ? x.works.length : 0;
+          const catPrefix = x.seriesCode ? `${x.seriesCode} · ` : '';
+          const countTag = wCount > 1 ? ` · ${wCount} PIECES` : '';
+          return {
+            ...x,
+            category: `${catPrefix}${fallbackCat}${countTag}`,
+            coverImage: x.coverImage || x.works?.[0]?.image || ''
+          };
+        });
+      // Prioritize Art Series across all Creative disciplines so Dev Pen previews Art's Series cleanly!
       const all = [
-        ...(st.pubmats || []).map((x) => ({ ...x, category: x.kicker || 'PUBMATS & CAMPAIGNS' })),
-        ...(st.editorial || []).map((x) => ({ ...x, category: x.kicker || 'EDITORIAL & PRINTS' })),
-        ...(st.branding || []).map((x) => ({ ...x, category: x.kicker || 'BRAND SYSTEMS' })),
-        ...(st.motion || []).map((x) => ({ ...x, category: x.kicker || 'MOTION & REELS' })),
-        ...(st.artifacts || []).map((x) => ({ ...x, category: x.kicker || 'VISUAL ARTIFACTS' }))
+        ...tagSeries(st.pubmats, 'PUBMAT SERIES'),
+        ...tagSeries(st.editorial, 'POSTER SERIES'),
+        ...tagSeries(st.branding, 'BRAND SYSTEM'),
+        ...tagSeries(st.artifacts, 'ASSET SERIES')
       ];
       if (all.length) {
-        return [
-          ...all.filter((x) => x.coverImage),
-          ...all.filter((x) => !x.coverImage)
-        ].slice(0, 6);
+        const withImg = all.filter((x) => x.coverImage);
+        const pick = [];
+        const cats = ['PUBMAT SERIES', 'POSTER SERIES', 'BRAND SYSTEM', 'ASSET SERIES'];
+        for (let round = 0; round < 3 && pick.length < 6; round++) {
+          for (const cat of cats) {
+            const matches = withImg.filter((x) => x.category.includes(cat));
+            if (matches[round] && !pick.includes(matches[round]) && pick.length < 6) pick.push(matches[round]);
+          }
+        }
+        for (const x of all) {
+          if (pick.length >= 6) break;
+          if (!pick.includes(x)) pick.push(x);
+        }
+        return pick;
       }
     }
     return dataObj?.creativeShowcase || [];
@@ -2397,57 +2448,93 @@ export function initAtelierScene({
   });
 
   // =========================================================================
-  // 8. CONTACT ORB (Right side clear of cards & sticky notes; recessed 3D OLED screen on top!)
+  // 8. CONTACT ORB (Glossy Silverish-Black Magic 8-Ball — NO Blue; Recessed Window + Silver Die!)
   // =========================================================================
   const orbGroup = new THREE.Group(); orbGroup.position.set(3.26, 0, 0.88); scene.add(orbGroup);
   const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.41, 0.045, 40), matAnodizedBlack); coaster.position.y = 0.0225; orbGroup.add(coaster);
-  const coasterRing = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.015, 12, 40), matLiquidChrome); coasterRing.rotation.x = Math.PI / 2; coasterRing.position.y = 0.046; orbGroup.add(coasterRing);
-  const orbSphere = new THREE.Mesh(new THREE.SphereGeometry(0.27, 42, 42), matLiquidChrome); orbSphere.position.y = 0.38; orbGroup.add(orbSphere);
+  const coasterRing = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.014, 12, 40), matBrushedTitanium); coasterRing.rotation.x = Math.PI / 2; coasterRing.position.y = 0.046; orbGroup.add(coasterRing);
 
-  // Recessed circular 3D OLED display inlaid into the top crown of the chrome orb
+  // Glossy silverish-black obsidian 8-ball finish (pure monochrome dark chrome — zero blue!)
+  const matMagicEightBall = new THREE.MeshPhysicalMaterial({
+    color: 0x16181e,
+    roughness: 0.06,
+    metalness: 0.84,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.65
+  });
+  const orbSphere = new THREE.Mesh(new THREE.SphereGeometry(0.28, 44, 44), matMagicEightBall);
+  orbSphere.position.y = 0.39;
+  orbGroup.add(orbSphere);
+
+  // Recessed Magic 8-Ball Circular Aperture Window + Floating Silver Triangle + Curved Glass Lens
   const orbTopScreen = createOrbTopScreenCanvas(THREE, maxAniso);
   const orbScreenGroup = new THREE.Group();
-  // Positioned cleanly on top-front crown of the sphere, angled toward the Contact camera
-  orbScreenGroup.position.set(-0.02, 0.21, 0.135);
-  orbScreenGroup.rotation.set(-0.88, -0.14, 0.0);
+  // Angled cleanly toward the Contact camera on the upper-front face of the 8-ball
+  orbScreenGroup.position.set(-0.04, 0.145, 0.215);
+  orbScreenGroup.rotation.set(-0.56, -0.22, 0.0);
   orbSphere.add(orbScreenGroup);
 
-  const orbBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.146, 0.156, 0.032, 36), matAnodizedBlack);
+  const orbOuterRim = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.012, 14, 36), matAnodizedBlack);
+  orbOuterRim.position.z = 0.014;
+  orbOuterRim.userData.skipOutline = true;
+  orbScreenGroup.add(orbOuterRim);
+
+  const orbBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.156, 0.036, 36), matMatteObsidian);
   orbBezel.rotation.x = Math.PI / 2;
   orbBezel.userData.skipOutline = true;
   orbScreenGroup.add(orbBezel);
 
-  const orbBezelRing = new THREE.Mesh(new THREE.TorusGeometry(0.146, 0.0085, 12, 36), matBrushedTitanium);
-  orbBezelRing.position.z = 0.015;
+  const orbBezelRing = new THREE.Mesh(new THREE.TorusGeometry(0.136, 0.006, 12, 36), matBrushedTitanium);
+  orbBezelRing.position.z = 0.019;
   orbBezelRing.userData.skipOutline = true;
   orbScreenGroup.add(orbBezelRing);
 
   const orbScreenMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0x06070c),
+    color: new THREE.Color(0x050608),
     map: orbTopScreen.texture,
     emissive: new THREE.Color(0xffffff),
     emissiveMap: orbTopScreen.texture,
-    emissiveIntensity: 0.22,
-    roughness: 0.85,
+    emissiveIntensity: 0.24,
+    roughness: 0.88,
     metalness: 0.0,
-    envMapIntensity: 0.06
+    envMapIntensity: 0.04
   });
-  const orbScreenFace = new THREE.Mesh(new THREE.CircleGeometry(0.138, 36), orbScreenMat);
-  orbScreenFace.position.z = 0.017;
+  const orbScreenFace = new THREE.Mesh(new THREE.CircleGeometry(0.132, 36), orbScreenMat);
+  orbScreenFace.position.z = 0.018;
   orbScreenFace.userData.skipOutline = true;
   orbScreenGroup.add(orbScreenFace);
+
+  // Glossy curved glass dome lens covering the recessed Magic 8-Ball window
+  const orbGlassDome = new THREE.Mesh(
+    new THREE.SphereGeometry(0.134, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.28),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.16,
+      roughness: 0.02,
+      metalness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      depthWrite: false
+    })
+  );
+  orbGlassDome.rotation.x = Math.PI / 2;
+  orbGlassDome.position.z = -0.095;
+  orbGlassDome.userData.skipOutline = true;
+  orbScreenGroup.add(orbGlassDome);
 
   let orbScreenActive = false;
   enableShadows(orbGroup);
   registerInteractive('contact', orbGroup, [0.92, 0.92, 0.92], [0, 0.42, 0], (h, f, t) => {
     const active = Math.max(h, f);
-    orbSphere.position.y = 0.38 + Math.sin(t * 2.1) * 0.022 + active * 0.12;
+    orbSphere.position.y = 0.39 + Math.sin(t * 2.1) * 0.02 + active * 0.11;
     const wantOn = f > 0.18;
     if (wantOn !== orbScreenActive) {
       orbScreenActive = wantOn;
       orbTopScreen.draw(wantOn);
     }
-    orbScreenMat.emissiveIntensity = 0.22 + f * 0.78;
+    orbScreenMat.emissiveIntensity = 0.24 + f * 0.82;
   });
 
   // =========================================================================
@@ -3000,8 +3087,10 @@ export function initAtelierScene({
     }
   };
 
-  // =========================================================================
-  // 12. 3D GAEO DESK COMPANION ROBOT (EMO-Style Matte Obsidian + Headphones + Hoverboard)
+  const ensureAudioPlaying = () => {
+    if (!studioAudio || studioAudio.isPlaying()) return;
+    toggleSpeakerMusic();
+  };
   // Acts like an interactive desk companion (NOT a portfolio section in ARCHIVUM/Summary/Editor)
   // =========================================================================
   const gaeoGroup = new THREE.Group();
@@ -4222,8 +4311,8 @@ export function initAtelierScene({
       } else {
         const cam = getRoomCamera(focusedRoomId);
         if (cam) {
-          // Keep Monograph Book & Identity Cards rock-steady when focused (zero micro-jitter while reading!)
-          const panScale = (lastPointerIsTouch || focusedRoomId === 'monograph' || focusedRoomId === 'about') ? 0 : 1;
+          // Keep Monograph Book, Identity Cards & Pen Hologram rock-steady centered when focused!
+          const panScale = (lastPointerIsTouch || focusedRoomId === 'monograph' || focusedRoomId === 'about' || focusedRoomId === 'creative') ? 0 : 1;
           camera.position.x += (cam.pos[0] + pointerNorm.x * 0.06 * panScale - camera.position.x) * 0.08;
           camera.position.y += (cam.pos[1] + pointerNorm.y * 0.03 * panScale - camera.position.y) * 0.08;
         }
@@ -4651,6 +4740,7 @@ export function initAtelierScene({
     setPeerReviewNote,
     setGaeoMood,
     toggleSpeakerMusic,
+    ensureAudioPlaying,
     setBookSpread, setClipboardPage, swapIdentityCard, setCreativeSlide,
     destroy: () => {
       pause();

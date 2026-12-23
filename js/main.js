@@ -3,7 +3,7 @@
  */
 
 import { workspaceStore, applyWorkspaceTheme, filterVisibleContent } from './modules/supabase-client.js?v=29';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=48';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=49';
 import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=34';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
@@ -262,8 +262,8 @@ async function bootstrap() {
     { id: 'coffee', label: 'Buy Me a Coffee', caption: 'Support Studio', accent: '#d6a77a', hint: 'Click the support button on the right to fuel late-night builds.' }
   ];
 
-  const PLAY_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>';
-  const STOP_ICON_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
+  const PLAY_ICON_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>';
+  const STOP_ICON_SVG = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>';
 
   const devTourPanelEl = document.getElementById('dev-tour-panel');
   const devTourListEl = document.getElementById('dev-tour-list');
@@ -323,10 +323,10 @@ async function bootstrap() {
   const syncDevTourUI = () => {
     const item = DEV_TOUR_ORDER[devTourIdx] || DEV_TOUR_ORDER[0];
     if (devTourPlayBtn) {
-      devTourPlayBtn.innerHTML = devTourOpen ? STOP_ICON_SVG : PLAY_ICON_SVG;
+      devTourPlayBtn.innerHTML = `${devTourOpen ? STOP_ICON_SVG : PLAY_ICON_SVG}<span>Navigate</span>`;
       devTourPlayBtn.classList.toggle('is-playing', devTourOpen);
-      devTourPlayBtn.setAttribute('aria-label', devTourOpen ? 'Close Guided Navigator' : 'Open Guided Navigator');
-      devTourPlayBtn.setAttribute('title', devTourOpen ? 'Close Guided Navigator' : 'Open Guided Navigator');
+      devTourPlayBtn.setAttribute('aria-label', devTourOpen ? 'Close Navigator' : 'Navigate Atelier');
+      devTourPlayBtn.setAttribute('title', devTourOpen ? 'Close Navigator' : 'Navigate Atelier');
     }
     if (devTourCounterEl) {
       devTourCounterEl.textContent = `${String(devTourIdx + 1).padStart(2, '0')}/${String(DEV_TOUR_ORDER.length).padStart(2, '0')}`;
@@ -436,21 +436,24 @@ async function bootstrap() {
   // =========================================================================
   let isLandingMorphing = false;
 
-  const enter3DAtelierInstant = () => {
+  const enter3DAtelierInstant = (autoAudio = true) => {
     inAtelierMode = true;
     summaryOverlayEl?.classList.remove('is-open');
     summaryOverlayEl?.setAttribute('aria-hidden', 'true');
     landingEl?.classList.remove('is-morphing');
     landingEl?.classList.add('is-dismissed');
     evaluateOrientationGate();
+    if (autoAudio) atelier?.ensureAudioPlaying?.();
   };
 
   const runDevParticleClumpMorph = () => {
     if (isLandingMorphing) return;
     if (isMobilePortrait() || !window.gsap || !landingEl) {
-      enter3DAtelierInstant();
+      enter3DAtelierInstant(true);
       return;
     }
+    // Start studio music immediately inside the user's "Yes" click gesture!
+    atelier?.ensureAudioPlaying?.();
     isLandingMorphing = true;
     const gsap = window.gsap;
     const innerEl = document.getElementById('dev-landing-inner');
@@ -459,6 +462,7 @@ async function bootstrap() {
     const canvas = document.getElementById('dev-morph-canvas');
     const morphBtn = document.getElementById('dev-morph-btn');
     const morphSvg = morphBtn?.querySelector('svg');
+    const morphLabel = morphBtn?.querySelector('.landing-morph-label');
     const morphPulse = morphBtn?.querySelector('.landing-morph-pulse');
 
     // Start rendering the 3D Atelier immediately underneath the landing backdrop!
@@ -568,17 +572,19 @@ async function bootstrap() {
       .to(morphBtn, { opacity: 1, scale: 1, duration: 0.28, ease: 'back.out(1.7)' }, 3.74)
       .to(backdropEl, { opacity: 0, duration: 0.2, ease: 'power1.out' }, 3.80)
       .to(anim, { pAlpha: 0, duration: 0.24, ease: 'power2.out' }, 3.82)
-      // 5. Pop up Play icon inside centered circular button + subtle attention ring pulse
-      .to(morphSvg, { opacity: 1, scale: 1, duration: 0.36, ease: 'back.out(2.4)' }, 3.92)
+      // 5. Pop up Play icon inside centered silver circle + expand cleanly into the [ ▶ NAVIGATE ] pill!
+      .to(morphSvg, { opacity: 1, scale: 1, duration: 0.34, ease: 'back.out(2.4)' }, 3.92)
       .fromTo(morphPulse, { opacity: 0.9, scale: 0.75 }, { opacity: 0, scale: 2.35, duration: 0.65, ease: 'power2.out' }, 3.96)
-      // 6. Glide circular Play button cleanly to its resting position in the right corner!
+      .to(morphBtn, { gap: 8, paddingLeft: 14, paddingRight: 18, duration: 0.34, ease: 'power3.out' }, 4.16)
+      .to(morphLabel, { maxWidth: 96, opacity: 1, duration: 0.34, ease: 'power3.out' }, 4.16)
+      // 6. Glide the silver [ ▶ NAVIGATE ] pill smoothly into its bottom-right resting slot!
       .to(morphBtn, {
         x: targetDx,
         y: targetDy,
         duration: 0.72,
         ease: 'power3.inOut'
-      }, 4.42)
-      .to(morphBtn, { opacity: 0, duration: 0.14, ease: 'power1.out' }, 5.08);
+      }, 4.54)
+      .to(morphBtn, { opacity: 0, duration: 0.14, ease: 'power1.out' }, 5.20);
   };
 
   const openSummary = () => {
@@ -672,7 +678,9 @@ async function bootstrap() {
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('portal') === 'door' || document.documentElement.classList.contains('is-portal-entry')) {
     history.replaceState(null, '', window.location.pathname);
-    enter3DAtelierInstant();
+    enter3DAtelierInstant(false);
+    // Start studio audio cleanly on first gesture after doorway arrival (browser autoplay policy)
+    window.addEventListener('pointerdown', () => atelier?.ensureAudioPlaying?.(), { once: true });
     atelier?.playDoorArrival?.();
     const entryVeil = document.getElementById('portal-entry-veil');
     requestAnimationFrame(() => {

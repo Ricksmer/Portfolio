@@ -27,7 +27,7 @@
 
   <!-- V5 Obsidian Atelier × Dark CHROMA Styles -->
   <link rel="stylesheet" href="css/v5-tokens.css?v=20" />
-  <link rel="stylesheet" href="css/components/atelier.css?v=47" />
+  <link rel="stylesheet" href="css/components/atelier.css?v=48" />
   <link rel="stylesheet" href="css/components/chroma-panels.css?v=20" />
   <link rel="stylesheet" href="css/components/admin.css?v=20" />
 
@@ -50,7 +50,8 @@
     <canvas class="landing-morph-canvas" id="dev-morph-canvas" aria-hidden="true"></canvas>
     <div class="landing-morph-btn" id="dev-morph-btn" aria-hidden="true">
       <span class="landing-morph-pulse"></span>
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>
+      <span class="landing-morph-label">Navigate</span>
     </div>
     <p class="landing-quote text-chrome" id="dev-landing-quote" aria-hidden="true">Precision in code, intention in every pixel.</p>
     <div class="landing-inner" id="dev-landing-inner">
@@ -152,10 +153,11 @@
     </div>
   </nav>
 
-  <!-- Right-Corner Icon-Only Controls: Play/Stop Tour + Summary (Strictly 1 SVG Icon Per State!) -->
+  <!-- Right-Corner Controls: High-Contrast Silver "Navigate" Pill + Summary Icon -->
   <div class="corner-fab-bar" id="dev-corner-fab" aria-label="Atelier Quick Actions">
-    <button type="button" class="corner-icon-btn" id="dev-tour-play-btn" aria-label="Play Guided Tour" title="Play Guided Tour">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>
+    <button type="button" class="corner-pill-btn" id="dev-tour-play-btn" aria-label="Navigate Atelier" title="Navigate Atelier">
+      <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>
+      <span>Navigate</span>
     </button>
     <button type="button" class="corner-icon-btn" id="dev-corner-summary-btn" aria-label="Open Summary" title="Open Summary">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -266,6 +268,6 @@
   </div>
 
   <!-- Native ES Module Application Bootstrap -->
-  <script type="module" src="js/main.js?v=51"></script>
+  <script type="module" src="js/main.js?v=52"></script>
 </body>
 </html>
