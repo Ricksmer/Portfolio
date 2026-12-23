@@ -1462,7 +1462,8 @@ export function initAtelierScene({
   if (!THREE || !hostEl) { onReady?.(); return null; }
 
   const isModelMode = mode === 'model';
-  const isTouchDevice = window.matchMedia('(pointer: coarse)').matches || Math.min(window.innerWidth, window.innerHeight) <= 768;
+  const isTouchDevice = window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+  let lastPointerIsTouch = isTouchDevice;
   const reducedMotion = !isModelMode && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (reducedMotion) {
     onReady?.();
@@ -3787,7 +3788,23 @@ export function initAtelierScene({
       carouselAngle = dragStartAngle + (e.clientX - dragStartX) * 0.008;
       return;
     }
-    if (!isTouchDevice) pointerDirty = true;
+    lastPointerIsTouch = e.pointerType === 'touch';
+    if (!lastPointerIsTouch) pointerDirty = true;
+  };
+
+  const onPointerLeave = () => {
+    if (isModelMode || externalHoverId) return;
+    if (isSwitchHovered) {
+      isSwitchHovered = false;
+      if (switchPinEl) switchPinEl.classList.remove('is-hovered');
+      pullWeight.scale.setScalar(1.0);
+    }
+    if (isSpeakerHovered) {
+      isSpeakerHovered = false;
+      if (speakerPinEl) speakerPinEl.classList.remove('is-hovered');
+    }
+    hoveredDrawerCard = null;
+    updateHoverState(null);
   };
 
   const onWheel = (e) => {
@@ -3878,6 +3895,7 @@ export function initAtelierScene({
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('pointercancel', onPointerUp);
   renderer.domElement.addEventListener('pointermove', onPointerMove);
+  renderer.domElement.addEventListener('pointerleave', onPointerLeave);
   renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
   renderer.domElement.addEventListener('click', onPointerClick);
 
@@ -3893,6 +3911,9 @@ export function initAtelierScene({
     }
     const cam = getRoomCamera(roomId);
     if (!cam) return;
+    updateHoverState(null);
+    if (isSwitchHovered) { isSwitchHovered = false; switchPinEl?.classList.remove('is-hovered'); pullWeight.scale.setScalar(1.0); }
+    if (isSpeakerHovered) { isSpeakerHovered = false; speakerPinEl?.classList.remove('is-hovered'); }
     focusedRoomId = roomId;
     isTransitioning = true;
     renderer.domElement.style.cursor = roomId === 'creative' ? 'grab' : (roomId === 'about' || roomId === 'contact') ? 'pointer' : 'default';
@@ -4193,7 +4214,7 @@ export function initAtelierScene({
 
     if (!isTransitioning) {
       if (!focusedRoomId) {
-        const panScale = isTouchDevice ? 0 : 1;
+        const panScale = lastPointerIsTouch ? 0 : 1;
         camera.position.x += (overviewCamPos.x + pointerNorm.x * 0.72 * panScale - camera.position.x) * 0.055;
         camera.position.y += (overviewCamPos.y + pointerNorm.y * 0.3 * panScale - camera.position.y) * 0.055;
         lookTarget.x += (overviewCamTarget.x + pointerNorm.x * 0.16 * panScale - lookTarget.x) * 0.055;
@@ -4201,7 +4222,7 @@ export function initAtelierScene({
         const cam = getRoomCamera(focusedRoomId);
         if (cam) {
           // Keep Monograph Book & Identity Cards rock-steady when focused (zero micro-jitter while reading!)
-          const panScale = (isTouchDevice || focusedRoomId === 'monograph' || focusedRoomId === 'about') ? 0 : 1;
+          const panScale = (lastPointerIsTouch || focusedRoomId === 'monograph' || focusedRoomId === 'about') ? 0 : 1;
           camera.position.x += (cam.pos[0] + pointerNorm.x * 0.06 * panScale - camera.position.x) * 0.08;
           camera.position.y += (cam.pos[1] + pointerNorm.y * 0.03 * panScale - camera.position.y) * 0.08;
         }
@@ -4623,6 +4644,7 @@ export function initAtelierScene({
       renderer.domElement.removeEventListener('contextmenu', onContextMenu);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       renderer.domElement.removeEventListener('wheel', onWheel);
       renderer.domElement.removeEventListener('click', onPointerClick);
       if (renderer.domElement.parentNode === hostEl) hostEl.removeChild(renderer.domElement);
