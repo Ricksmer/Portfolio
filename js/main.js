@@ -502,9 +502,8 @@ async function bootstrap() {
     const morphBtn = document.getElementById('dev-morph-btn');
     const morphSvg = morphBtn?.querySelector('svg');
     const morphLabel = morphBtn?.querySelector('.landing-morph-label');
-    const morphPulse = morphBtn?.querySelector('.landing-morph-pulse');
 
-    // Start rendering the 3D Atelier immediately underneath the landing backdrop!
+    // Start rendering the 3D Atelier immediately underneath the opaque landing backdrop!
     inAtelierMode = true;
     summaryOverlayEl?.classList.remove('is-open');
     summaryOverlayEl?.setAttribute('aria-hidden', 'true');
@@ -514,66 +513,108 @@ async function bootstrap() {
     // Hide the real Play button briefly until our morphed button glides right into its slot
     if (devTourPlayBtn) devTourPlayBtn.style.opacity = '0';
 
-    // Setup high-DPI particle scatter -> clump canvas
+    // Setup high-DPI crisp pixel-cube particle assembly canvas (Zero AI blur/glow!)
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = window.innerWidth;
     const H = window.innerHeight;
     const cx = W * 0.5;
     const cy = H * 0.5;
-    const maxR = Math.hypot(cx, cy) * 1.08;
+    const maxR = Math.hypot(cx, cy) * 1.12;
     const isLight = document.documentElement.dataset.theme === 'light';
+    if (backdropEl) {
+      backdropEl.style.opacity = '1';
+      backdropEl.style.clipPath = `circle(${maxR.toFixed(1)}px at 50% 50%)`;
+    }
 
     let pRaf = null;
-    const particles = [];
+    const cubes = [];
+    const trailCubes = [];
     const ctx = canvas?.getContext('2d');
     if (canvas && ctx) {
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = W < 820 ? 96 : 156;
+      const count = W < 820 ? 84 : 132;
+      const palette = isLight
+        ? ['#0f172a', '#334155', '#64748b', '#1e293b']
+        : ['#ffffff', '#dce3ef', '#94a3b8', '#cbd5e1'];
       for (let i = 0; i < count; i++) {
-        const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
-        const dist = 56 + Math.random() * maxR * 0.88;
-        particles.push({
-          ang,
-          dist,
-          swirl: (Math.random() > 0.5 ? 1 : -1) * (0.55 + Math.random() * 1.15),
-          size: 1.2 + Math.random() * 2.5,
-          jitter: Math.random() * Math.PI * 2,
-          alpha: 0.35 + Math.random() * 0.65
+        const ang = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.28;
+        const dist = 64 + Math.random() * maxR * 0.85;
+        cubes.push({
+          sx: cx + Math.cos(ang) * dist,
+          sy: cy + Math.sin(ang) * dist,
+          tx: cx + (Math.random() - 0.5) * 28,
+          ty: cy + (Math.random() - 0.5) * 24,
+          size: [3, 4, 5, 6][i % 4],
+          color: palette[i % palette.length],
+          delay: (i % 12) * 0.024,
+          alpha: 0.45 + Math.random() * 0.55
         });
       }
     }
 
-    const anim = { clipR: maxR, clump: 0, pAlpha: 0, burst: 0 };
-    const drawParticles = () => {
+    const anim = { clipR: maxR, clump: 0, pAlpha: 0, glideT: 0, trailOn: 0 };
+    const targetRect = devTourPlayBtn?.getBoundingClientRect();
+    const targetDx = targetRect ? (targetRect.left + targetRect.width * 0.5 - cx) : (W * 0.5 - 64);
+    const targetDy = targetRect ? (targetRect.top + targetRect.height * 0.5 - cy) : (H * 0.5 - 43);
+
+    let lastTrailEmit = 0;
+    const renderCubesFrame = () => {
       if (!ctx || !canvas) return;
       ctx.clearRect(0, 0, W, H);
-      if (anim.pAlpha <= 0.005) return;
-      const p = anim.clump;
-      const easeIn = 1 - Math.pow(1 - p, 3);
-      for (let i = 0; i < particles.length; i++) {
-        const pt = particles[i];
-        // Slight outward scatter first, then crisp magnetic clump into the 21px center circle!
-        const scatterBoost = Math.sin(p * Math.PI) * 34 * (1 - p);
-        const r = Math.max(2, (pt.dist + scatterBoost) * (1 - easeIn) + (1 - p) * 6);
-        const a = pt.ang + pt.swirl * easeIn * 1.35;
-        const px = cx + Math.cos(a) * r;
-        const py = cy + Math.sin(a) * r;
-        const sz = pt.size * (1.15 - easeIn * 0.35);
-        ctx.fillStyle = isLight
-          ? `rgba(15, 23, 42, ${(pt.alpha * anim.pAlpha * 0.85).toFixed(3)})`
-          : `rgba(226, 234, 250, ${(pt.alpha * anim.pAlpha).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.arc(px, py, sz, 0, Math.PI * 2);
-        ctx.fill();
+
+      // 1. Crisp square architectural cubes snapping inward on 4px quantized grid into the button core!
+      if (anim.pAlpha > 0.005) {
+        for (let i = 0; i < cubes.length; i++) {
+          const cb = cubes[i];
+          const localP = Math.max(0, Math.min(1, (anim.clump - cb.delay) / Math.max(0.18, 1 - cb.delay)));
+          const eased = 1 - Math.pow(1 - localP, 3);
+          const x = Math.round((cb.sx + (cb.tx - cb.sx) * eased) / 3) * 3;
+          const y = Math.round((cb.sy + (cb.ty - cb.sy) * eased) / 3) * 3;
+          const sz = Math.max(2, Math.round(cb.size * (1.1 - eased * 0.25)));
+          ctx.globalAlpha = cb.alpha * anim.pAlpha * (1 - localP * 0.35);
+          ctx.fillStyle = cb.color;
+          ctx.fillRect(x - sz * 0.5, y - sz * 0.5, sz, sz);
+        }
       }
-      pRaf = requestAnimationFrame(drawParticles);
+
+      // 2. Stepped pixel-cube trail behind the gliding [ ▶ Navigate ] pill
+      const now = performance.now();
+      if (anim.trailOn > 0.5 && now - lastTrailEmit > 28) {
+        lastTrailEmit = now;
+        const bx = cx + targetDx * anim.glideT;
+        const by = cy + targetDy * anim.glideT;
+        for (let k = 0; k < 2; k++) {
+          trailCubes.push({
+            x: Math.round((bx + (Math.random() - 0.5) * 36) / 4) * 4,
+            y: Math.round((by + (Math.random() - 0.5) * 20) / 4) * 4,
+            vx: -targetDx * 0.0022 + (Math.random() - 0.5) * 1.1,
+            vy: -targetDy * 0.0022 + (Math.random() - 0.5) * 1.1,
+            sz: Math.random() > 0.5 ? 5 : 4,
+            life: 1
+          });
+        }
+      }
+      for (let i = trailCubes.length - 1; i >= 0; i--) {
+        const tc = trailCubes[i];
+        tc.x += tc.vx;
+        tc.y += tc.vy;
+        tc.life -= 0.065;
+        if (tc.life <= 0) { trailCubes.splice(i, 1); continue; }
+        ctx.globalAlpha = tc.life * 0.85;
+        ctx.fillStyle = isLight ? '#0f172a' : '#dce3ef';
+        const qx = Math.round(tc.x / 3) * 3;
+        const qy = Math.round(tc.y / 3) * 3;
+        ctx.fillRect(qx, qy, tc.sz, tc.sz);
+      }
+      ctx.globalAlpha = 1;
     };
 
-    const targetRect = devTourPlayBtn?.getBoundingClientRect();
-    const targetDx = targetRect ? (targetRect.left + targetRect.width * 0.5 - cx) : (W * 0.5 - 43);
-    const targetDy = targetRect ? (targetRect.top + targetRect.height * 0.5 - cy) : (H * 0.5 - 43);
+    const drawParticles = () => {
+      renderCubesFrame();
+      pRaf = requestAnimationFrame(drawParticles);
+    };
 
     const tl = gsap.timeline({
       onComplete: () => {
@@ -582,7 +623,7 @@ async function bootstrap() {
         if (devTourPlayBtn) {
           devTourPlayBtn.style.opacity = '';
           devTourPlayBtn.classList.add('is-intro-arrived');
-          setTimeout(() => devTourPlayBtn.classList.remove('is-intro-arrived'), 900);
+          setTimeout(() => devTourPlayBtn.classList.remove('is-intro-arrived'), 450);
         }
         landingEl.classList.remove('is-morphing');
         landingEl.classList.add('is-dismissed');
@@ -592,38 +633,44 @@ async function bootstrap() {
 
     // 1. Fade out "Get to know Ricksmer?" + actions + keyhole cleanly
     tl.to([innerEl, keyholeBtn].filter(Boolean), { opacity: 0, y: -12, duration: 0.36, ease: 'power2.in' }, 0)
-      // 2. Reveal single-line Dev quote for a calm ~2.1s reading beat
+      // 2. Reveal single-line Dev quote interstitial for a calm ~2.1s reading beat
       .to(quoteEl, { opacity: 1, y: '-50%', duration: 0.52, ease: 'power3.out' }, 0.34)
-      // 3. Fade quote out, leaving plain obsidian background
+      // 3. Fade quote out, leaving solid obsidian backdrop (zero desk flash!)
       .to(quoteEl, { opacity: 0, y: '-58%', duration: 0.42, ease: 'power2.in' }, 2.45)
-      // 4. Start particle scatter -> clump + shrink plain background into a crisp 42px center circle
-      .add(() => { pRaf = requestAnimationFrame(drawParticles); }, 2.86)
-      .to(anim, { pAlpha: 1, duration: 0.25, ease: 'power2.out' }, 2.86)
+      // 4. Start crisp pixel-cube assembly synchronously before shrinking the solid backdrop down to 21px!
+      .add(() => {
+        renderCubesFrame();
+        pRaf = requestAnimationFrame(drawParticles);
+      }, 2.86)
+      .to(anim, { pAlpha: 1, duration: 0.22, ease: 'power2.out' }, 2.86)
       .to(anim, {
         clipR: 21,
         clump: 1,
-        duration: 1.05,
+        duration: 1.0,
         ease: 'expo.inOut',
         onUpdate: () => {
           if (backdropEl) backdropEl.style.clipPath = `circle(${anim.clipR.toFixed(1)}px at 50% 50%)`;
         }
-      }, 2.90)
-      .to(morphBtn, { opacity: 1, scale: 1, duration: 0.28, ease: 'back.out(1.7)' }, 3.74)
-      .to(backdropEl, { opacity: 0, duration: 0.2, ease: 'power1.out' }, 3.80)
-      .to(anim, { pAlpha: 0, duration: 0.24, ease: 'power2.out' }, 3.82)
-      // 5. Pop up Play icon inside centered silver circle + expand cleanly into the [ ▶ NAVIGATE ] pill!
-      .to(morphSvg, { opacity: 1, scale: 1, duration: 0.34, ease: 'back.out(2.4)' }, 3.92)
-      .fromTo(morphPulse, { opacity: 0.9, scale: 0.75 }, { opacity: 0, scale: 2.35, duration: 0.65, ease: 'power2.out' }, 3.96)
-      .to(morphBtn, { gap: 8, paddingLeft: 14, paddingRight: 18, duration: 0.34, ease: 'power3.out' }, 4.16)
-      .to(morphLabel, { maxWidth: 96, opacity: 1, duration: 0.34, ease: 'power3.out' }, 4.16)
-      // 6. Glide the silver [ ▶ NAVIGATE ] pill smoothly into its bottom-right resting slot!
+      }, 2.88)
+      // Reveal centered silver circle strictly BEFORE clearing backdrop so it never flashes!
+      .to(morphBtn, { opacity: 1, scale: 1, duration: 0.22, ease: 'power3.out' }, 3.74)
+      .to(backdropEl, { opacity: 0, duration: 0.16, ease: 'power1.out' }, 3.88)
+      .to(anim, { pAlpha: 0, duration: 0.22, ease: 'steps(4)' }, 3.88)
+      // 5. Crisp mechanical snap of Play icon + pill width expansion (no AI glow/pulse ring!)
+      .to(morphSvg, { opacity: 1, scale: 1, duration: 0.24, ease: 'back.out(1.6)' }, 3.94)
+      .to(morphBtn, { gap: 8, paddingLeft: 14, paddingRight: 18, duration: 0.3, ease: 'power3.out' }, 4.10)
+      .to(morphLabel, { maxWidth: 96, opacity: 1, duration: 0.3, ease: 'power3.out' }, 4.10)
+      // 6. Glide the brushed-silver [ ▶ NAVIGATE ] pill smoothly into the bottom-right corner with stepped cube trail!
+      .add(() => { anim.trailOn = 1; }, 4.46)
+      .to(anim, { glideT: 1, duration: 0.68, ease: 'power3.inOut' }, 4.46)
       .to(morphBtn, {
         x: targetDx,
         y: targetDy,
-        duration: 0.72,
+        duration: 0.68,
         ease: 'power3.inOut'
-      }, 4.54)
-      .to(morphBtn, { opacity: 0, duration: 0.14, ease: 'power1.out' }, 5.20);
+      }, 4.46)
+      .add(() => { anim.trailOn = 0; }, 5.06)
+      .to(morphBtn, { opacity: 0, duration: 0.12, ease: 'power1.out' }, 5.10);
   };
 
   const openSummary = () => {
