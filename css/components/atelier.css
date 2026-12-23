@@ -821,6 +821,11 @@
 }
 
 .atelier-landing.is-morphing {
+  pointer-events: auto;
+}
+
+.atelier-landing.is-morphing .landing-inner,
+.atelier-landing.is-morphing .landing-keyhole-btn {
   pointer-events: none;
 }
 

@@ -3,7 +3,7 @@
  */
 
 import { workspaceStore, applyWorkspaceTheme, filterVisibleContent } from './modules/supabase-client.js?v=30';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=57';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=58';
 import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=35';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
@@ -485,7 +485,8 @@ async function bootstrap() {
     if (autoAudio) atelier?.ensureAudioPlaying?.();
   };
 
-  const runDevParticleClumpMorph = () => {
+  const runDevParticleClumpMorph = (e) => {
+    e?.stopPropagation?.();
     if (isLandingMorphing) return;
     if (isMobilePortrait() || !window.gsap || !landingEl) {
       enter3DAtelierInstant(true);
