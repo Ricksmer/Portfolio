@@ -112,7 +112,7 @@ function renderTechLogoChip(name) {
   const imgHtml = slug
     ? `<img class="tech-bw-logo" src="https://cdn.simpleicons.org/${slug}/ffffff" alt="" loading="lazy" onerror="this.style.display='none'" />`
     : '';
-  return `<span class="tech-logo-tile">${imgHtml}<span class="tech-logo-name">${escapeHtml(name)}</span></span>`;
+  return `<span class="tech-logo-tile" data-hover-tool="${escapeHtml(name)}">${imgHtml}<span class="tech-logo-name">${escapeHtml(name)}</span></span>`;
 }
 
 // Book Spreads: Spread 1 = Portrait (Left) + Page 1 Summary (Right); Spread 2 = Identity + Honors
@@ -728,6 +728,7 @@ export function initChromaPanels({
   onProjectHover,
   onAchievementHover,
   onCertificationHover,
+  onToolHover,
   onBookFlip,
   onClipboardFlip,
   onSwapCard,
@@ -1455,6 +1456,13 @@ export function initChromaPanels({
       if (certCard) {
         const cert = (liveData.certifications || []).find((c) => c.id === certCard.dataset.previewCertification);
         if (cert) onCertificationHover?.(cert);
+      }
+      const toolTile = e.target.closest('[data-hover-tool]');
+      if (toolTile) onToolHover?.(toolTile.dataset.hoverTool);
+    });
+    container.addEventListener('pointerout', (e) => {
+      if (e.target.closest('[data-hover-tool]') && !e.relatedTarget?.closest?.('[data-hover-tool]')) {
+        onToolHover?.(null);
       }
     });
   };

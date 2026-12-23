@@ -27,7 +27,7 @@
 
   <!-- V5 Obsidian Atelier × Dark CHROMA Styles -->
   <link rel="stylesheet" href="css/v5-tokens.css?v=20" />
-  <link rel="stylesheet" href="css/components/atelier.css?v=46" />
+  <link rel="stylesheet" href="css/components/atelier.css?v=47" />
   <link rel="stylesheet" href="css/components/chroma-panels.css?v=20" />
   <link rel="stylesheet" href="css/components/admin.css?v=20" />
 
@@ -118,28 +118,37 @@
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
   </button>
 
-  <!-- Collapsible Top Guided Section Navigator + Per-Section Interactive Hint (Never Overlaps Side Panels!) -->
+  <!-- Bottom-Centered Upward-Expanding Guided Section Navigator (Consistent Width + Separate Circle Buttons + Pixel-Cube Trail!) -->
   <nav class="tour-nav" id="dev-tour-panel" aria-label="Guided Section Navigator" aria-hidden="true">
-    <div class="tour-pill">
-      <button type="button" class="tour-step-btn" id="dev-tour-prev" aria-label="Previous Section" title="Previous Section">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-      </button>
-      <button type="button" class="tour-pill-trigger" id="dev-tour-trigger" aria-expanded="false" aria-controls="dev-tour-list">
-        <span class="tour-pill-dot" id="dev-tour-dot" aria-hidden="true"></span>
-        <span class="tour-pill-counter" id="dev-tour-counter">01/11</span>
-        <span class="tour-pill-title" id="dev-tour-title">Portfolio Book</span>
-        <svg class="tour-pill-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
-      <button type="button" class="tour-step-btn" id="dev-tour-next" aria-label="Next Section" title="Next Section">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
-      </button>
-    </div>
-    <div class="tour-dropdown" id="dev-tour-dropdown">
-      <div class="tour-panel-list" id="dev-tour-list"></div>
-    </div>
     <div class="tour-hint-pill" id="dev-tour-hint" role="status" aria-live="polite">
       <span class="tour-hint-icon" aria-hidden="true">✦</span>
       <span class="tour-hint-text" id="dev-tour-hint-text"></span>
+    </div>
+    <div class="tour-dock-row">
+      <button type="button" class="tour-circle-btn" id="dev-tour-prev" aria-label="Previous Section" title="Previous Section">
+        <span class="cube-trail-fx" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="tour-tab-shell" id="dev-tour-shell">
+        <div class="tour-dropdown" id="dev-tour-dropdown">
+          <div class="tour-cube-rail" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+          <div class="tour-panel-list" id="dev-tour-list"></div>
+        </div>
+        <button type="button" class="tour-pill-trigger" id="dev-tour-trigger" aria-expanded="false" aria-controls="dev-tour-list">
+          <span class="cube-trail-fx" aria-hidden="true"></span>
+          <span class="tour-trigger-icon" id="dev-tour-icon" aria-hidden="true"></span>
+          <span class="tour-trigger-copy">
+            <span class="tour-pill-title" id="dev-tour-title">Portfolio Book</span>
+            <span class="tour-pill-caption" id="dev-tour-caption">Overview &amp; Monograph</span>
+          </span>
+          <span class="tour-pill-counter" id="dev-tour-counter">01/11</span>
+          <svg class="tour-pill-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 15l-6-6-6 6"/></svg>
+        </button>
+      </div>
+      <button type="button" class="tour-circle-btn" id="dev-tour-next" aria-label="Next Section" title="Next Section">
+        <span class="cube-trail-fx" aria-hidden="true"></span>
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
     </div>
   </nav>
 
@@ -257,6 +266,6 @@
   </div>
 
   <!-- Native ES Module Application Bootstrap -->
-  <script type="module" src="js/main.js?v=50"></script>
+  <script type="module" src="js/main.js?v=51"></script>
 </body>
 </html>

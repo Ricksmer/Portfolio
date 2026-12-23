@@ -3470,6 +3470,7 @@ export function initAtelierScene({
   const pointerNorm = { x: 0, y: 0 };
   let hoveredRoomId = null;
   let hoveredDrawerCard = null;
+  let externalDrawerCard = null;
   let externalHoverId = null;
   let focusedRoomId = null;
   let selectedModelId = null;
@@ -4262,13 +4263,21 @@ export function initAtelierScene({
     }
 
     if (focusedRoomId === 'stack') {
-      drawerCardMeshes.forEach((card) => {
-        const target = card === hoveredDrawerCard ? 1 : 0;
+      const activeCard = hoveredDrawerCard || externalDrawerCard;
+      drawerCardMeshes.forEach((card, idx) => {
+        const target = card === activeCard ? 1 : 0;
         card.userData.hoverVal += (target - card.userData.hoverVal) * 0.16;
         const hv = card.userData.hoverVal;
-        card.position.y = card.userData.baseY + hv * 0.18;
-        card.position.z = card.userData.baseZ + hv * 0.06;
-        card.rotation.x = hv * 0.62;
+        const floatBob = hv > 0.02 ? Math.sin(t * 4.4 + idx * 0.6) * 0.016 * hv : 0;
+        card.position.y = card.userData.baseY + hv * 0.22 + floatBob;
+        card.position.z = card.userData.baseZ + hv * 0.075;
+        card.rotation.x = hv * 0.68;
+        card.rotation.z = hv > 0.02 ? Math.sin(t * 3.2 + idx) * 0.045 * hv : 0;
+        const topMat = Array.isArray(card.material) ? card.material[2] : null;
+        if (topMat && topMat.emissive) {
+          topMat.emissive.setHex(0x7dd3fc);
+          topMat.emissiveIntensity = hv * 0.24;
+        }
       });
     }
 
@@ -4630,6 +4639,15 @@ export function initAtelierScene({
     previewProject: (proj) => { liveScreen.setProject(proj); liveScreen.render(clock.getElapsedTime()); },
     previewAchievement,
     previewCertification,
+    hoverDrawerTool: (toolName) => {
+      if (!toolName) { externalDrawerCard = null; return; }
+      const q = String(toolName).toLowerCase().replace(/[^a-z0-9]/g, '');
+      externalDrawerCard = drawerCardMeshes.find((m) => {
+        const n = String(m.userData.drawerCard?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const s = String(m.userData.drawerCard?.slug || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        return n === q || s === q || n.includes(q) || q.includes(n);
+      }) || null;
+    },
     setPeerReviewNote,
     setGaeoMood,
     toggleSpeakerMusic,

@@ -3,8 +3,8 @@
  */
 
 import { workspaceStore, applyWorkspaceTheme, filterVisibleContent } from './modules/supabase-client.js?v=29';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=47';
-import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=33';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=48';
+import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=34';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
 function initLiveClock() {
@@ -121,6 +121,7 @@ async function bootstrap() {
       keyholeBtn?.classList.add('is-behind-panel');
     },
     onFocusClose: () => {
+      document.body.classList.remove('is-pen-carousel-open');
       topbarEl?.classList.remove('is-receded');
       keyholeBtn?.classList.remove('is-behind-panel');
       stopDevTour?.({ closePanel: true, resetIdx: true });
@@ -137,6 +138,7 @@ async function bootstrap() {
     onProjectHover: (project) => atelier?.previewProject(project),
     onAchievementHover: (ach) => atelier?.previewAchievement(ach),
     onCertificationHover: (cert) => atelier?.previewCertification(cert),
+    onToolHover: (toolName) => atelier?.hoverDrawerTool?.(toolName),
     onBookFlip: (left, right, dir, instant) => atelier?.setBookSpread(left, right, dir, instant),
     onClipboardFlip: (exp, idx, total, instant) => atelier?.setClipboardPage(exp, idx, total, instant),
     onSwapCard: () => atelier?.swapIdentityCard(),
@@ -184,6 +186,7 @@ async function bootstrap() {
     initialTheme: savedTheme,
     mode: 'render',
     onSelectRoom: (roomId) => {
+      document.body.classList.toggle('is-pen-carousel-open', roomId === 'creative');
       const mIdx = DEV_TOUR_ORDER.findIndex((x) => x.id === roomId);
       if (mIdx >= 0) {
         devTourIdx = mIdx;
@@ -229,20 +232,34 @@ async function bootstrap() {
   });
 
   // =========================================================================
-  // Guided Atelier Navigator (Collapsible Top Pill + Per-Section Hints — Zero Auto-Flip!)
+  // Guided Atelier Navigator (Bottom Dock · Upward Expand · Icons + Captions · Pixel-Cube Trail!)
   // =========================================================================
+  const DEV_NAV_ICONS = {
+    monograph: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+    about: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2.2"/><path d="M15 9h3"/><path d="M15 13h3"/><path d="M6.5 16c.8-1.5 2-2.2 3.5-2.2s2.7.7 3.5 2.2"/></svg>',
+    projects: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/></svg>',
+    experience: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>',
+    achievements: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+    certifications: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg>',
+    stack: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+    reviews: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    creative: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>',
+    contact: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/><path d="M12 8l4 4-4 4"/></svg>',
+    coffee: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>'
+  };
+
   const DEV_TOUR_ORDER = [
-    { id: 'monograph', label: 'Portfolio Book', accent: '#e6dfd5', hint: 'Use the left & right arrow buttons to flip through every spread.' },
-    { id: 'about', label: 'Identity', accent: '#93c5fd', hint: 'Click the floating cards or swap icon to cycle each profile card.' },
-    { id: 'projects', label: 'Projects', accent: '#818cf8', hint: 'Hover any project on either side to preview on the laptop · click to inspect.' },
-    { id: 'experience', label: 'Experience', accent: '#7dd3c8', hint: 'Use the arrows or list items on the right to flip clipboard pages.' },
-    { id: 'achievements', label: 'Honors & Awards', accent: '#e6c78b', hint: 'Hover an award to update the 3D plaque & photo frame · click for details.' },
-    { id: 'certifications', label: 'Certifications', accent: '#6ee7b7', hint: 'Hover any credential to preview on the desk stand · click to view full certificate.' },
-    { id: 'stack', label: 'Tech Stack', accent: '#7dd3fc', hint: 'Hover the 3D logo cards inside the open drawer to lift and inspect.' },
-    { id: 'reviews', label: 'Peer Reviews', accent: '#f6d38b', hint: 'Click a review card to flip the sticky note, or tap + Add Review to leave one.' },
-    { id: 'creative', label: 'Creative Works', accent: '#c4b5fd', hint: 'Drag the 3D hologram to spin · click "View Creative Portfolio" to walk through the door.' },
-    { id: 'contact', label: 'Contact', accent: '#f0abcb', hint: 'Click the floating chrome orb to open your email app directly.' },
-    { id: 'coffee', label: 'Buy Me a Coffee', accent: '#d6a77a', hint: 'Click the support button on the right to fuel late-night builds.' }
+    { id: 'monograph', label: 'Portfolio Book', caption: 'Overview & Monograph', accent: '#e6dfd5', hint: 'Use the left & right arrow buttons to flip through every spread.' },
+    { id: 'about', label: 'Identity', caption: 'Profile & Bio Cards', accent: '#93c5fd', hint: 'Click the floating cards or swap icon to cycle each profile card.' },
+    { id: 'projects', label: 'Projects', caption: 'Engineering Builds', accent: '#818cf8', hint: 'Hover any project on either side to preview on the laptop · click to inspect.' },
+    { id: 'experience', label: 'Experience', caption: 'Roles & Leadership', accent: '#7dd3c8', hint: 'Use the arrows or list items on the right to flip clipboard pages.' },
+    { id: 'achievements', label: 'Honors & Awards', caption: 'Wins & Distinctions', accent: '#e6c78b', hint: 'Hover an award to update the 3D plaque & photo frame · click for details.' },
+    { id: 'certifications', label: 'Certifications', caption: 'Verified Credentials', accent: '#6ee7b7', hint: 'Hover any credential to preview on the desk stand · click to view full certificate.' },
+    { id: 'stack', label: 'Tech Stack', caption: 'Languages & Cloud', accent: '#7dd3fc', hint: 'Hover any tool card in the drawer or side panels to float and inspect.' },
+    { id: 'reviews', label: 'Peer Reviews', caption: 'Verified Sticky Notes', accent: '#f6d38b', hint: 'Click a review card to flip the sticky note, or tap + Add Review to leave one.' },
+    { id: 'creative', label: 'Creative Works', caption: 'Hologram Doorway', accent: '#c4b5fd', hint: 'Drag the 3D hologram to spin · click "View Creative Portfolio" to walk through the door.' },
+    { id: 'contact', label: 'Contact', caption: 'Direct Channels', accent: '#f0abcb', hint: 'Click the floating chrome orb to open your email app directly.' },
+    { id: 'coffee', label: 'Buy Me a Coffee', caption: 'Support Studio', accent: '#d6a77a', hint: 'Click the support button on the right to fuel late-night builds.' }
   ];
 
   const PLAY_ICON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><polygon points="7,5 19,12 7,19"/></svg>';
@@ -252,7 +269,8 @@ async function bootstrap() {
   const devTourListEl = document.getElementById('dev-tour-list');
   const devTourCounterEl = document.getElementById('dev-tour-counter');
   const devTourTitleEl = document.getElementById('dev-tour-title');
-  const devTourDotEl = document.getElementById('dev-tour-dot');
+  const devTourCaptionEl = document.getElementById('dev-tour-caption');
+  const devTourIconEl = document.getElementById('dev-tour-icon');
   const devTourTriggerEl = document.getElementById('dev-tour-trigger');
   const devTourPrevEl = document.getElementById('dev-tour-prev');
   const devTourNextEl = document.getElementById('dev-tour-next');
@@ -262,6 +280,40 @@ async function bootstrap() {
 
   let devTourOpen = false;
   let devTourIdx = 0;
+
+  // Pixel / Cube brick move & trail burst on Dev navigation interactions
+  const spawnDevCubeTrail = (originEl, dir = 1, accent = '#93c5fd') => {
+    if (!originEl || !window.gsap) return;
+    originEl.classList.remove('is-cube-pulse');
+    void originEl.offsetWidth;
+    originEl.classList.add('is-cube-pulse');
+    setTimeout(() => originEl.classList.remove('is-cube-pulse'), 660);
+
+    const rect = originEl.getBoundingClientRect();
+    const ox = rect.left + rect.width * 0.5;
+    const oy = rect.top + rect.height * 0.5;
+    for (let i = 0; i < 6; i++) {
+      const b = document.createElement('span');
+      b.className = 'dev-trail-brick';
+      b.style.setProperty('--brick-color', accent);
+      b.style.left = `${ox + (Math.random() - 0.5) * 14}px`;
+      b.style.top = `${oy + (Math.random() - 0.5) * 12}px`;
+      document.body.appendChild(b);
+      window.gsap.fromTo(
+        b,
+        { opacity: 0.95, scale: 1.15, x: 0, y: 0 },
+        {
+          opacity: 0,
+          scale: 0.25,
+          x: dir * (22 + i * 10 + Math.random() * 14),
+          y: (Math.random() - 0.5) * 26 - 8,
+          duration: 0.42 + i * 0.05,
+          ease: 'steps(6)',
+          onComplete: () => b.remove()
+        }
+      );
+    }
+  };
 
   const setDevDropdownExpanded = (expanded) => {
     devTourPanelEl?.classList.toggle('is-expanded', !!expanded);
@@ -280,7 +332,11 @@ async function bootstrap() {
       devTourCounterEl.textContent = `${String(devTourIdx + 1).padStart(2, '0')}/${String(DEV_TOUR_ORDER.length).padStart(2, '0')}`;
     }
     if (devTourTitleEl && item) devTourTitleEl.textContent = item.label;
-    if (devTourDotEl && item) devTourDotEl.style.background = item.accent;
+    if (devTourCaptionEl && item) devTourCaptionEl.textContent = item.caption;
+    if (devTourIconEl && item) {
+      devTourIconEl.innerHTML = DEV_NAV_ICONS[item.id] || '';
+      devTourIconEl.style.color = item.accent;
+    }
     if (devTourHintTextEl && item) devTourHintTextEl.textContent = item.hint;
     devTourPanelEl?.classList.toggle('is-open', devTourOpen);
     devTourPanelEl?.setAttribute('aria-hidden', devTourOpen ? 'false' : 'true');
@@ -300,20 +356,25 @@ async function bootstrap() {
     syncDevTourUI();
   }
 
-  const jumpDevTourSection = (idx) => {
+  const jumpDevTourSection = (idx, dir = 1, srcEl = devTourTriggerEl) => {
     const total = DEV_TOUR_ORDER.length;
     devTourIdx = ((idx % total) + total) % total;
     devTourOpen = true;
     setDevDropdownExpanded(false);
     syncDevTourUI();
+    spawnDevCubeTrail(srcEl, dir, DEV_TOUR_ORDER[devTourIdx].accent);
     focusObject(DEV_TOUR_ORDER[devTourIdx].id);
   };
 
   if (devTourListEl) {
     devTourListEl.innerHTML = DEV_TOUR_ORDER.map((item, i) => `
       <button type="button" class="tour-item-btn" data-tour-idx="${i}" style="--tour-accent:${item.accent}">
+        <span class="tour-item-icon" aria-hidden="true">${DEV_NAV_ICONS[item.id] || ''}</span>
+        <span class="tour-item-copy">
+          <span class="tour-item-label">${item.label}</span>
+          <span class="tour-item-cap">${item.caption}</span>
+        </span>
         <span class="tour-item-idx">${String(i + 1).padStart(2, '0')}</span>
-        <span class="tour-item-label">${item.label}</span>
       </button>
     `).join('');
 
@@ -322,7 +383,7 @@ async function bootstrap() {
       if (!btn) return;
       const picked = parseInt(btn.dataset.tourIdx, 10);
       if (Number.isNaN(picked) || !DEV_TOUR_ORDER[picked]) return;
-      jumpDevTourSection(picked);
+      jumpDevTourSection(picked, picked >= devTourIdx ? 1 : -1, devTourTriggerEl);
     });
   }
 
@@ -330,16 +391,17 @@ async function bootstrap() {
     e.stopPropagation();
     const next = !devTourPanelEl?.classList.contains('is-expanded');
     setDevDropdownExpanded(next);
+    if (next) spawnDevCubeTrail(devTourTriggerEl, 0, DEV_TOUR_ORDER[devTourIdx]?.accent);
   });
 
   devTourPrevEl?.addEventListener('click', (e) => {
     e.stopPropagation();
-    jumpDevTourSection(devTourIdx - 1);
+    jumpDevTourSection(devTourIdx - 1, -1, devTourPrevEl);
   });
 
   devTourNextEl?.addEventListener('click', (e) => {
     e.stopPropagation();
-    jumpDevTourSection(devTourIdx + 1);
+    jumpDevTourSection(devTourIdx + 1, 1, devTourNextEl);
   });
 
   document.addEventListener('click', (e) => {
