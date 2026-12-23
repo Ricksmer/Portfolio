@@ -13,7 +13,7 @@ import {
   changeAdminPassword,
   createDefaultSceneLayout
 } from './modules/supabase-client.js?v=29';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=50';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=51';
 import { initChromaPanels } from './modules/chroma-panels.js?v=34';
 
 // ============================================================================

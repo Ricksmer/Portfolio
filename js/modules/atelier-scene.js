@@ -4454,11 +4454,11 @@ export function initAtelierScene({
     const sweepTargetZ = 1.8 + Math.cos(t * 0.35) * 1.2;
     sweepLight.position.x += (sweepTargetX - sweepLight.position.x) * 0.04;
     sweepLight.position.z += (sweepTargetZ - sweepLight.position.z) * 0.04;
-    const targetSweepIntensity = (2.6 - themeMix.val * 1.1) * ((focusedRoomId === 'projects' || focusedRoomId === 'monograph') ? 0.28 : 1.0);
+    const targetSweepIntensity = (2.6 - themeMix.room * 1.45) * ((focusedRoomId === 'projects' || focusedRoomId === 'monograph') ? 0.28 : 1.0);
     sweepLight.intensity += (targetSweepIntensity - sweepLight.intensity) * 0.08;
-    const bookLampDim = focusedRoomId === 'monograph' ? 0.52 : 1.0;
-    const targetLampIntensity = (25.0 - themeMix.val * 13.5) * bookLampDim + Math.sin(t * 0.75) * (1.2 - themeMix.val * 0.7) * bookLampDim;
-    lampSpot.intensity += (targetLampIntensity - lampSpot.intensity) * 0.1;
+    const bookLampDim = focusedRoomId === 'monograph' ? 0.56 : 1.0;
+    const targetLampIntensity = (26.0 + themeMix.lamp * 32.0) * bookLampDim + Math.sin(t * 0.75) * (1.2 - themeMix.lamp * 0.6) * bookLampDim;
+    lampSpot.intensity += (targetLampIntensity - lampSpot.intensity) * 0.12;
 
     // Natural gentle dangling pendulum sway + pull impulse on the lamp switch chain
     switchSway.phase += 0.14;
