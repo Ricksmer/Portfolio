@@ -3,7 +3,7 @@
  */
 
 import { workspaceStore, applyWorkspaceTheme, filterVisibleContent } from './modules/supabase-client.js?v=30';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=54';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=55';
 import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=35';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=20';
 
@@ -210,10 +210,7 @@ async function bootstrap() {
     }
   });
 
-  // Populate initial 3D Peer Reviews sticky note with top approved endorsement
-  if (peerReviews?.length) {
-    atelier?.setPeerReviewNote?.(peerReviews[0], 0, peerReviews.length, true);
-  }
+  // Keep Peer Reviews sticky note on clean "Peer Reviews" cover until the Peer Reviews section is opened!
 
   // Live Supabase Realtime + Cross-Tab Studio Sync
   workspaceStore.connectRealtime();
@@ -226,7 +223,7 @@ async function bootstrap() {
     panels?.updatePeerReviews?.(nextReviews);
     atelier?.updatePortfolioData(nextContent);
     atelier?.applySceneLayout(nextLayout);
-    if (ev?.type === 'PEER_REVIEWS_UPDATED' || ev?.type === 'REMOTE_SYNC') {
+    if ((ev?.type === 'PEER_REVIEWS_UPDATED' || ev?.type === 'REMOTE_SYNC') && panels?.getActiveRoom?.() === 'reviews') {
       atelier?.setPeerReviewNote?.(nextReviews?.[0] || null, 0, nextReviews?.length || 0, true);
     }
   });

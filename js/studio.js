@@ -13,7 +13,7 @@ import {
   changeAdminPassword,
   createDefaultSceneLayout
 } from './modules/supabase-client.js?v=30';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=54';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=55';
 import { initChromaPanels } from './modules/chroma-panels.js?v=35';
 
 // ============================================================================
@@ -606,7 +606,9 @@ async function mountStudioShell() {
   workspaceStore.subscribe(async ({ content, sceneLayout, peerReviews }, ev) => {
     if (ev.type === 'PEER_REVIEWS_UPDATED') {
       renderPanels?.updatePeerReviews?.(peerReviews);
-      renderScene?.setPeerReviewNote?.(peerReviews?.[0] || null, 0, peerReviews?.length || 0, true);
+      if (renderPanels?.getActiveRoom?.() === 'reviews') {
+        renderScene?.setPeerReviewNote?.(peerReviews?.[0] || null, 0, peerReviews?.length || 0, true);
+      }
       await refreshAdminPeerReviews();
       return;
     }
@@ -682,9 +684,7 @@ async function mountStudioShell() {
         try { localStorage.setItem('atelier_theme_mode', nextTheme); } catch {}
       }
     });
-    if (workspaceStore.peerReviews?.length) {
-      renderScene?.setPeerReviewNote?.(workspaceStore.peerReviews[0], 0, workspaceStore.peerReviews.length, true);
-    }
+    // Keep Peer Reviews sticky note on clean "Peer Reviews" cover until opened!
   }
 
   // ==========================================================================

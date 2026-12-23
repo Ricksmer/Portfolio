@@ -4203,6 +4203,7 @@ export function initAtelierScene({
     renderer.domElement.style.cursor = roomId === 'creative' ? 'grab' : (roomId === 'about' || roomId === 'contact') ? 'pointer' : 'default';
     if (pinsLayerEl) pinsLayerEl.classList.add('is-hidden');
     if (orbPromptEl) orbPromptEl.classList.remove('is-visible');
+    if (roomId !== 'reviews') setPeerReviewNote(null, 0, 0, true);
 
     const orbRestX = basePositions.get('contact')?.x ?? 3.08;
     const gsap = window.gsap;
@@ -4254,6 +4255,7 @@ export function initAtelierScene({
     liveScreen.setProject(null);
     previewAchievement(null);
     previewCertification(null);
+    setPeerReviewNote(null, 0, 0, true);
     if (prevRoom === 'gaeo') setGaeoMood('idle');
     if (pinsLayerEl) pinsLayerEl.classList.remove('is-hidden');
     if (orbPromptEl) orbPromptEl.classList.remove('is-visible');
