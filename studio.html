@@ -3,106 +3,148 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Atelier Studio — Render · Model · Details</title>
+  <title>Atelier Studio — Direct Editor (Dev &amp; Art)</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Space+Mono:wght@400;700&family=Syne:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Space+Mono:wght@400;700&family=Syne:wght@500;600;700;800&display=swap" rel="stylesheet" />
 
   <link rel="stylesheet" href="css/v5-tokens.css?v=20" />
-  <link rel="stylesheet" href="css/components/atelier.css?v=54" />
+  <link rel="stylesheet" href="css/components/atelier.css?v=56" />
   <link rel="stylesheet" href="css/components/chroma-panels.css?v=20" />
-  <link rel="stylesheet" href="css/components/studio.css?v=32" />
+  <link rel="stylesheet" href="css/components/studio.css?v=33" />
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js" defer></script>
 </head>
-<body class="studio-body">
+<body class="studio-body" data-portfolio="dev">
 
-  <!-- Supabase Auth Gate (Shown if unauthenticated) -->
+  <!-- Direct /edit Supabase Auth Gate (Shown if unauthenticated) -->
   <section class="studio-gate" id="studio-gate" aria-label="Studio Authentication">
     <div class="studio-gate-card">
-      <div class="studio-gate-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="9.5" r="3"/><path d="M10.4 12.1L9.5 18h5l-.9-5.9"/></svg>
+      <div class="studio-gate-logo" aria-hidden="true">
+        <svg viewBox="0 0 36 36" width="32" height="32" fill="none">
+          <rect x="3" y="3" width="30" height="30" rx="9" stroke="url(#stLogoG)" stroke-width="2" />
+          <path d="M11 23L18 11L25 23H11Z" stroke="url(#stLogoG)" stroke-width="2" stroke-linejoin="round" />
+          <circle cx="18" cy="19.5" r="2.2" fill="#818cf8" />
+          <defs>
+            <linearGradient id="stLogoG" x1="3" y1="3" x2="33" y2="33" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#818cf8" />
+              <stop offset="1" stop-color="#f97316" />
+            </linearGradient>
+          </defs>
+        </svg>
       </div>
-      <h1 class="text-chrome">Studio</h1>
+      <span class="studio-gate-pill">DIRECT STUDIO ACCESS · /EDIT</span>
+      <h1 class="text-chrome">Atelier Studio</h1>
+      <p class="studio-gate-sub">Unified editor for Obsidian Dev Atelier &amp; Creative Edition.</p>
       <form class="studio-gate-form" id="studio-gate-form">
-        <input type="password" id="studio-gate-pass" placeholder="Password" autocomplete="current-password" required />
+        <input type="password" id="studio-gate-pass" placeholder="Enter studio password…" autocomplete="current-password" required />
         <div class="studio-gate-error" id="studio-gate-error" hidden></div>
         <button type="submit" id="studio-gate-submit" class="studio-primary-btn">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
-          <span>Unlock</span>
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
+          <span>Unlock Studio</span>
         </button>
       </form>
-      <a href="index.html" class="studio-icon-link" title="Back to Portfolio" aria-label="Back to Portfolio">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
-      </a>
+      <div class="studio-gate-links">
+        <a href="index.html" class="studio-gate-link">← Dev Portfolio</a>
+        <span class="studio-gate-sep">·</span>
+        <a href="https://cabatingan-creative.vercel.app" class="studio-gate-link">Art Portfolio ↗</a>
+      </div>
     </div>
   </section>
+
+  <!-- Mobile / Tablet Navigation Drawer Backdrop -->
+  <div class="studio-nav-backdrop" id="studio-nav-backdrop" aria-hidden="true"></div>
 
   <!-- Main Synced 3-Mode Studio Shell -->
   <div class="studio-shell" id="studio-shell" hidden>
     <!-- Top Studio Chrome Bar -->
     <header class="studio-topbar">
       <div class="studio-top-left">
-        <a href="index.html" class="st-icon-btn" id="studio-live-back" title="Live Portfolio" aria-label="Open Live Portfolio">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
-        </a>
-        <span class="studio-brand text-chrome">STUDIO</span>
-        <div class="studio-portfolio-switch" id="studio-portfolio-switch" role="group" aria-label="Select Portfolio">
-          <button type="button" class="st-port-btn is-active" data-portfolio="dev" title="Edit Obsidian Dev Atelier">Dev</button>
-          <button type="button" class="st-port-btn" data-portfolio="art" title="Edit Daytime Art Atelier">Art</button>
+        <button type="button" class="st-icon-btn st-burger-btn" id="studio-burger-btn" title="Toggle Navigation Sidebar" aria-label="Toggle Navigation Sidebar" aria-expanded="true">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="15" y2="17"/></svg>
+        </button>
+
+        <div class="studio-brand-wrap">
+          <span class="studio-logo-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none">
+              <path d="M5 18L12 5L19 18H5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+              <circle cx="12" cy="14.2" r="1.8" fill="currentColor" />
+            </svg>
+          </span>
+          <span class="studio-brand">STUDIO</span>
+        </div>
+
+        <div class="studio-portfolio-switch" id="studio-portfolio-switch" role="group" aria-label="Select Portfolio Workspace">
+          <button type="button" class="st-port-btn is-active" data-portfolio="dev" title="Edit Obsidian Dev Atelier">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>Dev Atelier</span>
+          </button>
+          <button type="button" class="st-port-btn" data-portfolio="art" title="Edit Daytime Art Atelier">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="9.2" cy="10" r="1" fill="currentColor"/><circle cx="14.8" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="15" r="1" fill="currentColor"/></svg>
+            <span>Art Atelier</span>
+          </button>
         </div>
       </div>
 
-      <!-- 3-Mode Switcher: Render · Model · Details -->
+      <!-- 3-Mode Segmented Pill Switcher: Details · Model · Render -->
       <nav class="studio-mode-switch" role="tablist" aria-label="Workspace Modes">
-        <button type="button" class="studio-mode-btn is-active" data-mode="render" role="tab" aria-selected="true" title="Render — Live final 3D portfolio (clickable preview)">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-          <span>Render</span>
-        </button>
-        <button type="button" class="studio-mode-btn" data-mode="model" role="tab" aria-selected="false" title="Model — Low-poly 3D workbench (camera, drag objects & properties)">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-          <span>Model</span>
-        </button>
-        <button type="button" class="studio-mode-btn" data-mode="details" role="tab" aria-selected="false" title="Details — Minimal 2D organizer for assets, records, sections & borders">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <button type="button" class="studio-mode-btn is-active" data-mode="details" role="tab" aria-selected="true" title="Details — Organized cards, series, reviews & settings (Shortcut: 3)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
           <span>Details</span>
+        </button>
+        <button type="button" class="studio-mode-btn" data-mode="model" role="tab" aria-selected="false" title="Model — 3D object placement & camera workbench (Shortcut: 2)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>3D Model</span>
+        </button>
+        <button type="button" class="studio-mode-btn" data-mode="render" role="tab" aria-selected="false" title="Render — Live interactive 3D preview (Shortcut: 1)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Preview</span>
         </button>
       </nav>
 
-      <!-- Global Sync & Account Icon Controls -->
+      <!-- Global Sync & Account Controls -->
       <div class="studio-top-right">
         <span class="studio-sync-pill" id="studio-sync-status" title="Supabase Sync Status">
           <span class="sync-dot"></span>
           <span class="sync-label">Synced</span>
         </span>
-        <button type="button" class="st-icon-btn" id="studio-undo-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        <div class="st-btn-group">
+          <button type="button" class="st-icon-btn" id="studio-undo-btn" title="Undo (Ctrl+Z)" aria-label="Undo" disabled>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+          </button>
+          <button type="button" class="st-icon-btn" id="studio-redo-btn" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
+          </button>
+        </div>
+        <button type="button" class="st-pill-btn st-pill-btn--primary" id="studio-save-btn" title="Save & Publish to Supabase (Ctrl+S)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span>Save</span>
         </button>
-        <button type="button" class="st-icon-btn" id="studio-redo-btn" title="Redo (Ctrl+Y)" aria-label="Redo" disabled>
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/></svg>
-        </button>
-        <button type="button" class="st-icon-btn st-icon-btn--accent" id="studio-save-btn" title="Save to Supabase (Ctrl+S)" aria-label="Save">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-        </button>
-        <button type="button" class="st-icon-btn" id="studio-history-btn" title="Snapshots & Rollback" aria-label="History">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
-        </button>
-        <button type="button" class="st-icon-btn" id="studio-pass-btn" title="Change Supabase Password" aria-label="Change Password">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
-        </button>
-        <button type="button" class="st-icon-btn" id="studio-logout-btn" title="Sign Out" aria-label="Sign Out">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-        </button>
+        <a href="index.html" class="st-pill-btn" id="studio-live-back" target="_blank" rel="noopener noreferrer" title="Open Live Portfolio in New Tab">
+          <span>Live</span>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        </a>
+        <div class="st-btn-group">
+          <button type="button" class="st-icon-btn" id="studio-history-btn" title="Snapshots & Rollback" aria-label="History">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          </button>
+          <button type="button" class="st-icon-btn" id="studio-pass-btn" title="Change Studio Password" aria-label="Change Password">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+          </button>
+          <button type="button" class="st-icon-btn st-icon-btn--danger" id="studio-logout-btn" title="Sign Out" aria-label="Sign Out">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          </button>
+        </div>
       </div>
     </header>
 
     <!-- ================================================================
          MODE 1: RENDER MODE (Live Final 3D Preview — Clickable, Read-Only)
          ================================================================ -->
-    <section class="studio-view is-active" id="view-render" aria-label="Render Mode">
+    <section class="studio-view" id="view-render" aria-label="Render Mode">
       <iframe id="render-art-frame" class="render-art-frame" title="Live Art Atelier Preview" hidden></iframe>
       <div class="studio-stage-wrap">
         <div id="render-canvas-host" class="studio-canvas-host"></div>
@@ -155,11 +197,11 @@
     </section>
 
     <!-- ================================================================
-         MODE 2: MODEL MODE (Low-Poly 3D Workbench — Camera, Objects & Props)
+         MODE 2: MODEL MODE (Low-Poly 3D Workbench — Labeled Outliner + Accordion Inspector)
          ================================================================ -->
     <section class="studio-view" id="view-model" aria-label="Model Mode">
       <div class="model-workspace">
-        <!-- Left Object Outliner Icon Rail -->
+        <!-- Left Labeled Scene Objects Outliner (Collapsible via Burger) -->
         <aside class="model-outliner" id="model-outliner" aria-label="Scene Objects"></aside>
 
         <!-- Center Low-Poly 3D Viewport -->
@@ -167,34 +209,36 @@
           <div id="model-canvas-host" class="studio-canvas-host"></div>
           <iframe id="model-art-frame" class="model-art-frame" title="Art Atelier Model Workbench" hidden></iframe>
 
-          <!-- Floating Icon Camera Controls -->
+          <!-- Floating Pill Camera Controls -->
           <div class="model-cam-bar">
-            <button type="button" class="st-icon-btn" id="model-cam-set-overview" title="Save Current View as Overview Camera">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <button type="button" class="st-pill-btn" id="model-cam-set-overview" title="Save Current View as Overview Camera">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              <span>Set Overview</span>
             </button>
-            <button type="button" class="st-icon-btn" id="model-cam-set-room" title="Save Current View as Selected Object Focus Camera">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+            <button type="button" class="st-pill-btn" id="model-cam-set-room" title="Save Current View as Selected Object Focus Camera">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg>
+              <span>Set Focus</span>
             </button>
-            <button type="button" class="st-icon-btn" id="model-cam-reset" title="Reset Overview Camera">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+            <button type="button" class="st-icon-btn" id="model-cam-reset" title="Reset Overview Camera (0)">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
             </button>
-            <span class="model-cam-hint" title="Controls">Drag Object · Arrows Nudge · R Reset · Ctrl+Z/Y Undo/Redo · Orbit · Shift+Pan · Scroll Zoom</span>
+            <span class="model-cam-hint" title="Shortcuts">Drag · Arrows Nudge · R Reset · Ctrl+Z/Y</span>
           </div>
         </div>
 
-        <!-- Right Compact Object & Scene Inspector -->
+        <!-- Right Accordion Object & Scene Inspector -->
         <aside class="model-inspector" id="model-inspector" aria-label="Object Inspector"></aside>
       </div>
     </section>
 
     <!-- ================================================================
-         MODE 3: DETAILS MODE (Minimal, Icon-Driven 2D Organizer — Zero 3D)
+         MODE 3: DETAILS MODE (Color-Coded Pages · Labeled Sidebar · Cards & Accordions)
          ================================================================ -->
-    <section class="studio-view" id="view-details" aria-label="Details Mode">
+    <section class="studio-view is-active" id="view-details" aria-label="Details Mode">
       <div class="details-workspace">
-        <!-- Minimal Icon-Only Left Category Rail -->
-        <nav class="details-rail" id="details-rail" aria-label="Content Categories"></nav>
-        <!-- Clean Content Stage -->
+        <!-- Labeled Color-Coded Navigation Sidebar (Collapsible via Burger) -->
+        <nav class="details-rail" id="details-rail" aria-label="Portfolio Sections Navigation"></nav>
+        <!-- Color-Separated Content Stage -->
         <main class="details-stage" id="details-stage"></main>
       </div>
     </section>
@@ -216,6 +260,6 @@
   <!-- Minimal Toast Notification -->
   <div class="studio-toast" id="studio-toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="js/studio.js?v=43"></script>
+  <script type="module" src="js/studio.js?v=44"></script>
 </body>
 </html>

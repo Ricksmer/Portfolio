@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/edit", "destination": "/studio.html" },
+    { "source": "/edit/", "destination": "/studio.html" },
+    { "source": "/studio", "destination": "/studio.html" },
+    { "source": "/studio/", "destination": "/studio.html" }
+  ]
+}

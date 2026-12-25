@@ -1512,13 +1512,27 @@ export function initAtelierScene({
     alpha: true,
     powerPreference: 'high-performance'
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.2 : 1.35));
+  // Smart GPU-tier detection so integrated Windows laptop GPUs & software renderers start silky smooth!
+  let gpuRendererStr = '';
+  try {
+    const glCtx = renderer.getContext();
+    const dbg = glCtx?.getExtension('WEBGL_debug_renderer_info');
+    if (dbg) gpuRendererStr = String(glCtx.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+  } catch {}
+  const isSoftwareGpu = /swiftshader|llvmpipe|software|microsoft basic render/i.test(gpuRendererStr);
+  const isIntegratedLaptopGpu = !isTouchDevice && /intel\(r\)\s*(uhd|hd|iris)|radeon\(tm\)\s*graphics|vega\s*[3678]/i.test(gpuRendererStr);
+  const nativeDpr = window.devicePixelRatio || 1;
+  const maxDpr = isSoftwareGpu ? 0.75 : (isIntegratedLaptopGpu ? Math.min(nativeDpr, 1.0) : Math.min(nativeDpr, isTouchDevice ? 1.15 : 1.25));
+  let currentDpr = maxDpr;
+  let ecoPerfMode = isSoftwareGpu || isIntegratedLaptopGpu;
+
+  renderer.setPixelRatio(currentDpr);
   renderer.setSize(Math.max(hostEl.clientWidth, 1), Math.max(hostEl.clientHeight, 1));
   renderer.domElement.style.touchAction = 'none';
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = isModelMode ? 1.05 : 1.24;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.shadowMap.enabled = !isModelMode;
+  renderer.shadowMap.enabled = !isModelMode && !isSoftwareGpu;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
@@ -4428,10 +4442,44 @@ export function initAtelierScene({
   let veilAlpha = 0;
   let lastVeilRoomId = null;
 
+  // Real-time Adaptive FPS / Dynamic Resolution Scaler (keeps laptops at smooth 60fps!)
+  let drsFrames = 0;
+  let drsWindowStart = performance.now();
+  let drsGoodWindows = 0;
+
   const tick = () => {
     if (isPaused) { rafId = null; return; }
     rafId = requestAnimationFrame(tick);
     const t = clock.getElapsedTime();
+
+    if (!isModelMode) {
+      drsFrames++;
+      if (drsFrames >= 32) {
+        const nowMs = performance.now();
+        const elapsed = Math.max(1, nowMs - drsWindowStart);
+        const fps = (drsFrames * 1000) / elapsed;
+        drsFrames = 0;
+        drsWindowStart = nowMs;
+        if (fps < 42) {
+          drsGoodWindows = 0;
+          ecoPerfMode = true;
+          const nextDpr = Math.max(0.7, Number((currentDpr - 0.14).toFixed(2)));
+          if (nextDpr < currentDpr - 0.02) {
+            currentDpr = nextDpr;
+            renderer.setPixelRatio(currentDpr);
+          }
+        } else if (fps > 56 && currentDpr < maxDpr) {
+          drsGoodWindows++;
+          if (drsGoodWindows >= 3) {
+            drsGoodWindows = 0;
+            currentDpr = Math.min(maxDpr, Number((currentDpr + 0.08).toFixed(2)));
+            renderer.setPixelRatio(currentDpr);
+          }
+        } else {
+          drsGoodWindows = 0;
+        }
+      }
+    }
 
     if (isModelMode) {
       camera.lookAt(lookTarget);
@@ -4440,8 +4488,9 @@ export function initAtelierScene({
       return;
     }
 
-    if (t - lastScreenDraw >= (isTouchDevice ? 0.14 : 0.12)) { lastScreenDraw = t; liveScreen.render(t); }
-    const gaeoInterval = focusedRoomId === 'gaeo' ? 0.065 : (hoveredRoomId === 'gaeo' ? 0.08 : 0.16);
+    const screenInterval = focusedRoomId === 'projects' ? 0.12 : (ecoPerfMode ? 0.45 : (isTouchDevice ? 0.18 : 0.16));
+    if (t - lastScreenDraw >= screenInterval) { lastScreenDraw = t; liveScreen.render(t); }
+    const gaeoInterval = focusedRoomId === 'gaeo' ? 0.075 : (hoveredRoomId === 'gaeo' ? 0.10 : (ecoPerfMode ? 0.40 : 0.20));
     if (t - lastGaeoDraw >= gaeoInterval) {
       lastGaeoDraw = t;
       gaeoFace.render(t, gaeoMood, pointerNorm.x, pointerNorm.y, focusedRoomId === 'gaeo');
@@ -4583,7 +4632,7 @@ export function initAtelierScene({
     if (shadowDirty) renderer.shadowMap.needsUpdate = true;
 
     const isPenDarkFocus = focusedRoomId === 'creative' && penAnim.proj > 0.05;
-    const isHoverIsolating = Boolean(hoveredRoomId && !focusedRoomId);
+    const isHoverIsolating = !ecoPerfMode && Boolean(hoveredRoomId && !focusedRoomId);
     if (isPenDarkFocus) lastVeilRoomId = 'creative';
     else if (isHoverIsolating) lastVeilRoomId = hoveredRoomId;
     const targetVeil = isPenDarkFocus ? 0.74 * penAnim.proj : (isHoverIsolating ? 0.62 : 0.0);

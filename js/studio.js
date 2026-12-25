@@ -13,7 +13,7 @@ import {
   changeAdminPassword,
   createDefaultSceneLayout
 } from './modules/supabase-client.js?v=30';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=55';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=59';
 import { initChromaPanels } from './modules/chroma-panels.js?v=35';
 
 // ============================================================================
@@ -81,27 +81,63 @@ const ROOM_TO_DETAILS_TAB = {
 };
 
 const DETAILS_TABS = [
-  { id: 'assets', label: 'Files & Assets', icon: ICO.folder },
-  { id: 'projects', label: 'Projects', icon: ICO.laptop },
-  { id: 'achievements', label: 'Honors & Awards', icon: ICO.award },
-  { id: 'certifications', label: 'Certifications', icon: ICO.cert },
-  { id: 'experience', label: 'Experience', icon: ICO.clipboard },
-  { id: 'reviews', label: 'Peer Reviews (Moderation)', icon: ICO.sticky },
-  { id: 'stack', label: 'Tech Stack', icon: ICO.layers },
-  { id: 'identity', label: 'Identity & Contact', icon: ICO.user },
-  { id: 'workspace', label: 'Workspace, Sections & Borders', icon: ICO.sliders }
+  { id: 'projects', label: 'Projects', short: 'Software & Apps', group: 'Portfolio Pages', color: '#6366f1', icon: ICO.laptop },
+  { id: 'experience', label: 'Experience', short: 'Roles & Leadership', group: 'Portfolio Pages', color: '#10b981', icon: ICO.clipboard },
+  { id: 'achievements', label: 'Honors & Awards', short: 'Distinctions & Wins', group: 'Portfolio Pages', color: '#f59e0b', icon: ICO.award },
+  { id: 'certifications', label: 'Certifications', short: 'Verified Credentials', group: 'Portfolio Pages', color: '#06b6d4', icon: ICO.cert },
+  { id: 'stack', label: 'Tech Stack', short: 'Languages & Tools', group: 'Portfolio Pages', color: '#8b5cf6', icon: ICO.layers },
+  { id: 'reviews', label: 'Peer Reviews', short: 'Approve & Display', group: 'Community', color: '#eab308', icon: ICO.sticky },
+  { id: 'assets', label: 'Files & Assets', short: 'Uploads & Media', group: 'Library & Studio', color: '#0ea5e9', icon: ICO.folder },
+  { id: 'identity', label: 'Identity & Contact', short: 'Bio, Portrait & Links', group: 'Library & Studio', color: '#ec4899', icon: ICO.user },
+  { id: 'workspace', label: 'Theme & Desk', short: 'Colors, Borders & Layout', group: 'Library & Studio', color: '#64748b', icon: ICO.sliders }
 ];
 
 const ART_DETAILS_TABS = [
-  { id: 'assets', label: 'Files & Assets', icon: ICO.folder },
-  { id: 'art-pubmats', label: 'Pubmats & Campaigns', icon: ICO.clipboard },
-  { id: 'art-editorial', label: 'Editorial & Prints', icon: ICO.image },
-  { id: 'art-branding', label: 'Brand Systems', icon: ICO.palette },
-  { id: 'art-motion', label: 'Motion & Reels', icon: ICO.film },
-  { id: 'art-artifacts', label: 'Visual Artifacts', icon: ICO.layers },
-  { id: 'art-reviews', label: 'Creative Peer Reviews', icon: ICO.sticky },
-  { id: 'identity', label: 'Identity, Portrait & Contact', icon: ICO.user }
+  { id: 'art-pubmats', label: 'Pubmats & Campaigns', short: 'Corkboard Series', group: 'Creative Pages', color: '#2563eb', icon: ICO.clipboard },
+  { id: 'art-editorial', label: 'Editorial & Prints', short: 'Flippable Easel', group: 'Creative Pages', color: '#e05a33', icon: ICO.image },
+  { id: 'art-artifacts', label: 'Visual Artifacts', short: 'Ring-Bound Cards', group: 'Creative Pages', color: '#e11d48', icon: ICO.layers },
+  { id: 'art-branding', label: 'Brand Systems', short: 'Logos, Fonts & Swatches', group: 'Creative Pages', color: '#10b981', icon: ICO.palette },
+  { id: 'art-motion', label: 'Motion & Reels', short: 'Kinetic Direction', group: 'Creative Pages', color: '#8b5cf6', icon: ICO.film },
+  { id: 'art-reviews', label: 'Creative Reviews', short: 'Approve & Display', group: 'Community', color: '#f59e0b', icon: ICO.sticky },
+  { id: 'assets', label: 'Files & Assets', short: 'Uploads & Media', group: 'Library & Studio', color: '#0ea5e9', icon: ICO.folder },
+  { id: 'identity', label: 'Identity & Portrait', short: 'Profile, Bio & Contact', group: 'Library & Studio', color: '#d97706', icon: ICO.user }
 ];
+
+const TECH_ICON_SLUGS = {
+  java: 'openjdk', javascript: 'javascript', js: 'javascript', typescript: 'typescript', ts: 'typescript',
+  python: 'python', php: 'php', kotlin: 'kotlin', c: 'c', 'c++': 'cplusplus', 'c#': 'csharp',
+  html: 'html5', html5: 'html5', css: 'css3', css3: 'css3', react: 'react', 'next.js': 'nextdotjs',
+  nextjs: 'nextdotjs', 'node.js': 'nodedotjs', nodejs: 'nodedotjs', express: 'express',
+  postgres: 'postgresql', postgresql: 'postgresql', mysql: 'mysql', mongodb: 'mongodb',
+  supabase: 'supabase', firebase: 'firebase', aws: 'amazonaws', gcp: 'googlecloud',
+  vercel: 'vercel', docker: 'docker', git: 'git', github: 'github', figma: 'figma',
+  tailwind: 'tailwindcss', tailwindcss: 'tailwindcss', flutter: 'flutter', dart: 'dart',
+  'three.js': 'threedotjs', threejs: 'threedotjs', vite: 'vite', unity: 'unity',
+  aseprite: 'aseprite', blender: 'blender', photoshop: 'adobephotoshop', illustrator: 'adobeillustrator',
+  'after effects': 'adobeaftereffects', canva: 'canva', linux: 'linux'
+};
+
+function getTechLogoUrl(name = '') {
+  const key = String(name).trim().toLowerCase();
+  const slug = TECH_ICON_SLUGS[key] || TECH_ICON_SLUGS[key.replace(/\s+/g, '')];
+  return slug ? `https://cdn.simpleicons.org/${slug}/cbd5e1` : '';
+}
+
+function stAcc(title, pill, bodyHtml, { open = true, accent = '' } = {}) {
+  const styleAttr = accent ? ` style="--acc-accent:${accent};"` : '';
+  return `
+    <details class="st-acc" ${open ? 'open' : ''}${styleAttr}>
+      <summary class="st-acc-head">
+        <span class="st-acc-title">${title}</span>
+        <span class="st-acc-right">
+          ${pill ? `<span class="st-acc-pill">${pill}</span>` : ''}
+          <svg class="st-acc-chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </span>
+      </summary>
+      <div class="st-acc-body">${bodyHtml}</div>
+    </details>
+  `;
+}
 
 const ART_MODEL_ROOMS = [
   { id: 'pubmats', label: 'Pubmats & Campaigns', icon: ICO.clipboard, tab: 'art-pubmats', accent: '#2563eb', pos: [0.56, 1.66, -1.755], rotY: 0, scale: 1 },
@@ -455,13 +491,36 @@ async function mountStudioShell() {
   workspaceStore.connectRealtime();
   applyWorkspaceTheme(workspaceStore.sceneLayout, workspaceStore.content);
 
-  let activeMode = 'render';
-  let activeDetailsTab = 'assets';
+  const urlParams = new URLSearchParams(window.location.search);
+  const initialModeParam = urlParams.get('mode');
+  const initialTabParam = urlParams.get('tab');
+  let activeMode = ['details', 'model', 'render'].includes(initialModeParam) ? initialModeParam : 'details';
+  let activeDetailsTab = initialTabParam || (urlParams.get('portfolio') === 'art' ? 'art-pubmats' : 'projects');
   let activeAssetFilter = 'all';
   let activeReviewFilter = 'pending';
   let adminPeerReviews = [];
   let selectedModelRoom = 'projects';
   let autoSaveTimer = null;
+
+  // Collapsible Navigation Sidebar + Mobile Burger Drawer
+  const burgerBtn = document.getElementById('studio-burger-btn');
+  const navBackdrop = document.getElementById('studio-nav-backdrop');
+  const isCompactViewport = () => window.innerWidth <= 1040;
+  const closeNavDrawer = () => {
+    document.body.classList.remove('st-nav-drawer-open');
+    burgerBtn?.setAttribute('aria-expanded', String(!document.body.classList.contains('st-nav-collapsed')));
+  };
+  burgerBtn?.addEventListener('click', () => {
+    if (isCompactViewport()) {
+      const open = document.body.classList.toggle('st-nav-drawer-open');
+      burgerBtn.setAttribute('aria-expanded', String(open));
+    } else {
+      const collapsed = document.body.classList.toggle('st-nav-collapsed');
+      burgerBtn.setAttribute('aria-expanded', String(!collapsed));
+      setTimeout(() => { modelScene?.resize?.(); renderScene?.resize?.(); }, 220);
+    }
+  });
+  navBackdrop?.addEventListener('click', closeNavDrawer);
 
   const refreshAdminPeerReviews = async () => {
     try {
@@ -719,26 +778,49 @@ async function mountStudioShell() {
     if (!outliner) return;
     if (activePortfolio === 'art') {
       const artLayout = ensureArtLayoutBucket(workspaceStore.sceneLayout);
-      outliner.innerHTML = ART_MODEL_ROOMS.map((r) => {
-        const obj = artLayout.objects?.[r.id] || r;
-        const label = obj.label || r.label;
-        return `
-          <button type="button" class="st-icon-btn ${selectedArtRoom === r.id ? 'is-active' : ''}" data-select-room="${r.id}" title="${esc(label)}" aria-label="${esc(label)}">
-            ${r.icon || ICO.layers}
-          </button>
-        `;
-      }).join('');
+      outliner.innerHTML = `
+        <div class="st-nav-header">
+          <span class="st-nav-kicker">3D SCENE OBJECTS</span>
+          <span class="st-nav-ws-pill is-art">Art</span>
+        </div>
+        <div class="st-outliner-list">
+          ${ART_MODEL_ROOMS.map((r) => {
+            const obj = artLayout.objects?.[r.id] || r;
+            const label = obj.label || r.label;
+            const accent = obj.accent || r.accent || '#e05a33';
+            return `
+              <button type="button" class="st-outliner-btn ${selectedArtRoom === r.id ? 'is-active' : ''}" data-select-room="${r.id}" style="--nav-c:${esc(accent)};" title="${esc(label)}">
+                <span class="st-nav-ico">${r.icon || ICO.layers}</span>
+                <span class="st-outliner-name">${esc(label)}</span>
+                <span class="st-outliner-dot"></span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
       return;
     }
-    outliner.innerHTML = ATELIER_ROOMS.map((r) => {
-      const obj = workspaceStore.sceneLayout.objects?.[r.id] || {};
-      const label = obj.label || r.label;
-      return `
-        <button type="button" class="st-icon-btn ${selectedModelRoom === r.id ? 'is-active' : ''}" data-select-room="${r.id}" title="${esc(label)}" aria-label="${esc(label)}">
-          ${ROOM_ICONS[r.id] || ICO.layers}
-        </button>
-      `;
-    }).join('');
+    outliner.innerHTML = `
+      <div class="st-nav-header">
+        <span class="st-nav-kicker">3D SCENE OBJECTS</span>
+        <span class="st-nav-ws-pill is-dev">Dev</span>
+      </div>
+      <div class="st-outliner-list">
+        ${ATELIER_ROOMS.map((r) => {
+          const obj = workspaceStore.sceneLayout.objects?.[r.id] || {};
+          const label = obj.label || r.label;
+          const accent = obj.accent || r.accent || '#6366f1';
+          const hidden = obj.visible === false;
+          return `
+            <button type="button" class="st-outliner-btn ${selectedModelRoom === r.id ? 'is-active' : ''} ${hidden ? 'is-muted' : ''}" data-select-room="${r.id}" style="--nav-c:${esc(accent)};" title="${esc(label)}">
+              <span class="st-nav-ico">${ROOM_ICONS[r.id] || ICO.layers}</span>
+              <span class="st-outliner-name">${esc(label)}</span>
+              <span class="st-outliner-dot"></span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    `;
   }
 
   function renderModelInspector() {
@@ -752,12 +834,15 @@ async function mountStudioShell() {
       const obj = artLayout.objects?.[rid];
       const cam = artLayout.camera || { fov: 38 };
       if (!rid || !obj) {
-        insp.innerHTML = `<div class="insp-head"><span class="insp-title">Art Atelier</span></div><p style="font-size:0.8rem;color:var(--ink-secondary);">Click any low-poly object in the Art Studio or left rail to move, scale, or customize it.</p>`;
+        insp.innerHTML = `<div class="insp-head"><span class="insp-title">Art Atelier</span></div><p class="insp-empty-copy">Click any 3D object in the Art Studio or left outliner to move, scale, or customize it.</p>`;
         return;
       }
       insp.innerHTML = `
         <div class="insp-head">
-          <span class="insp-title">${esc(obj.label || room?.label || rid)}</span>
+          <div class="insp-head-meta">
+            <span class="insp-kicker">ART OBJECT</span>
+            <span class="insp-title">${esc(obj.label || room?.label || rid)}</span>
+          </div>
           <div style="display:flex;gap:6px;">
             <button type="button" class="st-icon-btn" id="art-insp-jump-details" title="Edit Art Records in Details Mode">
               ${ICO.edit}
@@ -767,8 +852,7 @@ async function mountStudioShell() {
             </button>
           </div>
         </div>
-        <div class="insp-group">
-          <div class="insp-label">Art Position (X · Y · Z)</div>
+        ${stAcc('Position & Transform', 'XYZ', `
           <div class="insp-grid-3">
             <div class="st-field"><label>X</label><input class="st-input" type="number" step="0.04" data-art-pos="0" value="${Number(obj.pos?.[0] ?? 0).toFixed(2)}" /></div>
             <div class="st-field"><label>Y</label><input class="st-input" type="number" step="0.04" data-art-pos="1" value="${Number(obj.pos?.[1] ?? 0).toFixed(2)}" /></div>
@@ -778,16 +862,14 @@ async function mountStudioShell() {
             <div class="st-field"><label>Rot Y (rad)</label><input class="st-input" type="number" step="0.04" data-art-num="rotY" value="${Number(obj.rotY ?? 0).toFixed(2)}" /></div>
             <div class="st-field"><label>Scale</label><input class="st-input" type="number" step="0.05" min="0.4" max="2.2" data-art-num="scale" value="${Number(obj.scale ?? 1).toFixed(2)}" /></div>
           </div>
-        </div>
-        <div class="insp-group">
-          <div class="insp-label">Art Object Identity</div>
+        `, { open: true, accent: obj.accent || room?.accent || '#e05a33' })}
+        ${stAcc('Object Identity', 'Label', `
           <div class="st-field"><label>Hover Label</label><input class="st-input" type="text" id="art-insp-label" value="${esc(obj.label || '')}" /></div>
-          <div class="st-field"><label>Accent</label><input class="st-color" type="color" id="art-insp-accent" value="${esc(obj.accent || room?.accent || '#2563eb')}" /></div>
-        </div>
-        <div class="insp-group">
-          <div class="insp-label">Art Camera</div>
-          <div class="st-field"><label>FOV</label><input class="st-input" type="number" min="24" max="65" step="1" id="art-insp-fov" value="${Number(cam.fov || 38)}" /></div>
-        </div>
+          <div class="st-field"><label>Accent Color</label><input class="st-color" type="color" id="art-insp-accent" value="${esc(obj.accent || room?.accent || '#2563eb')}" /></div>
+        `, { open: true, accent: '#2563eb' })}
+        ${stAcc('Studio Camera', `${Number(cam.fov || 38)}°`, `
+          <div class="st-field"><label>Field of View (FOV)</label><input class="st-input" type="number" min="24" max="65" step="1" id="art-insp-fov" value="${Number(cam.fov || 38)}" /></div>
+        `, { open: false, accent: '#8b5cf6' })}
       `;
 
       const pushArtUpdate = () => {
@@ -861,7 +943,10 @@ async function mountStudioShell() {
 
     insp.innerHTML = `
       <div class="insp-head">
-        <span class="insp-title">${esc(obj.label || room?.label || rid)}</span>
+        <div class="insp-head-meta">
+          <span class="insp-kicker">DEV OBJECT</span>
+          <span class="insp-title">${esc(obj.label || room?.label || rid)}</span>
+        </div>
         <div style="display:flex;gap:6px;">
           <button type="button" class="st-icon-btn" id="insp-toggle-vis" title="${obj.visible === false ? 'Show' : 'Hide'}">
             ${obj.visible === false ? ICO.eyeOff : ICO.eye}
@@ -875,8 +960,7 @@ async function mountStudioShell() {
         </div>
       </div>
 
-      <div class="insp-group">
-        <div class="insp-label">Position (X · Y · Z)</div>
+      ${stAcc('Position & Transform', 'XYZ', `
         <div class="insp-grid-3">
           <div class="st-field"><label>X</label><input class="st-input" type="number" step="0.05" data-obj-prop="x" value="${Number(obj.x ?? 0).toFixed(2)}" /></div>
           <div class="st-field"><label>Y</label><input class="st-input" type="number" step="0.05" data-obj-prop="y" value="${Number(obj.y ?? 0).toFixed(2)}" /></div>
@@ -886,18 +970,16 @@ async function mountStudioShell() {
           <div class="st-field"><label>Rot Y (rad)</label><input class="st-input" type="number" step="0.05" data-obj-prop="rotY" value="${Number(obj.rotY ?? 0).toFixed(2)}" /></div>
           <div class="st-field"><label>Scale</label><input class="st-input" type="number" step="0.05" min="0.35" max="2.5" data-obj-prop="scale" value="${Number(obj.scale ?? 1).toFixed(2)}" /></div>
         </div>
-      </div>
+      `, { open: true, accent: secMeta.accent || obj.accent || '#6366f1' })}
 
-      <div class="insp-group">
-        <div class="insp-label">Object &amp; Section Identity</div>
+      ${stAcc('Object & Section Identity', 'Label', `
         <div class="st-field"><label>Desk Label</label><input class="st-input" type="text" data-obj-str="label" value="${esc(obj.label || '')}" /></div>
         <div class="st-field"><label>Section Title</label><input class="st-input" type="text" data-sec-str="title" value="${esc(secMeta.title || '')}" /></div>
         <div class="st-field"><label>Kicker</label><input class="st-input" type="text" data-sec-str="kicker" value="${esc(secMeta.kicker || '')}" /></div>
-        <div class="st-field"><label>Accent</label><input class="st-color" type="color" data-accent-color="1" value="${esc(secMeta.accent || obj.accent || '#818cf8')}" /></div>
-      </div>
+        <div class="st-field"><label>Accent Color</label><input class="st-color" type="color" data-accent-color="1" value="${esc(secMeta.accent || obj.accent || '#818cf8')}" /></div>
+      `, { open: true, accent: '#06b6d4' })}
 
-      <div class="insp-group">
-        <div class="insp-label">Camera &amp; Borders</div>
+      ${stAcc('Camera & Borders', `${Number(ovCam.fov || 36)}°`, `
         <div class="insp-grid-2">
           <div class="st-field"><label>FOV</label><input class="st-input" type="number" min="22" max="65" step="1" id="insp-fov" value="${Number(ovCam.fov || 36)}" /></div>
           <div class="st-field"><label>Border px</label><input class="st-input" type="number" min="0" max="4" step="1" id="insp-bw" value="${Number(theme.borderWidth ?? 1)}" /></div>
@@ -906,7 +988,7 @@ async function mountStudioShell() {
           <div class="st-field"><label>Radius px</label><input class="st-input" type="number" min="0" max="20" step="1" id="insp-br" value="${Number(theme.borderRadius ?? 0)}" /></div>
           <div class="st-field"><label>Desk Tone</label><input class="st-color" type="color" id="insp-desk-tone" value="${esc(theme.deskTone || '#0a0b10')}" /></div>
         </div>
-      </div>
+      `, { open: false, accent: '#8b5cf6' })}
     `;
 
     insp.querySelector('#insp-toggle-vis')?.addEventListener('click', () => {
@@ -1181,22 +1263,91 @@ async function mountStudioShell() {
     return 'https://cabatingan-creative.vercel.app/?portal=door';
   }
 
+  function getActiveTabMeta() {
+    const tabs = activePortfolio === 'art' ? ART_DETAILS_TABS : DETAILS_TABS;
+    return tabs.find((t) => t.id === activeDetailsTab) || tabs[0];
+  }
+
+  function getTabCount(tabId) {
+    const c = workspaceStore.content || {};
+    const cs = c.creativeStudio || {};
+    switch (tabId) {
+      case 'projects': return (c.projects || []).length;
+      case 'experience': return (c.experience || []).length;
+      case 'achievements': return (c.achievements || []).length;
+      case 'certifications': return (c.certifications || []).length;
+      case 'stack': return (c.techStack || []).length;
+      case 'assets': return (c.assets || []).length;
+      case 'reviews': return adminPeerReviews.filter((r) => (r.portfolio || 'dev') === 'dev').length;
+      case 'art-reviews': return adminPeerReviews.filter((r) => r.portfolio === 'art').length;
+      case 'art-pubmats': return (cs.pubmats || []).length;
+      case 'art-editorial': return (cs.editorial || []).length;
+      case 'art-artifacts': return (cs.artifacts || []).length;
+      case 'art-branding': return (cs.branding || []).length;
+      case 'art-motion': return (cs.motion || []).length;
+      default: return null;
+    }
+  }
+
   function renderDetailsRail() {
     const rail = document.getElementById('details-rail');
     if (!rail) return;
     const tabs = activePortfolio === 'art' ? ART_DETAILS_TABS : DETAILS_TABS;
-    if (!tabs.some((t) => t.id === activeDetailsTab)) activeDetailsTab = tabs[1]?.id || tabs[0].id;
+    if (!tabs.some((t) => t.id === activeDetailsTab)) activeDetailsTab = tabs[0].id;
     const devPending = adminPeerReviews.filter((r) => (r.portfolio || 'dev') === 'dev' && r.status === 'pending').length;
     const artPending = adminPeerReviews.filter((r) => r.portfolio === 'art' && r.status === 'pending').length;
-    rail.innerHTML = tabs.map((t) => {
-      const badge = t.id === 'reviews' ? devPending : (t.id === 'art-reviews' ? artPending : 0);
-      return `
-        <button type="button" class="rail-btn ${activeDetailsTab === t.id ? 'is-active' : ''}" data-dt-tab="${t.id}" title="${esc(t.label)}" aria-label="${esc(t.label)}">
-          ${t.icon}
-          ${badge > 0 ? `<span class="rail-badge">${badge}</span>` : ''}
-        </button>
-      `;
-    }).join('');
+
+    // Group tabs by labeled section category
+    const groups = [];
+    tabs.forEach((t) => {
+      let g = groups.find((x) => x.name === t.group);
+      if (!g) { g = { name: t.group || 'Sections', items: [] }; groups.push(g); }
+      g.items.push(t);
+    });
+
+    const activeMeta = getActiveTabMeta();
+    const viewDetails = document.getElementById('view-details');
+    if (viewDetails && activeMeta?.color) {
+      viewDetails.style.setProperty('--sec-color', activeMeta.color);
+    }
+
+    rail.innerHTML = `
+      <div class="st-nav-header">
+        <span class="st-nav-kicker">NAVIGATION</span>
+        <span class="st-nav-ws-pill ${activePortfolio === 'art' ? 'is-art' : 'is-dev'}">
+          ${activePortfolio === 'art' ? 'Art Atelier' : 'Dev Atelier'}
+        </span>
+      </div>
+      <div class="st-nav-groups">
+        ${groups.map((g) => `
+          <div class="st-nav-group">
+            <div class="st-nav-group-label">${esc(g.name)}</div>
+            <div class="st-nav-list">
+              ${g.items.map((t) => {
+                const pending = t.id === 'reviews' ? devPending : (t.id === 'art-reviews' ? artPending : 0);
+                const cnt = getTabCount(t.id);
+                return `
+                  <button type="button" class="rail-btn ${activeDetailsTab === t.id ? 'is-active' : ''}" data-dt-tab="${t.id}" style="--nav-c:${esc(t.color || '#6366f1')};" title="${esc(t.label)} — ${esc(t.short || '')}">
+                    <span class="st-nav-ico">${t.icon}</span>
+                    <span class="st-nav-copy">
+                      <span class="st-nav-label">${esc(t.label)}</span>
+                      ${t.short ? `<span class="st-nav-sub">${esc(t.short)}</span>` : ''}
+                    </span>
+                    ${pending > 0
+                      ? `<span class="rail-badge is-alert" title="${pending} pending review(s)">${pending}</span>`
+                      : (cnt !== null ? `<span class="st-nav-count">${cnt}</span>` : '')}
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="st-nav-foot">
+        <span class="st-nav-foot-dot"></span>
+        <span>Shortcuts: Ctrl+S · Ctrl+Z/Y</span>
+      </div>
+    `;
   }
 
   const selectedByTab = {
@@ -1220,16 +1371,22 @@ async function mountStudioShell() {
 
   function renderSideItemRow({ id, selected, visible = true, thumb = '', name, kicker }) {
     const isVis = visible !== false;
+    const initials = String(name || 'U').trim().slice(0, 2).toUpperCase();
     return `
-      <div class="dt-side-row ${isVis ? '' : 'is-hidden'}">
+      <div class="dt-side-row ${isVis ? '' : 'is-hidden'}" data-vis-state="${isVis ? 'shown' : 'hidden'}" data-search-text="${esc(`${name || ''} ${kicker || ''}`.toLowerCase())}">
         <label class="dt-vis-wrap" title="${isVis ? 'Displayed on portfolio (click to hide)' : 'Hidden from portfolio (click to display)'}">
           <input type="checkbox" class="dt-vis-chk" data-toggle-vis="${esc(id)}" ${isVis ? 'checked' : ''} aria-label="Display ${esc(name)}" />
         </label>
         <button type="button" class="dt-side-item ${selected ? 'is-selected' : ''}" data-pick-item="${esc(id)}">
-          ${thumb ? `<img class="dt-side-thumb" src="${esc(thumb)}" alt="" />` : ''}
+          ${thumb
+            ? `<img class="dt-side-thumb" src="${esc(thumb)}" alt="" />`
+            : `<span class="dt-side-monogram" aria-hidden="true">${esc(initials)}</span>`}
           <div class="dt-side-meta">
-            <span class="dt-side-name">${esc(name || 'Untitled')}${isVis ? '' : '<span class="dt-hidden-tag">Hidden</span>'}</span>
-            <span class="dt-side-kicker">${esc(kicker || '')}</span>
+            <span class="dt-side-name">${esc(name || 'Untitled')}</span>
+            <span class="dt-side-pills">
+              ${kicker ? `<span class="dt-side-kicker">${esc(kicker)}</span>` : ''}
+              <span class="dt-mini-pill ${isVis ? 'is-shown' : 'is-hidden'}">${isVis ? 'Shown' : 'Hidden'}</span>
+            </span>
           </div>
         </button>
       </div>
@@ -1241,6 +1398,7 @@ async function mountStudioShell() {
     return `
       <label class="st-vis-pill ${isVis ? '' : 'is-off'}" title="Toggle whether this item is displayed on the live portfolio">
         <input type="checkbox" data-item-vis-head="1" ${isVis ? 'checked' : ''} />
+        <span class="st-vis-dot"></span>
         <span>${isVis ? 'Displayed' : 'Hidden'}</span>
       </label>
     `;
@@ -1252,27 +1410,109 @@ async function mountStudioShell() {
     return shown === arr.length ? `${arr.length}` : `${shown}/${arr.length}`;
   }
 
-  function renderSideShell({ icon, title, count, actionHtml = '', subHtml = '', itemsHtml, detailHtml }) {
+  function renderSideShell({ icon, title, count, actionHtml = '', subHtml = '', itemsHtml, detailHtml, enableSearch = true }) {
+    const meta = getActiveTabMeta();
+    const secColor = meta?.color || '#6366f1';
+    const hasVisRows = itemsHtml && itemsHtml.includes('data-vis-state=');
     return `
-      <div class="dt-split">
+      <div class="dt-split" style="--sec-color:${esc(secColor)};">
         <aside class="dt-side">
           <div class="dt-side-head">
-            <div class="dt-side-title">${icon}<span>${title}</span>${count !== undefined ? `<span class="dt-side-count">${count}</span>` : ''}</div>
+            <div class="dt-side-title">
+              <span class="dt-side-ico">${icon}</span>
+              <span class="dt-side-title-text">${title}</span>
+              ${count !== undefined ? `<span class="dt-side-count">${count}</span>` : ''}
+            </div>
             ${actionHtml}
           </div>
+          ${enableSearch ? `
+            <div class="dt-side-tools">
+              <div class="dt-search-wrap">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" class="dt-search-input" data-side-search="1" placeholder="Search ${esc(String(title || 'items').toLowerCase())}…" />
+              </div>
+              ${hasVisRows ? `
+                <div class="dt-vis-filter-pills" role="group" aria-label="Filter visibility">
+                  <button type="button" class="dt-chip is-active" data-side-vis="all">All</button>
+                  <button type="button" class="dt-chip" data-side-vis="shown">Shown</button>
+                  <button type="button" class="dt-chip" data-side-vis="hidden">Hidden</button>
+                </div>
+              ` : ''}
+            </div>
+          ` : ''}
           ${subHtml ? `<div class="dt-side-sub">${subHtml}</div>` : ''}
           <div class="dt-side-list">${itemsHtml}</div>
         </aside>
         <div class="dt-detail">
+          <div class="dt-page-banner">
+            <div class="dt-banner-left">
+              <span class="dt-banner-ico">${icon}</span>
+              <div>
+                <div class="dt-banner-kicker">${esc(activePortfolio === 'art' ? 'ART ATELIER' : 'DEV ATELIER')} · ${esc(meta?.group || 'SECTION')}</div>
+                <div class="dt-banner-sub">${esc(meta?.short || title)}</div>
+              </div>
+            </div>
+            <div class="dt-banner-right">
+              ${count !== undefined ? `<span class="dt-banner-pill">${count} items</span>` : ''}
+              <button type="button" class="dt-chip dt-acc-toggle-all" data-acc-toggle-all="1" title="Collapse or expand all cards">Collapse All</button>
+            </div>
+          </div>
           <div class="dt-detail-inner">${detailHtml}</div>
         </div>
       </div>
     `;
   }
 
+  function wireSideShellExtras(stage) {
+    if (!stage) return;
+    const searchInp = stage.querySelector('[data-side-search]');
+    const visBtns = stage.querySelectorAll('[data-side-vis]');
+    let visFilter = 'all';
+    const applyFilter = () => {
+      const q = (searchInp?.value || '').trim().toLowerCase();
+      stage.querySelectorAll('.dt-side-list > *').forEach((row) => {
+        const txt = (row.dataset.searchText || row.textContent || '').toLowerCase();
+        const vs = row.dataset.visState || 'shown';
+        const matchText = !q || txt.includes(q);
+        const matchVis = visFilter === 'all' || vs === visFilter;
+        row.style.display = (matchText && matchVis) ? '' : 'none';
+      });
+    };
+    searchInp?.addEventListener('input', applyFilter);
+    visBtns.forEach((b) => {
+      b.addEventListener('click', () => {
+        visFilter = b.dataset.sideVis || 'all';
+        visBtns.forEach((x) => x.classList.toggle('is-active', x === b));
+        applyFilter();
+      });
+    });
+
+    const toggleAllBtn = stage.querySelector('[data-acc-toggle-all]');
+    const accs = stage.querySelectorAll('details.st-acc');
+    if (toggleAllBtn) {
+      if (!accs.length) {
+        toggleAllBtn.style.display = 'none';
+      } else {
+        toggleAllBtn.addEventListener('click', () => {
+          const anyOpen = Array.from(accs).some((d) => d.open);
+          accs.forEach((d) => { d.open = !anyOpen; });
+          toggleAllBtn.textContent = anyOpen ? 'Expand All' : 'Collapse All';
+        });
+      }
+    }
+    stage.querySelectorAll('.dt-work-actions button').forEach((b) => {
+      b.addEventListener('click', (e) => e.stopPropagation());
+    });
+  }
+
   function renderDetailsStage() {
     const stage = document.getElementById('details-stage');
     if (!stage) return;
+    renderDetailsStageBody(stage);
+    wireSideShellExtras(stage);
+  }
+
+  function renderDetailsStageBody(stage) {
     const c = workspaceStore.content;
     const l = workspaceStore.sceneLayout;
 
@@ -1323,7 +1563,7 @@ async function mountStudioShell() {
           });
         }).join(''),
         detailHtml: item ? `
-          <div class="dt-head">
+          <div class="dt-head dt-head-card">
             <div class="dt-head-title" id="dt-active-heading">${esc(item.title || 'Untitled')}</div>
             <div class="dt-head-actions">
               ${cfg.supportsSeries ? `
@@ -1337,56 +1577,64 @@ async function mountStudioShell() {
               <button type="button" class="st-icon-btn st-icon-btn--danger" data-art-del="1" title="Delete">${ICO.trash}</button>
             </div>
           </div>
-          <div class="dt-cover-row">
-            ${item.coverImage ? `<img class="dt-mini-thumb" src="${esc(item.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
-            <input class="st-input" data-af="coverImage" value="${esc(item.coverImage || '')}" placeholder="${cfg.isBrand ? 'Brand Logo Image URL (Top Strip)' : 'Cover / Artwork Image URL'}" />
-            <button type="button" class="st-icon-btn" data-pick-art-cover="1" title="Pick or Upload Image">${ICO.image}</button>
-          </div>
-          <div class="dt-grid-3">
-            <div class="st-field"><label>Title</label><input class="st-input" data-af="title" value="${esc(item.title || '')}" /></div>
-            <div class="st-field"><label>${cfg.key === 'pubmats' ? 'Corkboard Subtitle' : 'Series Code'}</label><input class="st-input" data-af="${cfg.key === 'pubmats' ? 'subtitle' : 'seriesCode'}" value="${esc(cfg.key === 'pubmats' ? (item.subtitle || '') : (item.seriesCode || ''))}" placeholder="${cfg.key === 'pubmats' ? 'e.g. 2026 Social Campaigns' : 'e.g. SERIES 01'}" /></div>
-            <div class="st-field"><label>Year</label><input class="st-input" data-af="year" value="${esc(item.year || '2026')}" /></div>
-          </div>
-          <div class="dt-grid-3">
-            <div class="st-field"><label>Client / Context</label><input class="st-input" data-af="client" value="${esc(item.client || '')}" /></div>
-            <div class="st-field"><label>Kicker</label><input class="st-input" data-af="kicker" value="${esc(item.kicker || '')}" /></div>
-            <div class="st-field"><label>Palette Hex (comma)</label><input class="st-input" data-art-pal="1" value="${esc((item.palette || ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928']).join(', '))}" /></div>
-          </div>
-          ${cfg.isBrand ? `
-            <div class="dt-brand-box">
-              <div class="dt-subhead">Brand Swatch Fan Strips (Logo · 2 Fonts · Pattern · Moodboard · Palette)</div>
-              <div class="dt-grid-3">
-                <div class="st-field"><label>Logo Mark (Pattern Strip)</label><input class="st-input" data-af="logoMark" value="${esc(item.logoMark || '')}" placeholder="e.g. GDGoC / CSS" /></div>
-                <div class="st-field"><label>Display Font (Font 1)</label><input class="st-input" data-art-font="display" value="${esc(item.fonts?.display || '')}" placeholder="e.g. Instrument Serif" /></div>
-                <div class="st-field"><label>Body Font (Font 2)</label><input class="st-input" data-art-font="body" value="${esc(item.fonts?.body || '')}" placeholder="e.g. Plus Jakarta Sans" /></div>
-              </div>
-              <div class="dt-cover-row" style="margin-top:8px;">
-                ${item.moodImage ? `<img class="dt-mini-thumb" src="${esc(item.moodImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
-                <input class="st-input" data-af="moodImage" value="${esc(item.moodImage || '')}" placeholder="Moodboard Photo URL (Moodboard Strip)" />
-                <button type="button" class="st-icon-btn" data-pick-art-mood="1" title="Pick or Upload Moodboard Photo">${ICO.image}</button>
+          ${stAcc('Cover & Identity', `${item.year || '2026'}`, `
+            <div class="dt-cover-row">
+              ${item.coverImage ? `<img class="dt-mini-thumb" src="${esc(item.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+              <input class="st-input" data-af="coverImage" value="${esc(item.coverImage || '')}" placeholder="${cfg.isBrand ? 'Brand Logo Image URL (Top Strip)' : 'Cover / Artwork Image URL'}" />
+              <button type="button" class="st-icon-btn" data-pick-art-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+            </div>
+            <div class="dt-grid-3">
+              <div class="st-field"><label>Title</label><input class="st-input" data-af="title" value="${esc(item.title || '')}" /></div>
+              <div class="st-field"><label>${cfg.key === 'pubmats' ? 'Corkboard Subtitle' : 'Series Code'}</label><input class="st-input" data-af="${cfg.key === 'pubmats' ? 'subtitle' : 'seriesCode'}" value="${esc(cfg.key === 'pubmats' ? (item.subtitle || '') : (item.seriesCode || ''))}" placeholder="${cfg.key === 'pubmats' ? 'e.g. 2026 Social Campaigns' : 'e.g. SERIES 01'}" /></div>
+              <div class="st-field"><label>Year</label><input class="st-input" data-af="year" value="${esc(item.year || '2026')}" /></div>
+            </div>
+            <div class="dt-grid-3">
+              <div class="st-field"><label>Client / Context</label><input class="st-input" data-af="client" value="${esc(item.client || '')}" /></div>
+              <div class="st-field"><label>Kicker</label><input class="st-input" data-af="kicker" value="${esc(item.kicker || '')}" /></div>
+              <div class="st-field">
+                <label>Palette Hex <span class="dt-swatch-dots">${(item.palette || ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928']).slice(0, 5).map((hex) => `<i style="background:${esc(hex)}"></i>`).join('')}</span></label>
+                <input class="st-input" data-art-pal="1" value="${esc((item.palette || ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928']).join(', '))}" />
               </div>
             </div>
-          ` : ''}
-          <div class="st-field"><label>Deliverables</label><input class="st-input" data-af="deliverables" value="${esc(item.deliverables || '')}" /></div>
-          <div class="st-field">${aiFieldHead('Summary', 'ach-body')}<textarea class="st-textarea" data-af="summary">${esc(item.summary || '')}</textarea></div>
-          <div class="st-field"><label>Case Study Paragraphs (blank line = new paragraph)</label><textarea class="st-textarea" style="min-height:90px;" data-art-body="1">${esc((item.body || []).join('\n\n'))}</textarea></div>
-          ${(cfg.supportsSeries && isSeriesItem) ? `
-            <div class="dt-series-works-box">
-              <div class="dt-series-works-head">
-                <div class="dt-subhead">Series Works (${(item.works || []).length})</div>
-                <button type="button" class="st-mini-add-btn st-mini-add-btn--accent" id="add-series-piece-btn">${ICO.plus}<span>Add Piece</span></button>
-              </div>
-              <div class="dt-series-works-list">
-                ${(item.works || []).length ? (item.works || []).map((w, wi) => `
-                  <div class="dt-work-row" data-work-idx="${wi}">
-                    <div class="dt-work-row-head">
+          `, { open: true })}
+          ${cfg.isBrand ? stAcc('Brand Swatch Fan Strips', 'Logo · 2 Fonts · Pattern · Moodboard', `
+            <div class="dt-grid-3">
+              <div class="st-field"><label>Logo Mark (Pattern Strip)</label><input class="st-input" data-af="logoMark" value="${esc(item.logoMark || '')}" placeholder="e.g. GDGoC / CSS" /></div>
+              <div class="st-field"><label>Display Font (Font 1)</label><input class="st-input" data-art-font="display" value="${esc(item.fonts?.display || '')}" placeholder="e.g. Instrument Serif" /></div>
+              <div class="st-field"><label>Body Font (Font 2)</label><input class="st-input" data-art-font="body" value="${esc(item.fonts?.body || '')}" placeholder="e.g. Plus Jakarta Sans" /></div>
+            </div>
+            <div class="dt-cover-row">
+              ${item.moodImage ? `<img class="dt-mini-thumb" src="${esc(item.moodImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+              <input class="st-input" data-af="moodImage" value="${esc(item.moodImage || '')}" placeholder="Moodboard Photo URL (Moodboard Strip)" />
+              <button type="button" class="st-icon-btn" data-pick-art-mood="1" title="Pick or Upload Moodboard Photo">${ICO.image}</button>
+            </div>
+          `, { open: true, accent: '#10b981' }) : ''}
+          ${stAcc('Deliverables & Case Study', 'Editorial Copy', `
+            <div class="st-field"><label>Deliverables</label><input class="st-input" data-af="deliverables" value="${esc(item.deliverables || '')}" /></div>
+            <div class="st-field">${aiFieldHead('Summary', 'ach-body')}<textarea class="st-textarea" data-af="summary">${esc(item.summary || '')}</textarea></div>
+            <div class="st-field"><label>Case Study Paragraphs (blank line = new paragraph)</label><textarea class="st-textarea" style="min-height:90px;" data-art-body="1">${esc((item.body || []).join('\n\n'))}</textarea></div>
+          `, { open: !isSeriesItem })}
+          ${(cfg.supportsSeries && isSeriesItem) ? stAcc(`Series Works Collection`, `${(item.works || []).length} pieces`, `
+            <div class="dt-series-works-head">
+              <span class="dt-sub-hint">Click any piece card below to expand and edit its artwork, title, or caption.</span>
+              <button type="button" class="st-mini-add-btn st-mini-add-btn--accent" id="add-series-piece-btn">${ICO.plus}<span>Add Piece</span></button>
+            </div>
+            <div class="dt-series-works-list">
+              ${(item.works || []).length ? (item.works || []).map((w, wi) => `
+                <details class="dt-work-row dt-work-acc" data-work-idx="${wi}" ${wi === 0 ? 'open' : ''}>
+                  <summary class="dt-work-row-head">
+                    <div class="dt-work-sum-left">
+                      ${w.image ? `<img class="dt-work-mini-thumb" src="${esc(w.image)}" alt="" />` : `<span class="dt-work-mini-thumb is-blank"></span>`}
                       <span class="dt-work-badge">PIECE ${String(wi + 1).padStart(2, '0')}</span>
-                      <div class="dt-work-actions">
-                        <button type="button" class="st-icon-btn" data-work-move="-1" title="Move Up" ${wi === 0 ? 'disabled' : ''}>${ICO.up}</button>
-                        <button type="button" class="st-icon-btn" data-work-move="1" title="Move Down" ${wi === (item.works || []).length - 1 ? 'disabled' : ''}>${ICO.down}</button>
-                        <button type="button" class="st-icon-btn st-icon-btn--danger" data-work-del="1" title="Remove Piece">${ICO.trash}</button>
-                      </div>
+                      <span class="dt-work-sum-title">${esc(w.title || 'Untitled Piece')}</span>
                     </div>
+                    <div class="dt-work-actions">
+                      <button type="button" class="st-icon-btn" data-work-move="-1" title="Move Up" ${wi === 0 ? 'disabled' : ''}>${ICO.up}</button>
+                      <button type="button" class="st-icon-btn" data-work-move="1" title="Move Down" ${wi === (item.works || []).length - 1 ? 'disabled' : ''}>${ICO.down}</button>
+                      <button type="button" class="st-icon-btn st-icon-btn--danger" data-work-del="1" title="Remove Piece">${ICO.trash}</button>
+                    </div>
+                  </summary>
+                  <div class="dt-work-acc-body">
                     <div class="dt-cover-row">
                       ${w.image ? `<img class="dt-mini-thumb" src="${esc(w.image)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
                       <input class="st-input" data-wf="image" value="${esc(w.image || '')}" placeholder="Piece Image URL" />
@@ -1398,10 +1646,10 @@ async function mountStudioShell() {
                     </div>
                     <div class="st-field"><label>Caption</label><textarea class="st-textarea" style="min-height:52px;" data-wf="caption">${esc(w.caption || '')}</textarea></div>
                   </div>
-                `).join('') : `<div class="dt-empty-inline">No pieces inside this series yet. Click "+ Add Piece" to attach artworks.</div>`}
-              </div>
+                </details>
+              `).join('') : `<div class="dt-empty-inline">No pieces inside this series yet. Click "+ Add Piece" to attach artworks.</div>`}
             </div>
-          ` : ''}
+          `, { open: true }) : ''}
         ` : `<div class="dt-empty">${cfg.icon}<span>Click + Item or + Series to add to ${cfg.title}</span></div>`
       });
 
@@ -1785,7 +2033,7 @@ async function mountStudioShell() {
           thumb: it.coverImage || '', name: it.name || 'Untitled', kicker: it.kicker || 'PROJECT'
         })).join(''),
         detailHtml: p ? `
-          <div class="dt-head">
+          <div class="dt-head dt-head-card">
             <div class="dt-head-title" id="dt-active-heading">${esc(p.name || 'Untitled')}</div>
             <div class="dt-head-actions">
               ${renderVisTogglePill(p.visible !== false)}
@@ -1795,23 +2043,29 @@ async function mountStudioShell() {
               <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
             </div>
           </div>
-          <div class="dt-cover-row">
-            ${p.coverImage ? `<img class="dt-mini-thumb" src="${esc(p.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
-            <input class="st-input" type="text" data-f="coverImage" value="${esc(p.coverImage || '')}" placeholder="Cover Image URL" />
-            <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
-          </div>
-          <div class="dt-grid-2">
-            <div class="st-field"><label>Title</label><input class="st-input" data-f="name" value="${esc(p.name)}" /></div>
-            <div class="st-field"><label>Kicker</label><input class="st-input" data-f="kicker" value="${esc(p.kicker)}" /></div>
-          </div>
-          <div class="st-field">${aiFieldHead('Summary', 'project-lead')}<input class="st-input" data-f="lead" value="${esc(p.lead)}" /></div>
-          <div class="dt-grid-3">
-            <div class="st-field"><label>Tags (comma)</label><input class="st-input" data-tags="1" value="${esc((p.tags || []).join(', '))}" /></div>
-            <div class="st-field"><label>Repo URL</label><input class="st-input" data-f="repoUrl" value="${esc(p.repoUrl || '')}" /></div>
-            <div class="st-field"><label>Live URL</label><input class="st-input" data-f="liveUrl" value="${esc(p.liveUrl || '')}" /></div>
-          </div>
-          <div class="st-field">${aiFieldHead('Description', 'project-body')}<textarea class="st-textarea" style="min-height:110px;" data-body="1">${esc((p.body || []).join('\n\n'))}</textarea></div>
-          <div class="st-field">${aiFieldHead('Architecture Takeaway', 'project-takeaway')}<textarea class="st-textarea" style="min-height:68px;" data-takeaway="1">${esc(p.takeaway?.body || '')}</textarea></div>
+          ${stAcc('Cover & Overview', p.kicker || 'PROJECT', `
+            <div class="dt-cover-row">
+              ${p.coverImage ? `<img class="dt-mini-thumb" src="${esc(p.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+              <input class="st-input" type="text" data-f="coverImage" value="${esc(p.coverImage || '')}" placeholder="Cover Image URL" />
+              <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+            </div>
+            <div class="dt-grid-2">
+              <div class="st-field"><label>Title</label><input class="st-input" data-f="name" value="${esc(p.name)}" /></div>
+              <div class="st-field"><label>Kicker</label><input class="st-input" data-f="kicker" value="${esc(p.kicker)}" /></div>
+            </div>
+            <div class="st-field">${aiFieldHead('Summary', 'project-lead')}<input class="st-input" data-f="lead" value="${esc(p.lead)}" /></div>
+          `, { open: true })}
+          ${stAcc('Links & Tech Tags', `${(p.tags || []).length} tags`, `
+            <div class="dt-grid-3">
+              <div class="st-field"><label>Tags (comma)</label><input class="st-input" data-tags="1" value="${esc((p.tags || []).join(', '))}" /></div>
+              <div class="st-field"><label>Repo URL</label><input class="st-input" data-f="repoUrl" value="${esc(p.repoUrl || '')}" /></div>
+              <div class="st-field"><label>Live URL</label><input class="st-input" data-f="liveUrl" value="${esc(p.liveUrl || '')}" /></div>
+            </div>
+          `, { open: true })}
+          ${stAcc('Story & Architecture', 'Case Study', `
+            <div class="st-field">${aiFieldHead('Description', 'project-body')}<textarea class="st-textarea" style="min-height:110px;" data-body="1">${esc((p.body || []).join('\n\n'))}</textarea></div>
+            <div class="st-field">${aiFieldHead('Architecture Takeaway', 'project-takeaway')}<textarea class="st-textarea" style="min-height:68px;" data-takeaway="1">${esc(p.takeaway?.body || '')}</textarea></div>
+          `, { open: true })}
         ` : `<div class="dt-empty">${ICO.laptop}<span>Click + to add a project</span></div>`
       });
 
@@ -1866,7 +2120,7 @@ async function mountStudioShell() {
           thumb: it.coverImage || '', name: it.title || 'Untitled', kicker: `${it.year || ''} · ${it.tag || ''}`
         })).join(''),
         detailHtml: a ? `
-          <div class="dt-head">
+          <div class="dt-head dt-head-card">
             <div class="dt-head-title" id="dt-active-heading">${esc(a.title || 'Untitled')}</div>
             <div class="dt-head-actions">
               ${renderVisTogglePill(a.visible !== false)}
@@ -1875,18 +2129,22 @@ async function mountStudioShell() {
               <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
             </div>
           </div>
-          <div class="dt-cover-row">
-            ${a.coverImage ? `<img class="dt-mini-thumb" src="${esc(a.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
-            <input class="st-input" data-f="coverImage" value="${esc(a.coverImage || '')}" placeholder="Frame Image URL" />
-            <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
-          </div>
-          <div class="dt-grid-3">
-            <div class="st-field"><label>Title</label><input class="st-input" data-f="title" value="${esc(a.title)}" /></div>
-            <div class="st-field"><label>Year</label><input class="st-input" data-f="year" value="${esc(a.year)}" /></div>
-            <div class="st-field"><label>Tag</label><input class="st-input" data-f="tag" value="${esc(a.tag)}" /></div>
-          </div>
-          <div class="st-field"><label>Meta</label><input class="st-input" data-f="meta" value="${esc(a.meta)}" /></div>
-          <div class="st-field">${aiFieldHead('Description', 'ach-body')}<textarea class="st-textarea" style="min-height:120px;" data-body="1">${esc((a.body || []).join('\n\n'))}</textarea></div>
+          ${stAcc('Award Details & Photo', `${a.year || '2026'} · ${a.tag || 'AWARD'}`, `
+            <div class="dt-cover-row">
+              ${a.coverImage ? `<img class="dt-mini-thumb" src="${esc(a.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+              <input class="st-input" data-f="coverImage" value="${esc(a.coverImage || '')}" placeholder="Frame Image URL" />
+              <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+            </div>
+            <div class="dt-grid-3">
+              <div class="st-field"><label>Title</label><input class="st-input" data-f="title" value="${esc(a.title)}" /></div>
+              <div class="st-field"><label>Year</label><input class="st-input" data-f="year" value="${esc(a.year)}" /></div>
+              <div class="st-field"><label>Tag</label><input class="st-input" data-f="tag" value="${esc(a.tag)}" /></div>
+            </div>
+            <div class="st-field"><label>Meta</label><input class="st-input" data-f="meta" value="${esc(a.meta)}" /></div>
+          `, { open: true })}
+          ${stAcc('Story & Description', 'Narrative', `
+            <div class="st-field">${aiFieldHead('Description', 'ach-body')}<textarea class="st-textarea" style="min-height:120px;" data-body="1">${esc((a.body || []).join('\n\n'))}</textarea></div>
+          `, { open: true })}
         ` : `<div class="dt-empty">${ICO.award}<span>Click + to add an honor</span></div>`
       });
 
@@ -1932,7 +2190,7 @@ async function mountStudioShell() {
           thumb: it.coverImage || '', name: it.title || 'Untitled', kicker: `${it.year || ''} · ${it.tag || 'CERTIFIED'}`
         })).join(''),
         detailHtml: cert ? `
-          <div class="dt-head">
+          <div class="dt-head dt-head-card">
             <div class="dt-head-title" id="dt-active-heading">${esc(cert.title || 'Untitled')}</div>
             <div class="dt-head-actions">
               ${renderVisTogglePill(cert.visible !== false)}
@@ -1941,21 +2199,25 @@ async function mountStudioShell() {
               <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
             </div>
           </div>
-          <div class="dt-cover-row">
-            ${cert.coverImage ? `<img class="dt-mini-thumb" src="${esc(cert.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
-            <input class="st-input" data-f="coverImage" value="${esc(cert.coverImage || '')}" placeholder="Certificate Image URL" />
-            <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
-          </div>
-          <div class="dt-grid-3">
-            <div class="st-field"><label>Title</label><input class="st-input" data-f="title" value="${esc(cert.title)}" /></div>
-            <div class="st-field"><label>Year</label><input class="st-input" data-f="year" value="${esc(cert.year)}" /></div>
-            <div class="st-field"><label>Badge / Tag</label><input class="st-input" data-f="tag" value="${esc(cert.tag || '')}" /></div>
-          </div>
-          <div class="dt-grid-2">
-            <div class="st-field"><label>Issuer / Organization</label><input class="st-input" data-f="issuer" value="${esc(cert.issuer || cert.meta || '')}" /></div>
-            <div class="st-field"><label>Verification URL</label><input class="st-input" data-f="credentialUrl" value="${esc(cert.credentialUrl || '')}" placeholder="https://..." /></div>
-          </div>
-          <div class="st-field">${aiFieldHead('Description', 'ach-body')}<textarea class="st-textarea" style="min-height:120px;" data-body="1">${esc((cert.body || []).join('\n\n'))}</textarea></div>
+          ${stAcc('Credential & Verification', `${cert.year || '2026'}`, `
+            <div class="dt-cover-row">
+              ${cert.coverImage ? `<img class="dt-mini-thumb" src="${esc(cert.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+              <input class="st-input" data-f="coverImage" value="${esc(cert.coverImage || '')}" placeholder="Certificate Image URL" />
+              <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+            </div>
+            <div class="dt-grid-3">
+              <div class="st-field"><label>Title</label><input class="st-input" data-f="title" value="${esc(cert.title)}" /></div>
+              <div class="st-field"><label>Year</label><input class="st-input" data-f="year" value="${esc(cert.year)}" /></div>
+              <div class="st-field"><label>Badge / Tag</label><input class="st-input" data-f="tag" value="${esc(cert.tag || '')}" /></div>
+            </div>
+            <div class="dt-grid-2">
+              <div class="st-field"><label>Issuer / Organization</label><input class="st-input" data-f="issuer" value="${esc(cert.issuer || cert.meta || '')}" /></div>
+              <div class="st-field"><label>Verification URL</label><input class="st-input" data-f="credentialUrl" value="${esc(cert.credentialUrl || '')}" placeholder="https://..." /></div>
+            </div>
+          `, { open: true })}
+          ${stAcc('Overview & Notes', 'Details', `
+            <div class="st-field">${aiFieldHead('Description', 'ach-body')}<textarea class="st-textarea" style="min-height:120px;" data-body="1">${esc((cert.body || []).join('\n\n'))}</textarea></div>
+          `, { open: true })}
         ` : `<div class="dt-empty">${ICO.cert}<span>Click + to add a certification</span></div>`
       });
 
@@ -2001,7 +2263,7 @@ async function mountStudioShell() {
           thumb: it.coverImage || '', name: it.org || 'Organization', kicker: it.role || ''
         })).join(''),
         detailHtml: ex ? `
-          <div class="dt-head">
+          <div class="dt-head dt-head-card">
             <div class="dt-head-title" id="dt-active-heading">${esc(ex.org || 'Organization')}</div>
             <div class="dt-head-actions">
               ${renderVisTogglePill(ex.visible !== false)}
@@ -2010,17 +2272,21 @@ async function mountStudioShell() {
               <button type="button" class="st-icon-btn st-icon-btn--danger" data-del="1" title="Delete">${ICO.trash}</button>
             </div>
           </div>
-          <div class="dt-cover-row">
-            ${ex.coverImage ? `<img class="dt-mini-thumb" src="${esc(ex.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
-            <input class="st-input" data-f="coverImage" value="${esc(ex.coverImage || '')}" placeholder="Clipboard Photo URL" />
-            <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
-          </div>
-          <div class="dt-grid-3">
-            <div class="st-field"><label>Organization</label><input class="st-input" data-f="org" value="${esc(ex.org)}" /></div>
-            <div class="st-field"><label>Role</label><input class="st-input" data-f="role" value="${esc(ex.role)}" /></div>
-            <div class="st-field"><label>Period</label><input class="st-input" data-f="period" value="${esc(ex.period)}" /></div>
-          </div>
-          <div class="st-field">${aiFieldHead('Description', 'exp-body')}<textarea class="st-textarea" style="min-height:130px;" data-body="1">${esc((ex.body || []).join('\n\n'))}</textarea></div>
+          ${stAcc('Role & Organization', ex.period || 'ROLE', `
+            <div class="dt-cover-row">
+              ${ex.coverImage ? `<img class="dt-mini-thumb" src="${esc(ex.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
+              <input class="st-input" data-f="coverImage" value="${esc(ex.coverImage || '')}" placeholder="Clipboard Photo URL" />
+              <button type="button" class="st-icon-btn" data-pick-cover="1" title="Pick or Upload Image">${ICO.image}</button>
+            </div>
+            <div class="dt-grid-3">
+              <div class="st-field"><label>Organization</label><input class="st-input" data-f="org" value="${esc(ex.org)}" /></div>
+              <div class="st-field"><label>Role</label><input class="st-input" data-f="role" value="${esc(ex.role)}" /></div>
+              <div class="st-field"><label>Period</label><input class="st-input" data-f="period" value="${esc(ex.period)}" /></div>
+            </div>
+          `, { open: true })}
+          ${stAcc('Impact & Highlights', 'Summary', `
+            <div class="st-field">${aiFieldHead('Description', 'exp-body')}<textarea class="st-textarea" style="min-height:130px;" data-body="1">${esc((ex.body || []).join('\n\n'))}</textarea></div>
+          `, { open: true })}
         ` : `<div class="dt-empty">${ICO.clipboard}<span>Click + to add experience</span></div>`
       });
 
@@ -2361,29 +2627,37 @@ async function mountStudioShell() {
           name: g.label || 'Category', kicker: `${(g.items || []).length} items`
         })).join(''),
         detailHtml: grp ? `
-          <div class="dt-head">
+          <div class="dt-head dt-head-card">
             <div class="dt-head-title" id="dt-active-heading">${esc(grp.label || 'Category')}</div>
             <div class="dt-head-actions">
               ${renderVisTogglePill(grp.visible !== false)}
               <button type="button" class="st-icon-btn st-icon-btn--danger" id="del-stack-grp" title="Delete Category">${ICO.trash}</button>
             </div>
           </div>
-          <div class="dt-grid-2">
-            <div class="st-field"><label>Category Title</label><input class="st-input" data-gl="label" value="${esc(grp.label)}" /></div>
-            <div class="st-field"><label>Code</label><input class="st-input" data-gl="code" value="${esc(grp.code || '')}" /></div>
-          </div>
-          <div class="st-field">
-            <label>Items (${(grp.items || []).length})</label>
-            <div class="dt-tag-list">
-              ${(grp.items || []).map((it, iIdx) => `
-                <span class="dt-tag-pill">${esc(it)} <button type="button" data-rm-tag="${iIdx}" aria-label="Remove">&times;</button></span>
-              `).join('')}
+          ${stAcc('Category Settings', grp.code || 'STACK', `
+            <div class="dt-grid-2">
+              <div class="st-field"><label>Category Title</label><input class="st-input" data-gl="label" value="${esc(grp.label)}" /></div>
+              <div class="st-field"><label>Code</label><input class="st-input" data-gl="code" value="${esc(grp.code || '')}" /></div>
             </div>
-          </div>
-          <div style="display:flex;gap:8px;">
-            <input class="st-input" id="new-stack-tag" placeholder="Add tool or language…" />
-            <button type="button" class="st-icon-btn st-icon-btn--accent" id="add-stack-tag" title="Add">${ICO.plus}</button>
-          </div>
+          `, { open: true })}
+          ${stAcc('Tools & Brand Logos', `${(grp.items || []).length} items`, `
+            <div class="dt-tag-list">
+              ${(grp.items || []).map((it, iIdx) => {
+                const logo = getTechLogoUrl(it);
+                return `
+                  <span class="dt-tag-pill">
+                    ${logo ? `<img class="dt-tag-logo" src="${esc(logo)}" alt="" onerror="this.style.display='none'" />` : `<span class="dt-tag-dot"></span>`}
+                    <span>${esc(it)}</span>
+                    <button type="button" data-rm-tag="${iIdx}" aria-label="Remove">&times;</button>
+                  </span>
+                `;
+              }).join('')}
+            </div>
+            <div style="display:flex;gap:8px;margin-top:6px;">
+              <input class="st-input" id="new-stack-tag" placeholder="Add tool or language (e.g. React, Docker, Figma)…" />
+              <button type="button" class="st-pill-btn st-pill-btn--primary" id="add-stack-tag" title="Add">${ICO.plus}<span>Add</span></button>
+            </div>
+          `, { open: true })}
         ` : `<div class="dt-empty">${ICO.layers}<span>Click + to add a stack category</span></div>`
       });
 
@@ -2880,9 +3154,11 @@ async function mountStudioShell() {
     activeDetailsTab = btn.dataset.dtTab;
     renderDetailsRail();
     renderDetailsStage();
+    if (isCompactViewport()) closeNavDrawer();
   });
 
   function applyPortfolioSwitchUI() {
+    document.body.dataset.portfolio = activePortfolio;
     document.querySelectorAll('.st-port-btn').forEach((b) => {
       b.classList.toggle('is-active', b.dataset.portfolio === activePortfolio);
     });
@@ -3151,8 +3427,8 @@ async function mountStudioShell() {
     window.location.href = 'index.html';
   });
 
-  // Boot directly into Render Mode (clickable final preview, ready to flip to Model or Details)
-  switchMode('render');
+  // Boot directly into Details Mode (or ?mode=model|render) for instant zero-lag editing!
+  switchMode(activeMode);
 }
 
 if (document.readyState === 'loading') {
