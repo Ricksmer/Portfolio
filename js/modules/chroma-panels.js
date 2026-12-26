@@ -644,6 +644,39 @@ function renderChromaMasthead({ kicker, title, curatorial }) {
   `;
 }
 
+function normalizeExternalUrl(raw = '') {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^(https?:\/\/|mailto:)/i.test(s)) return s;
+  return `https://${s}`;
+}
+
+function renderCollaborators(project) {
+  const list = Array.isArray(project?.collaborators)
+    ? project.collaborators.filter((c) => c && (c.name || c.photo))
+    : [];
+  if (!list.length) return '';
+  return `
+    <div class="case-study-collabs">
+      <div class="case-study-collabs-title">COLLABORATORS</div>
+      <div class="case-study-collabs-list">
+        ${list.map((col) => {
+          const name = String(col.name || 'Collaborator').trim();
+          const initials = name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'C';
+          const avatar = col.photo
+            ? `<img class="collab-avatar" src="${escapeHtml(col.photo)}" alt="${escapeHtml(name)}" />`
+            : `<span class="collab-avatar">${escapeHtml(initials)}</span>`;
+          const href = normalizeExternalUrl(col.url);
+          if (href) {
+            return `<a class="collab-chip" href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">${avatar}<span>${escapeHtml(name)}</span><span class="collab-arrow">&#8599;</span></a>`;
+          }
+          return `<span class="collab-chip">${avatar}<span>${escapeHtml(name)}</span></span>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderDetailPage(type, id, data) {
   if (type === 'project') {
     const project = data.projects.find((p) => p.id === id);
@@ -656,6 +689,7 @@ function renderDetailPage(type, id, data) {
           ${renderGalleryImages(project)}
           <div class="case-study-body">${(project.body || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('')}</div>
           ${project.takeaway ? `<div class="case-study-takeaway"><h4>${escapeHtml(project.takeaway.title)}</h4><p>${escapeHtml(project.takeaway.body)}</p></div>` : ''}
+          ${renderCollaborators(project)}
           <div class="case-study-tags">${(project.tags || []).map((t) => `<span class="chrome-tag">${escapeHtml(t)}</span>`).join('')}</div>
           <div class="case-study-actions">
             ${project.repoUrl ? `<a class="chrome-cta-btn" href="${escapeHtml(project.repoUrl)}" target="_blank" rel="noopener noreferrer">VIEW REPOSITORY &#8599;</a>` : ''}

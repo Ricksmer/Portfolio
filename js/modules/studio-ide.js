@@ -38,8 +38,7 @@ const DEV_NAV = {
   ],
   extra: [
     { id: 'summary', label: 'Summary', color: '#c94a6a', ico: 'user' },
-    { id: 'reviews', label: 'Peer Reviews', color: '#c48a1e', ico: 'sticky' },
-    { id: 'workspace', label: 'Theme & Desk', color: '#64748b', ico: 'sliders' }
+    { id: 'reviews', label: 'Peer Reviews', color: '#c48a1e', ico: 'sticky' }
   ]
 };
 
@@ -87,11 +86,152 @@ export function createStudioIDE(ctx) {
     expandedIds: new Set(),
     openTabs: [],
     activeTabKey: null,
+    pickedKey: null,
     mediaFolderId: null,
     amFolderId: null,
     uploadCategory: 'mockup',
     amCategoryFilter: 'all'
   };
+
+  // ==========================================================================
+  // Custom Neumorphic Dropdown Enhancer (Replaces Native <select.st-select>)
+  // ==========================================================================
+  let activeDropdownMenu = null;
+  let activeDropdownWrap = null;
+  const closeActiveDropdown = () => {
+    if (activeDropdownMenu) { activeDropdownMenu.remove(); activeDropdownMenu = null; }
+    if (activeDropdownWrap) { activeDropdownWrap.classList.remove('is-open'); activeDropdownWrap = null; }
+  };
+  if (!window.__stDdGlobalWired) {
+    window.__stDdGlobalWired = true;
+    document.addEventListener('click', (e) => {
+      if (activeDropdownMenu && !e.target.closest('.st-dd') && !e.target.closest('.st-dd-menu')) {
+        closeActiveDropdown();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeActiveDropdown();
+        closeImageLightbox();
+      }
+    });
+    window.addEventListener('resize', closeActiveDropdown);
+  }
+
+  function enhanceCustomSelects(root) {
+    if (!root) return;
+    root.querySelectorAll('select.st-select').forEach((sel) => {
+      const oldWrap = sel.closest('.st-dd');
+      if (oldWrap) {
+        // Refresh label if options changed dynamically
+        const lbl = oldWrap.querySelector('.st-dd-label');
+        const curOpt = sel.options[sel.selectedIndex];
+        if (lbl && curOpt) lbl.textContent = curOpt.textContent;
+        return;
+      }
+      const isSm = sel.classList.contains('st-select--sm');
+      const wrap = document.createElement('div');
+      wrap.className = `st-dd ${isSm ? 'is-sm' : ''}`;
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.appendChild(sel);
+      sel.classList.add('st-dd-native');
+
+      const trig = document.createElement('button');
+      trig.type = 'button';
+      trig.className = 'st-dd-trigger';
+      trig.title = sel.title || '';
+      const curText = sel.options[sel.selectedIndex]?.textContent || sel.value || 'Select';
+      trig.innerHTML = `
+        <span class="st-dd-label">${esc(curText)}</span>
+        <svg class="st-dd-chev" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      `;
+      wrap.appendChild(trig);
+
+      trig.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (activeDropdownWrap === wrap) { closeActiveDropdown(); return; }
+        closeActiveDropdown();
+        const rect = trig.getBoundingClientRect();
+        const menu = document.createElement('div');
+        menu.className = 'st-dd-menu';
+        menu.style.width = `${Math.max(170, Math.round(rect.width))}px`;
+        menu.style.left = `${Math.min(window.innerWidth - Math.max(180, rect.width) - 10, Math.max(8, Math.round(rect.left)))}px`;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        if (spaceBelow < 220 && rect.top > 220) {
+          menu.style.bottom = `${Math.round(window.innerHeight - rect.top + 6)}px`;
+        } else {
+          menu.style.top = `${Math.round(rect.bottom + 6)}px`;
+        }
+        menu.innerHTML = Array.from(sel.options).map((o) => `
+          <button type="button" class="st-dd-opt ${o.value === sel.value ? 'is-selected' : ''}" data-dd-val="${esc(o.value)}">
+            <span>${esc(o.textContent)}</span>
+            ${o.value === sel.value ? ICO.check : ''}
+          </button>
+        `).join('');
+        document.body.appendChild(menu);
+        wrap.classList.add('is-open');
+        activeDropdownMenu = menu;
+        activeDropdownWrap = wrap;
+
+        menu.querySelectorAll('[data-dd-val]').forEach((optBtn) => {
+          optBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const v = optBtn.dataset.ddVal;
+            sel.value = v;
+            const chosen = Array.from(sel.options).find((o) => o.value === v);
+            const lbl = trig.querySelector('.st-dd-label');
+            if (lbl) lbl.textContent = chosen?.textContent || v;
+            closeActiveDropdown();
+            sel.dispatchEvent(new Event('change', { bubbles: true }));
+          });
+        });
+      });
+    });
+  }
+
+  // ==========================================================================
+  // Fullscreen Image Lightbox (Clicking Any Preview Image -> Overlay + Close X)
+  // ==========================================================================
+  function closeImageLightbox() {
+    const lb = document.getElementById('studio-img-lightbox');
+    if (lb) lb.hidden = true;
+  }
+
+  function openImageLightbox(src, alt = '') {
+    if (!src) return;
+    let lb = document.getElementById('studio-img-lightbox');
+    if (!lb) {
+      lb = document.createElement('div');
+      lb.id = 'studio-img-lightbox';
+      lb.className = 'st-img-lightbox';
+      lb.hidden = true;
+      lb.innerHTML = `
+        <button type="button" class="st-img-lightbox-close" id="st-lb-close" aria-label="Close Preview" title="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+        <img class="st-img-lightbox-img" id="st-lb-img" src="" alt="" />
+      `;
+      document.body.appendChild(lb);
+      lb.querySelector('#st-lb-close')?.addEventListener('click', closeImageLightbox);
+      lb.addEventListener('click', (e) => { if (e.target === lb) closeImageLightbox(); });
+    }
+    const img = lb.querySelector('#st-lb-img');
+    if (img) { img.src = src; img.alt = alt || ''; }
+    lb.hidden = false;
+  }
+
+  function wirePreviewLightboxes(root) {
+    if (!root) return;
+    root.querySelectorAll('img.dt-mini-thumb, img.fe-media-preview, img.fe-collab-thumb').forEach((img) => {
+      if (img.dataset.lbWired) return;
+      img.dataset.lbWired = '1';
+      img.title = 'Click to view full image';
+      img.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (img.src) openImageLightbox(img.src, img.alt || '');
+      });
+    });
+  }
 
   // ==========================================================================
   // Media Categories + Nested Folder File System Helpers (Synced to Supabase!)
@@ -529,9 +669,79 @@ export function createStudioIDE(ctx) {
   }
 
   // ==========================================================================
-  // Non-Scrollable Expandable Textarea Enhancer
+  // Auto-Caption Generator & Paraphraser / Improver for Every Notes Field
   // ==========================================================================
-  function enhanceTextareas(root) {
+  function generateCaptionOrParaphrase(existingText, tab, fieldLabel = 'Notes') {
+    const raw = String(existingText || '').trim();
+    const title = String(tab?.title || 'This piece').replace(/^["']|["']$/g, '').trim();
+    const secLabel = getSectionMeta(tab?.section || state.section, tab?.portfolio || state.portfolio)?.label || 'work';
+    const secLower = secLabel.toLowerCase();
+
+    // Case 1: EMPTY -> Generate fresh context-aware captions / notes
+    if (!raw) {
+      if (tab?.portfolio === 'dev' || tab?.type === 'dev-item') {
+        return {
+          mode: 'Generated Captions',
+          options: [
+            { tone: 'Editorial', text: `${title} was built to deliver a fast, dependable workflow — combining structured architecture with a clean, responsive interface.` },
+            { tone: 'Technical', text: `Engineered ${title} with modular state management, clean data persistence, and streamlined interactions tailored for everyday use.` },
+            { tone: 'Concise', text: `A focused ${secLower} build prioritizing clarity, reliability, and smooth performance across devices.` }
+          ]
+        };
+      }
+      return {
+        mode: 'Generated Captions',
+        options: [
+          { tone: 'Editorial', text: `${title} pairs deliberate visual rhythm with bold typographic hierarchy — crafted for clarity and immediate presence across ${secLower}.` },
+          { tone: 'Minimal', text: `A clean visual composition for ${title}, balancing contrast, negative space, and cohesive color discipline.` },
+          { tone: 'Expressive', text: `Designed to capture attention at a glance, ${title} blends layered texture, sharp framing, and modern editorial craft.` }
+        ]
+      };
+    }
+
+    // Case 2: HAS CONTENT -> Suggest 3 clean paraphrases & improvements of the user's text!
+    const cleanSentences = raw.replace(/\s+/g, ' ').trim();
+    const sentences = cleanSentences.split(/(?<=[.!?])\s+/).filter(Boolean);
+    const first = sentences[0] || cleanSentences;
+    const rest = sentences.slice(1).join(' ');
+    const stripEndDot = (s) => s.replace(/[.]+$/, '');
+
+    // 1. Refined / Polished wording
+    const refined = cleanSentences
+      .replace(/\bvery\s+/gi, '')
+      .replace(/\breally\s+/gi, '')
+      .replace(/\bshows\b/gi, 'showcases')
+      .replace(/\bmade for\b/gi, 'crafted for')
+      .replace(/\bmade with\b/gi, 'built with')
+      .replace(/\busing\b/gi, 'leveraging')
+      .replace(/\bgood\b/gi, 'refined')
+      .replace(/\bnice\b/gi, 'cohesive');
+    const refinedFinal = refined !== cleanSentences
+      ? refined
+      : `${stripEndDot(first)} — crafted with deliberate visual clarity and balanced execution.${rest ? ` ${rest}` : ''}`;
+
+    // 2. Concise / Tightened version
+    const words = cleanSentences.split(/\s+/);
+    const concise = words.length > 18
+      ? `${stripEndDot(words.slice(0, 16).join(' '))} — distilled for clarity and impact.`
+      : `${stripEndDot(first)} — built with focused precision.`;
+
+    // 3. Elevated / Editorial reframe
+    const lowerLead = first.charAt(0).toLowerCase() + first.slice(1);
+    const elevated = `${title}: ${stripEndDot(lowerLead.replace(new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[:\\s-]*`, 'i'), ''))}.${rest ? ` ${rest}` : ' Designed for crisp hierarchy and lasting impression.'}`;
+
+    return {
+      mode: 'Paraphrase & Improve',
+      options: [
+        { tone: 'Refined', text: refinedFinal },
+        { tone: 'Concise', text: concise },
+        { tone: 'Editorial', text: elevated }
+      ]
+    };
+  }
+
+  // Non-Scrollable Expandable Textarea + Auto-Caption/Paraphraser Enhancer
+  function enhanceTextareas(root, tab = null) {
     const syncH = (ta, expanded) => {
       ta.classList.toggle('is-expanded', expanded);
       if (expanded) {
@@ -547,20 +757,85 @@ export function createStudioIDE(ctx) {
       wrap.className = 'st-ta-wrap';
       ta.parentNode.insertBefore(wrap, ta);
       wrap.appendChild(ta);
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'st-expand-field-btn';
-      btn.title = 'Expand / Collapse';
-      btn.innerHTML = ICO.expand;
-      wrap.appendChild(btn);
-      btn.addEventListener('click', () => {
+
+      const tools = document.createElement('div');
+      tools.className = 'st-ta-tools';
+
+      const expBtn = document.createElement('button');
+      expBtn.type = 'button';
+      expBtn.className = 'st-expand-field-btn';
+      expBtn.title = 'Expand / Collapse';
+      expBtn.innerHTML = ICO.expand;
+
+      const aiBtn = document.createElement('button');
+      aiBtn.type = 'button';
+      aiBtn.className = 'st-ai-field-btn';
+      aiBtn.title = ta.value.trim() ? 'Paraphrase / Improve' : 'Auto-generate caption';
+      aiBtn.innerHTML = ICO.sparkle;
+
+      tools.appendChild(expBtn);
+      tools.appendChild(aiBtn);
+      wrap.appendChild(tools);
+
+      expBtn.addEventListener('click', () => {
         const next = !ta.classList.contains('is-expanded');
         syncH(ta, next);
-        btn.classList.toggle('is-expanded', next);
-        btn.innerHTML = next ? ICO.collapse : ICO.expand;
+        expBtn.classList.toggle('is-expanded', next);
+        expBtn.innerHTML = next ? ICO.collapse : ICO.expand;
       });
       ta.addEventListener('input', () => {
+        aiBtn.title = ta.value.trim() ? 'Paraphrase / Improve' : 'Auto-generate caption';
         if (ta.classList.contains('is-expanded')) syncH(ta, true);
+      });
+
+      aiBtn.addEventListener('click', () => {
+        const field = wrap.closest('.st-field') || wrap.parentNode;
+        const existingTray = field.querySelector('.st-ai-tray');
+        if (existingTray) {
+          existingTray.remove();
+          aiBtn.classList.remove('is-open');
+          return;
+        }
+        const label = field.querySelector('label')?.textContent || 'Notes';
+        const { mode, options } = generateCaptionOrParaphrase(ta.value, tab, label);
+        const tray = document.createElement('div');
+        tray.className = 'st-ai-tray';
+        tray.innerHTML = `
+          <div class="st-ai-tray-head">
+            <span>${esc(mode)}</span>
+            <button type="button" class="fe-tab-close" data-ai-close title="Close">&times;</button>
+          </div>
+          ${options.map((opt, oi) => `
+            <button type="button" class="st-ai-option" data-ai-opt="${oi}">
+              <span class="st-ai-option-tag">${esc(opt.tone)}</span>
+              <span>${esc(opt.text)}</span>
+            </button>
+          `).join('')}
+        `;
+        field.appendChild(tray);
+        aiBtn.classList.add('is-open');
+        tray.querySelector('[data-ai-close]')?.addEventListener('click', () => {
+          tray.remove();
+          aiBtn.classList.remove('is-open');
+        });
+        tray.querySelectorAll('[data-ai-opt]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const pick = options[parseInt(b.dataset.aiOpt, 10)];
+            if (pick) {
+              ta.value = pick.text;
+              ta.dispatchEvent(new Event('input', { bubbles: true }));
+              ta.dispatchEvent(new Event('change', { bubbles: true }));
+              if (!ta.classList.contains('is-expanded')) {
+                syncH(ta, true);
+                expBtn.classList.add('is-expanded');
+                expBtn.innerHTML = ICO.collapse;
+              }
+              toast(`Applied ${pick.tone} ${ta.value ? 'suggestion' : 'caption'}`);
+            }
+            tray.remove();
+            aiBtn.classList.remove('is-open');
+          });
+        });
       });
     });
   }
@@ -940,6 +1215,7 @@ export function createStudioIDE(ctx) {
       });
     });
 
+    enhanceCustomSelects(pane);
     wireCustomScroll(pane);
   }
 
@@ -994,7 +1270,11 @@ export function createStudioIDE(ctx) {
         const ftype = row.dataset.sumType;
         const sf = SUMMARY_FILES.find((x) => x.id === fid);
         const spec = { type: ftype, portfolio: state.portfolio, section: 'summary', id: fid, title: sf?.label || fid, color: ftype === 'photo' ? '#c94a6a' : '#c48a1e' };
-        row.addEventListener('click', () => openFileTab(spec));
+        const skey = `${ftype}:${state.portfolio}:summary:${fid}:`;
+        row.classList.toggle('is-picked', state.pickedKey === skey);
+        row.title = 'Double-click or drag to File Editor to open';
+        row.addEventListener('click', () => { state.pickedKey = skey; renderDockItems(); });
+        row.addEventListener('dblclick', () => openFileTab(spec));
         row.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/studio-file', JSON.stringify(spec)));
       });
       return;
@@ -1022,7 +1302,7 @@ export function createStudioIDE(ctx) {
             const key = `review:${targetPort}:${state.section}:${r.id}:`;
             const shown = r.status === 'approved' && r.is_displayed !== false;
             return `
-              <div class="tree-standalone-row ${state.activeTabKey === key ? 'is-active' : ''}" draggable="true" data-rev-open="${esc(r.id)}">
+              <div class="tree-standalone-row ${state.activeTabKey === key ? 'is-active' : ''} ${state.pickedKey === key ? 'is-picked' : ''}" draggable="true" data-rev-open="${esc(r.id)}" title="Double-click or drag to File Editor">
                 <span class="st-eye-btn ${shown ? 'is-shown' : 'is-hidden'}" style="width:28px;height:28px;pointer-events:none;">${shown ? ICO.eye : ICO.eyeOff}</span>
                 <div class="tree-title-btn">
                   <span class="tree-title-text">${esc(r.reviewer_name || 'Reviewer')}</span>
@@ -1040,40 +1320,15 @@ export function createStudioIDE(ctx) {
         const rev = allRevs.find((x) => String(x.id) === String(row.dataset.revOpen));
         if (!rev) return;
         const spec = { type: 'review', portfolio: targetPort, section: state.section, id: rev.id, title: rev.reviewer_name || 'Review', color: '#d97706' };
-        row.addEventListener('click', () => openFileTab(spec));
+        const rkey = `review:${targetPort}:${state.section}:${rev.id}:`;
+        row.addEventListener('click', () => { state.pickedKey = rkey; renderDockItems(); });
+        row.addEventListener('dblclick', () => openFileTab(spec));
         row.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/studio-file', JSON.stringify(spec)));
       });
       return;
     }
 
-    // 3. THEME & DESK (Dev Workspace)
-    if (state.section === 'workspace') {
-      const wsFiles = [
-        { id: 'theme', label: 'Colors & Borders', ico: 'palette' },
-        { id: 'sections', label: 'Desk Sections', ico: 'sliders' }
-      ];
-      pane.innerHTML = `
-        <div class="dock-head"><div class="dock-head-title">${ICO.sliders}<span>Theme &amp; Desk</span></div></div>
-        <div class="dock-body">
-          ${wsFiles.map((w) => {
-            const specKey = `dev-ws:dev:workspace:${w.id}:`;
-            return `
-              <div class="tree-standalone-row ${state.activeTabKey === specKey ? 'is-active' : ''}" data-ws-open="${w.id}">
-                <span class="st-nav-ico" style="width:28px;height:28px;--nav-c:#64748b;">${ICO[w.ico]}</span>
-                <div class="tree-title-btn"><span class="tree-title-text">${esc(w.label)}</span></div>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
-      pane.querySelectorAll('[data-ws-open]').forEach((row) => {
-        const wf = wsFiles.find((x) => x.id === row.dataset.wsOpen);
-        row.addEventListener('click', () => openFileTab({ type: 'dev-ws', portfolio: 'dev', section: 'workspace', id: wf.id, title: wf.label, color: '#64748b' }));
-      });
-      return;
-    }
-
-    // 4. BRAND SYSTEMS (Strip Sections -> 5 Individual Strip Files!)
+    // 3. BRAND SYSTEMS (Strip Sections -> 5 Individual Strip Files!)
     if (meta.isBrand) {
       const list = cs.branding || [];
       const matches = (it) => {
@@ -1173,10 +1428,16 @@ export function createStudioIDE(ctx) {
         const id = btn.dataset.openBrand;
         const b = list.find((x) => x.id === id);
         const spec = { type: 'brand-section', portfolio: 'art', section: 'art-branding', id, title: b?.title || 'Brand', color: '#2a9d74' };
+        const bkey = `brand-section:art:art-branding:${id}:`;
+        const rowEl = btn.closest('.tree-row');
+        if (rowEl) rowEl.classList.toggle('is-picked', state.pickedKey === bkey);
+        btn.title = 'Click to expand · Double-click or drag to open';
         btn.addEventListener('click', () => {
+          state.pickedKey = bkey;
           if (state.expandedIds.has(id)) state.expandedIds.delete(id); else state.expandedIds.add(id);
-          openFileTab(spec);
+          renderDockItems();
         });
+        btn.addEventListener('dblclick', () => openFileTab(spec));
         btn.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/studio-file', JSON.stringify(spec)));
       });
       pane.querySelectorAll('[data-open-strip]').forEach((btn) => {
@@ -1184,7 +1445,11 @@ export function createStudioIDE(ctx) {
         const b = list.find((x) => x.id === bid);
         const st = BRAND_STRIPS.find((x) => x.id === sid);
         const spec = { type: 'brand-strip', portfolio: 'art', section: 'art-branding', id: bid, subId: sid, title: `${b?.title?.split('·')[0]?.trim() || 'Brand'} · ${st?.label.replace(' Strip', '')}`, color: '#2a9d74' };
-        btn.addEventListener('click', () => openFileTab(spec));
+        const skey = `brand-strip:art:art-branding:${bid}:${sid}`;
+        btn.classList.toggle('is-picked', state.pickedKey === skey);
+        btn.title = 'Double-click or drag to File Editor';
+        btn.addEventListener('click', () => { state.pickedKey = skey; renderDockItems(); });
+        btn.addEventListener('dblclick', () => openFileTab(spec));
         btn.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/studio-file', JSON.stringify(spec)));
       });
       return;
@@ -1333,10 +1598,16 @@ export function createStudioIDE(ctx) {
         const id = btn.dataset.openSeries;
         const s = list.find((x) => x.id === id);
         const spec = { type: 'series', portfolio: 'art', section: state.section, id, title: s?.title || 'Series', color: meta.color };
+        const skey = `series:art:${state.section}:${id}:`;
+        const rowEl = btn.closest('.tree-row');
+        if (rowEl) rowEl.classList.toggle('is-picked', state.pickedKey === skey);
+        btn.title = 'Click to expand · Double-click or drag to open';
         btn.addEventListener('click', () => {
+          state.pickedKey = skey;
           if (state.expandedIds.has(id)) state.expandedIds.delete(id); else state.expandedIds.add(id);
-          openFileTab(spec);
+          renderDockItems();
         });
+        btn.addEventListener('dblclick', () => openFileTab(spec));
         btn.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/studio-file', JSON.stringify(spec)));
       });
       pane.querySelectorAll('[data-open-child]').forEach((btn) => {
@@ -1345,7 +1616,11 @@ export function createStudioIDE(ctx) {
         const s = list.find((x) => x.id === sid);
         const w = s?.works?.[wi];
         const spec = { type: 'item', portfolio: 'art', section: state.section, id: sid, subId: wi, title: w?.title || `Item ${wi + 1}`, color: meta.color };
-        btn.addEventListener('click', () => openFileTab(spec));
+        const ckey = `item:art:${state.section}:${sid}:${wi}`;
+        btn.classList.toggle('is-picked', state.pickedKey === ckey);
+        btn.title = 'Double-click or drag to File Editor';
+        btn.addEventListener('click', () => { state.pickedKey = ckey; renderDockItems(); });
+        btn.addEventListener('dblclick', () => openFileTab(spec));
         btn.addEventListener('dragstart', (e) => {
           e.dataTransfer.setData('text/studio-file', JSON.stringify(spec));
           e.dataTransfer.setData('text/studio-move-child', JSON.stringify({ sec: meta.artKey, seriesId: sid, workIdx: wi }));
@@ -1355,7 +1630,11 @@ export function createStudioIDE(ctx) {
         const id = row.dataset.dragStandalone;
         const it = list.find((x) => x.id === id);
         const spec = { type: 'item', portfolio: 'art', section: state.section, id, title: it?.title || 'Item', color: meta.color };
-        row.querySelector('[data-open-standalone]')?.addEventListener('click', () => openFileTab(spec));
+        const ikey = `item:art:${state.section}:${id}:`;
+        row.classList.toggle('is-picked', state.pickedKey === ikey);
+        row.title = 'Double-click or drag to File Editor';
+        row.querySelector('[data-open-standalone]')?.addEventListener('click', () => { state.pickedKey = ikey; renderDockItems(); });
+        row.querySelector('[data-open-standalone]')?.addEventListener('dblclick', () => openFileTab(spec));
         row.addEventListener('dragstart', (e) => {
           e.dataTransfer.setData('text/studio-file', JSON.stringify(spec));
           e.dataTransfer.setData('text/studio-move-item', JSON.stringify({ sec: meta.artKey, itemId: id }));
@@ -1541,7 +1820,11 @@ export function createStudioIDE(ctx) {
       const id = row.dataset.devRow;
       const it = list.find((x) => x.id === id);
       const spec = { type: 'dev-item', portfolio: 'dev', section: state.section, id, title: it?.[dCfg.nameKey] || 'Item', color: meta.color };
-      row.querySelector('[data-open-dev]')?.addEventListener('click', () => openFileTab(spec));
+      const dkey = `dev-item:dev:${state.section}:${id}:`;
+      row.classList.toggle('is-picked', state.pickedKey === dkey);
+      row.title = 'Double-click or drag to File Editor';
+      row.querySelector('[data-open-dev]')?.addEventListener('click', () => { state.pickedKey = dkey; renderDockItems(); });
+      row.querySelector('[data-open-dev]')?.addEventListener('dblclick', () => openFileTab(spec));
       row.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/studio-file', JSON.stringify(spec)));
     });
   }
@@ -1741,7 +2024,7 @@ export function createStudioIDE(ctx) {
         <div class="fe-empty">
           ${ICO.layers}
           <div><strong>File Editor</strong></div>
-          <div>Click or drag any item, series, strip, review, or media file here to open it.</div>
+          <div>Double-click or drag any item, series, strip, review, or media file here to open it.</div>
         </div>
       `;
       return;
@@ -1749,7 +2032,9 @@ export function createStudioIDE(ctx) {
 
     canvas.style.setProperty('--sec-color', activeTab.color || '#4c6ef5');
     renderActiveFile(canvas, activeTab);
-    enhanceTextareas(canvas);
+    enhanceTextareas(canvas, activeTab);
+    enhanceCustomSelects(canvas);
+    wirePreviewLightboxes(canvas);
     wireMediaDropTargets(canvas);
 
     tabbar.querySelector('#fe-expand-all')?.addEventListener('click', () => {
@@ -2729,6 +3014,42 @@ export function createStudioIDE(ctx) {
               <div class="st-field"><label>Description</label><textarea class="st-textarea" id="df-body">${esc((item.body || []).join('\n\n'))}</textarea></div>
             </div>
           </details>
+          ${tab.section === 'projects' ? `
+            <details class="st-acc" open>
+              <summary class="st-acc-head">
+                <span class="st-acc-title">Collaborators</span>
+                <span class="st-acc-right">
+                  <span class="st-acc-meta">${(item.collaborators || []).length}</span>
+                  <svg class="st-acc-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                </span>
+              </summary>
+              <div class="st-acc-body">
+                <div class="fe-collab-list">
+                  ${(item.collaborators || []).length ? (item.collaborators || []).map((col, ci) => `
+                    <div class="fe-collab-row" data-col-i="${ci}">
+                      <div class="fe-collab-top">
+                        ${col.photo
+                          ? `<img class="fe-collab-thumb" src="${esc(col.photo)}" alt="${esc(col.name || '')}" />`
+                          : `<span class="fe-collab-thumb">${esc((col.name || 'C').slice(0, 2).toUpperCase())}</span>`}
+                        <div class="dt-cover-row" style="flex:1;margin:0;padding:4px 6px;">
+                          <input class="st-input" data-col-f="photo" value="${esc(col.photo || '')}" placeholder="Photo URL (or drop from Media Pool)" />
+                          <button type="button" class="st-icon-btn" data-col-pick="${ci}" title="Pick Photo">${ICO.image}</button>
+                        </div>
+                        <button type="button" class="st-icon-btn st-icon-btn--danger" data-col-del="${ci}" title="Remove Collaborator">${ICO.trash}</button>
+                      </div>
+                      <div class="dt-grid-2">
+                        <div class="st-field"><label>Name</label><input class="st-input" data-col-f="name" value="${esc(col.name || '')}" placeholder="Collaborator name" /></div>
+                        <div class="st-field"><label>Link (Optional)</label><input class="st-input" data-col-f="url" value="${esc(col.url || '')}" placeholder="https://portfolio-or-github…" /></div>
+                      </div>
+                    </div>
+                  `).join('') : `<div class="dt-empty-inline" style="padding:10px;">No collaborators added yet.</div>`}
+                </div>
+                <button type="button" class="st-pill-btn st-pill-btn--primary" id="fe-add-collab" style="align-self:flex-start;">
+                  ${ICO.plus}<span>Add Collaborator</span>
+                </button>
+              </div>
+            </details>
+          ` : ''}
         </div>
       `;
       canvas.querySelectorAll('[data-df]').forEach((el) => {
@@ -2745,25 +3066,59 @@ export function createStudioIDE(ctx) {
       canvas.querySelector('#fe-pick-dev')?.addEventListener('click', () => openAssetPicker(tab.section, (u) => { mutateAndSync(() => { item.coverImage = u; }); renderFileEditor(); }));
       canvas.querySelector('#fe-eye')?.addEventListener('click', () => { mutateAndSync(() => { item.visible = item.visible === false; }); renderDockItems(); renderFileEditor(); });
       canvas.querySelector('#fe-del')?.addEventListener('click', () => { if (!confirm('Delete this item?')) return; mutateAndSync(() => { const i = arr.findIndex((x) => x.id === item.id); if (i >= 0) arr.splice(i, 1); }); closeFileTab(tab.key); renderSidePanel(); renderDockItems(); });
-      return;
-    }
 
-    // J. DEV THEME & DESK
-    if (tab.type === 'dev-ws') {
-      const th = workspaceStore.sceneLayout.theme || (workspaceStore.sceneLayout.theme = {});
-      canvas.innerHTML = `
-        <div class="fe-inner">
-          <div class="dt-head"><div class="dt-head-title-wrap">${ICO.sliders}<div class="dt-head-title">${esc(tab.title)}</div></div></div>
-          <div class="dt-card">
-            <div class="dt-grid-2">
-              <div class="st-field"><label>Desk Color</label><input class="st-color" id="ws-desk" type="color" value="${esc(th.deskTone || '#0a0b10')}" /></div>
-              <div class="st-field"><label>Surface Background</label><input class="st-color" id="ws-bg" type="color" value="${esc(th.surfaceBg || '#06070a')}" /></div>
-            </div>
-          </div>
-        </div>
-      `;
-      canvas.querySelector('#ws-desk')?.addEventListener('input', (e) => mutateAndSync(() => { th.deskTone = e.target.value; }));
-      canvas.querySelector('#ws-bg')?.addEventListener('input', (e) => mutateAndSync(() => { th.surfaceBg = e.target.value; }));
+      if (tab.section === 'projects') {
+        canvas.querySelector('#fe-add-collab')?.addEventListener('click', () => {
+          mutateAndSync(() => {
+            if (!Array.isArray(item.collaborators)) item.collaborators = [];
+            item.collaborators.push({ id: slugId('col'), name: '', photo: '', url: '' });
+          });
+          renderFileEditor();
+        });
+        canvas.querySelectorAll('[data-col-i]').forEach((row) => {
+          const ci = parseInt(row.dataset.colI, 10);
+          row.querySelectorAll('[data-col-f]').forEach((inp) => {
+            inp.addEventListener('input', () => {
+              mutateAndSync(() => {
+                if (!Array.isArray(item.collaborators)) item.collaborators = [];
+                if (item.collaborators[ci]) item.collaborators[ci][inp.dataset.colF] = inp.value;
+              });
+              if (inp.dataset.colF === 'photo') {
+                const th = row.querySelector('.fe-collab-thumb');
+                if (th && inp.value) {
+                  if (th.tagName === 'IMG') {
+                    th.src = inp.value;
+                  } else {
+                    const ni = document.createElement('img');
+                    ni.className = 'fe-collab-thumb';
+                    ni.src = inp.value;
+                    ni.alt = '';
+                    th.replaceWith(ni);
+                    wirePreviewLightboxes(row);
+                  }
+                }
+              }
+            });
+          });
+        });
+        canvas.querySelectorAll('[data-col-pick]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const ci = parseInt(btn.dataset.colPick, 10);
+            openAssetPicker('portrait', (u) => {
+              mutateAndSync(() => { if (item.collaborators?.[ci]) item.collaborators[ci].photo = u; });
+              renderFileEditor();
+            });
+          });
+        });
+        canvas.querySelectorAll('[data-col-del]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const ci = parseInt(btn.dataset.colDel, 10);
+            mutateAndSync(() => { item.collaborators?.splice(ci, 1); });
+            renderFileEditor();
+          });
+        });
+      }
+      return;
     }
   }
 
@@ -2786,7 +3141,7 @@ export function createStudioIDE(ctx) {
     },
     setSection: (sec, port = null) => {
       if (port) state.portfolio = port === 'art' ? 'art' : 'dev';
-      state.section = sec === 'identity' ? 'summary' : sec;
+      state.section = (sec === 'identity' || sec === 'workspace') ? 'summary' : sec;
       if (!state.showItems) { state.showItems = true; persistPrefs(); }
       syncAll();
     },
@@ -2802,6 +3157,7 @@ export function createStudioIDE(ctx) {
       renderSidePanel();
       renderDock();
     },
+    enhanceSelects: enhanceCustomSelects,
     openFileTab,
     syncAll,
     getState: () => state

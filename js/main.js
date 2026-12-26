@@ -4,7 +4,7 @@
 
 import { workspaceStore, applyWorkspaceTheme, filterVisibleContent } from './modules/supabase-client.js?v=31';
 import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=61';
-import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=35';
+import { initChromaPanels, renderLightweightSummary } from './modules/chroma-panels.js?v=36';
 import { initStealthKeyholeAuth } from './modules/admin-auth.js?v=21';
 
 function initLiveClock() {

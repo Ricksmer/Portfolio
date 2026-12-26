@@ -15,9 +15,9 @@ import {
   createDefaultSceneLayout
 } from './modules/supabase-client.js?v=31';
 import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=61';
-import { initChromaPanels } from './modules/chroma-panels.js?v=35';
+import { initChromaPanels } from './modules/chroma-panels.js?v=36';
 import { initStudioGaeo } from './modules/studio-gaeo.js?v=3';
-import { createStudioIDE } from './modules/studio-ide.js?v=2';
+import { createStudioIDE } from './modules/studio-ide.js?v=3';
 
 // ============================================================================
 // Crisp Minimal SVG Icons
@@ -92,8 +92,8 @@ const ROOM_TO_DETAILS_TAB = {
   experience: 'experience',
   creative: 'creative',
   stack: 'stack',
-  contact: 'identity',
-  coffee: 'workspace'
+  contact: 'summary',
+  coffee: 'summary'
 };
 
 const DETAILS_TABS = [
@@ -104,8 +104,7 @@ const DETAILS_TABS = [
   { id: 'stack', label: 'Tech Stack', short: 'Languages & Tools', group: 'Portfolio Pages', color: '#8b5cf6', icon: ICO.layers },
   { id: 'reviews', label: 'Peer Reviews', short: 'Approve & Display', group: 'Community', color: '#eab308', icon: ICO.sticky },
   { id: 'assets', label: 'Files & Assets', short: 'Uploads & Media', group: 'Library & Studio', color: '#0ea5e9', icon: ICO.folder },
-  { id: 'identity', label: 'Identity & Contact', short: 'Bio, Portrait & Links', group: 'Library & Studio', color: '#ec4899', icon: ICO.user },
-  { id: 'workspace', label: 'Theme & Desk', short: 'Colors, Borders & Layout', group: 'Library & Studio', color: '#64748b', icon: ICO.sliders }
+  { id: 'identity', label: 'Summary', short: 'Bio, Portrait & Links', group: 'Library & Studio', color: '#ec4899', icon: ICO.user }
 ];
 
 const ART_DETAILS_TABS = [
@@ -1195,8 +1194,8 @@ async function mountStudioShell() {
     });
 
     insp.querySelector('#insp-jump-details')?.addEventListener('click', () => {
-      const mapped = ROOM_TO_DETAILS_TAB[rid] || 'workspace';
-      const targetTab = mapped === 'identity' ? 'summary' : mapped;
+      const mapped = ROOM_TO_DETAILS_TAB[rid] || 'projects';
+      const targetTab = (mapped === 'identity' || mapped === 'workspace') ? 'summary' : mapped;
       activeDetailsTab = targetTab;
       ide?.setSection(targetTab, 'dev');
       switchMode('details');
@@ -1473,8 +1472,10 @@ async function mountStudioShell() {
           catSel.appendChild(opt);
         }
         if (catSel) catSel.value = clean;
+        ide?.enhanceSelects?.(body);
         toast(`Added category "${clean}"`);
       });
+      ide?.enhanceSelects?.(body);
       drop?.addEventListener('click', () => fileInp?.click());
       fileInp?.addEventListener('change', async () => {
         const file = fileInp.files?.[0];
@@ -4003,7 +4004,6 @@ async function mountStudioShell() {
         { portfolio: 'dev', tab: 'stack', label: 'Tech Stack' },
         { portfolio: 'dev', tab: 'summary', label: 'Summary' },
         { portfolio: 'dev', tab: 'reviews', label: 'Peer Reviews' },
-        { portfolio: 'dev', tab: 'workspace', label: 'Theme & Desk' },
         { portfolio: 'art', tab: 'art-pubmats', label: 'Pubmats & Campaigns' },
         { portfolio: 'art', tab: 'art-editorial', label: 'Editorial & Prints' },
         { portfolio: 'art', tab: 'art-artifacts', label: 'Visual Artifacts' },

@@ -3192,3 +3192,324 @@ details.dt-work-acc > summary.dt-work-row-head::-webkit-details-marker {
     display: none;
   }
 }
+
+
+/* ==========================================================================
+   CUSTOM NEUMORPHIC DROPDOWN (.st-dd) — Zero Clunky OS Native <select>
+   ========================================================================== */
+.st-dd {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.st-dd-native {
+  display: none !important;
+}
+
+.st-dd-trigger {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid var(--nm-border);
+  background: var(--nm-surface);
+  box-shadow: var(--nm-shadow-sm);
+  color: var(--nm-ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.st-dd.is-sm .st-dd-trigger {
+  height: 33px;
+  padding: 0 10px;
+  font-size: 0.78rem;
+  border-radius: 10px;
+}
+
+.st-dd-trigger:hover {
+  border-color: color-mix(in srgb, var(--sec-color, var(--ws-accent)) 36%, transparent);
+}
+
+.st-dd.is-open .st-dd-trigger {
+  box-shadow: var(--nm-shadow-in);
+  border-color: color-mix(in srgb, var(--sec-color, var(--ws-accent)) 45%, transparent);
+}
+
+.st-dd-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: capitalize;
+}
+
+.st-dd-chev {
+  color: var(--nm-muted);
+  flex-shrink: 0;
+  transition: transform 0.16s ease;
+}
+
+.st-dd.is-open .st-dd-chev {
+  transform: rotate(180deg);
+  color: var(--sec-color, var(--ws-accent));
+}
+
+.st-dd-menu {
+  position: fixed;
+  z-index: 120;
+  min-width: 170px;
+  max-height: 248px;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--nm-tone-editor, var(--nm-surface));
+  box-shadow: var(--nm-shadow-out), 0 14px 34px rgba(15, 23, 42, 0.22);
+  border: 1px solid var(--nm-border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  scrollbar-width: none;
+}
+
+.st-dd-menu::-webkit-scrollbar {
+  display: none;
+}
+
+.st-dd-opt {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--nm-ink-2);
+  font-size: 0.82rem;
+  font-weight: 500;
+  text-align: left;
+  text-transform: capitalize;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+
+.st-dd-opt:hover {
+  background: var(--nm-surface-alt);
+  color: var(--nm-ink);
+}
+
+.st-dd-opt.is-selected {
+  background: color-mix(in srgb, var(--sec-color, var(--ws-accent)) 14%, var(--nm-surface));
+  color: var(--sec-color, var(--ws-accent));
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   FULLSCREEN IMAGE LIGHTBOX OVERLAY (Only Top-Right Close X Button)
+   ========================================================================== */
+img.dt-mini-thumb,
+img.fe-media-preview,
+img.fe-child-thumb,
+img.fe-collab-thumb {
+  cursor: zoom-in;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+img.dt-mini-thumb:hover,
+img.fe-media-preview:hover,
+img.fe-collab-thumb:hover {
+  filter: brightness(1.06);
+}
+
+.st-img-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: rgba(8, 10, 15, 0.9);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+
+.st-img-lightbox[hidden] {
+  display: none;
+}
+
+.st-img-lightbox-img {
+  max-width: 94vw;
+  max-height: 90vh;
+  object-fit: contain;
+  border-radius: 12px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
+.st-img-lightbox-close {
+  position: fixed;
+  top: 20px;
+  right: 22px;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(20, 24, 34, 0.72);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.st-img-lightbox-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+  transform: scale(1.05);
+}
+
+/* ==========================================================================
+   ITEMS PANEL SINGLE-CLICK SELECTION HIGHLIGHT (Double-Click or Drag to Open)
+   ========================================================================== */
+.tree-row.is-picked,
+.tree-child-row.is-picked,
+.tree-standalone-row.is-picked {
+  outline: 1.5px solid color-mix(in srgb, var(--sec-color, var(--ws-accent)) 55%, transparent);
+  outline-offset: -1px;
+}
+
+/* ==========================================================================
+   TEXTAREA ACTION STACK: EXPAND + AUTO-CAPTION / PARAPHRASER
+   ========================================================================== */
+.st-ta-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.st-ai-field-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--nm-border);
+  background: var(--nm-surface);
+  box-shadow: var(--nm-shadow-sm);
+  color: var(--sec-color, var(--ws-accent));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.st-ai-field-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--sec-color, var(--ws-accent));
+}
+
+.st-ai-field-btn.is-open {
+  box-shadow: var(--nm-shadow-in);
+}
+
+.st-ai-tray {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--nm-surface-alt);
+  box-shadow: var(--nm-shadow-in);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.st-ai-tray-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--nm-muted);
+  padding: 0 4px;
+}
+
+.st-ai-option {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--nm-border);
+  background: var(--nm-tone-editor, var(--nm-surface));
+  box-shadow: var(--nm-shadow-sm);
+  color: var(--nm-ink);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: all 0.14s ease;
+}
+
+.st-ai-option:hover {
+  border-color: var(--sec-color, var(--ws-accent));
+  transform: translateY(-1px);
+}
+
+.st-ai-option-tag {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sec-color, var(--ws-accent));
+}
+
+/* ==========================================================================
+   PROJECT COLLABORATORS EDITOR CARDS
+   ========================================================================== */
+.fe-collab-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fe-collab-row {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--nm-surface);
+  box-shadow: var(--nm-shadow-sm);
+  border: 1px solid var(--nm-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fe-collab-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.fe-collab-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--nm-surface-alt);
+  box-shadow: var(--nm-shadow-in);
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nm-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
