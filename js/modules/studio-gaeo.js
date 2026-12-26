@@ -1,6 +1,6 @@
 /**
- * Studio-Gaeo — Interactive Workspace Navigation & Action Helper
- * Searches across every Dev & Art item/series/record and executes Studio actions directly.
+ * Studio-Gaeo — Minimal Navigation & Action Helper
+ * Simple, direct responses without quick-suggestion clutter.
  */
 
 export function initStudioGaeo(api) {
@@ -51,19 +51,10 @@ export function initStudioGaeo(api) {
       </button>
     </div>
 
-    <div class="st-gaeo-quick" id="st-gaeo-quick">
-      <button type="button" class="st-gaeo-chip" data-gaeo-cmd="media">Media Pool</button>
-      <button type="button" class="st-gaeo-chip" data-gaeo-cmd="audio">Audio</button>
-      <button type="button" class="st-gaeo-chip" data-gaeo-cmd="reviews">Reviews</button>
-      <button type="button" class="st-gaeo-chip" data-gaeo-cmd="hidden">Hidden</button>
-      <button type="button" class="st-gaeo-chip" data-gaeo-cmd="theme">Theme</button>
-      <button type="button" class="st-gaeo-chip" data-gaeo-cmd="reset-grid">Reset Panels</button>
-    </div>
-
     <div class="st-gaeo-feed" id="st-gaeo-feed"></div>
 
     <form class="st-gaeo-form" id="st-gaeo-form">
-      <input type="text" id="st-gaeo-input" class="st-input" placeholder="Find an item, section, or action…" autocomplete="off" />
+      <input type="text" id="st-gaeo-input" class="st-input" placeholder="Search or run a command…" autocomplete="off" />
       <button type="submit" class="st-icon-btn st-icon-btn--accent" aria-label="Send">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
       </button>
@@ -85,9 +76,7 @@ export function initStudioGaeo(api) {
       </div>
     ` : ''}`;
     actions.forEach((a, i) => {
-      div.querySelector(`[data-act-i="${i}"]`)?.addEventListener('click', () => {
-        a.run?.();
-      });
+      div.querySelector(`[data-act-i="${i}"]`)?.addEventListener('click', () => a.run?.());
     });
     feedEl.appendChild(div);
     feedEl.scrollTop = feedEl.scrollHeight;
@@ -95,8 +84,7 @@ export function initStudioGaeo(api) {
 
   const greet = () => {
     feedEl.innerHTML = '';
-    const stats = api.getStats();
-    pushMsg(`Hey! I can jump straight to any Dev or Art item, toggle your Media Pool, open Audio settings, find hidden works (${stats.hiddenCount} hidden), or switch themes.`);
+    pushMsg('Hi. Ask me to find an item, open a section, or run an action.');
   };
 
   const runCommand = (raw) => {
@@ -104,51 +92,50 @@ export function initStudioGaeo(api) {
     if (!q) return;
     const ql = q.toLowerCase();
 
-    // Direct commands
     if (/^(media|pool|upload|files?|assets?)/.test(ql) || ql.includes('media pool')) {
       api.toggleMediaPool(true);
-      pushMsg('Opened the Media Pool — upload files or drag any tile onto an image/audio field.');
+      pushMsg('Media Pool opened.');
       return;
     }
     if (ql.includes('audio') || ql.includes('music') || ql.includes('song') || ql.includes('volume') || ql.includes('sound')) {
       api.openAudioSettings();
-      pushMsg('Switched to Model Mode and opened Studio Audio settings in the right inspector.');
+      pushMsg('Audio settings opened.');
       return;
     }
     if (ql.includes('theme') || ql.includes('dark') || ql.includes('light')) {
       const target = ql.includes('dark') ? 'dark' : (ql.includes('light') ? 'light' : null);
       const next = api.setTheme(target);
-      pushMsg(`Switched Studio to ${next} theme.`);
+      pushMsg(`Switched to ${next} theme.`);
       return;
     }
-    if (ql.includes('reset grid') || ql.includes('reset layout') || ql.includes('reset panel')) {
+    if (ql.includes('reset')) {
       api.resetGrid();
-      pushMsg('Reset panel widths to default layout.');
+      pushMsg('Panels reset.');
       return;
     }
     if (ql.includes('save') || ql.includes('publish')) {
       api.saveNow();
-      pushMsg('Saving all changes to Supabase…');
+      pushMsg('Saving changes.');
       return;
     }
     if (ql.includes('expand')) {
       api.setAllExpanded(true);
-      pushMsg('Expanded all sections and long text fields.');
+      pushMsg('Expanded all.');
       return;
     }
     if (ql.includes('collapse')) {
       api.setAllExpanded(false);
-      pushMsg('Collapsed all sections and text fields.');
+      pushMsg('Collapsed all.');
       return;
     }
     if (ql.includes('model')) {
       api.switchMode('model');
-      pushMsg('Opened Model Mode.');
+      pushMsg('Model mode opened.');
       return;
     }
     if (ql.includes('preview') || ql.includes('render')) {
       api.switchMode('render');
-      pushMsg('Opened live 3D Preview.');
+      pushMsg('Preview opened.');
       return;
     }
     if (ql.includes('dev') && (ql.includes('switch') || ql.includes('open') || ql.includes('go'))) {
@@ -162,55 +149,52 @@ export function initStudioGaeo(api) {
       return;
     }
     if (ql.includes('review')) {
-      const acts = [
-        { label: 'Dev Reviews', run: () => api.goTo('dev', 'reviews') },
-        { label: 'Art Reviews', run: () => api.goTo('art', 'art-reviews') }
-      ];
-      pushMsg('Choose which Peer Reviews queue to open:', acts);
+      pushMsg('Select reviews:', [
+        { label: 'Peer Reviews', run: () => api.goTo('dev', 'reviews') },
+        { label: 'Creative Reviews', run: () => api.goTo('art', 'art-reviews') }
+      ]);
       return;
     }
     if (ql.includes('hidden')) {
       const hidden = api.findHiddenItems();
       if (!hidden.length) {
-        pushMsg('Everything is currently visible — zero hidden items!');
+        pushMsg('No hidden items.');
         return;
       }
-      pushMsg(`Found ${hidden.length} hidden item(s):`, hidden.slice(0, 8).map((h) => ({
-        label: `${h.portfolio.toUpperCase()} · ${h.title}`,
+      pushMsg(`${hidden.length} hidden:`, hidden.slice(0, 8).map((h) => ({
+        label: h.title,
         run: () => api.goTo(h.portfolio, h.tab, h.id, h.title)
       })));
       return;
     }
     if (ql.includes('new series') || ql.includes('add series')) {
       api.triggerAdd('series');
-      pushMsg('Created a new Series in the current section.');
+      pushMsg('Series created.');
       return;
     }
     if (ql.includes('new item') || ql.includes('add item')) {
       api.triggerAdd('item');
-      pushMsg('Created a new Item in the current section.');
+      pushMsg('Item created.');
       return;
     }
 
-    // Section navigation match
     const secHit = api.findSection(ql);
     if (secHit) {
       api.goTo(secHit.portfolio, secHit.tab);
-      pushMsg(`Jumped to ${secHit.label} (${secHit.portfolio === 'art' ? 'Art' : 'Dev'}).`);
+      pushMsg(`Opened ${secHit.label}.`);
       return;
     }
 
-    // Search all items & records across both portfolios
     const matches = api.searchRecords(ql);
     if (matches.length) {
-      pushMsg(`Found ${matches.length} matching record(s):`, matches.slice(0, 7).map((m) => ({
+      pushMsg(`${matches.length} found:`, matches.slice(0, 7).map((m) => ({
         label: `${m.badge} · ${m.title}`,
         run: () => api.goTo(m.portfolio, m.tab, m.id, m.title)
       })));
       return;
     }
 
-    pushMsg('Try typing an item title (e.g. "Pinoy Party", "RentTaBai"), a section ("Pubmats", "Brand Systems", "Projects"), or an action ("audio", "media pool", "hidden", "dark theme", "save").');
+    pushMsg('Nothing found. Try an item name, section, or action.');
   };
 
   fab.addEventListener('click', () => {
@@ -226,14 +210,6 @@ export function initStudioGaeo(api) {
   panel.querySelector('#st-gaeo-close')?.addEventListener('click', () => {
     panel.hidden = true;
     fab.classList.remove('is-open');
-  });
-
-  panel.querySelectorAll('[data-gaeo-cmd]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const cmd = btn.dataset.gaeoCmd;
-      if (cmd === 'reset-grid') runCommand('reset grid');
-      else runCommand(cmd);
-    });
   });
 
   panel.querySelector('#st-gaeo-form')?.addEventListener('submit', (e) => {

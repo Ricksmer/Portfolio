@@ -86,8 +86,343 @@ export function createStudioIDE(ctx) {
     reviewFilter: 'pending',
     expandedIds: new Set(),
     openTabs: [],
-    activeTabKey: null
+    activeTabKey: null,
+    mediaFolderId: null,
+    amFolderId: null,
+    uploadCategory: 'mockup',
+    amCategoryFilter: 'all'
   };
+
+  // ==========================================================================
+  // Media Categories + Nested Folder File System Helpers (Synced to Supabase!)
+  // ==========================================================================
+  const DEFAULT_MEDIA_CATEGORIES = [
+    'mockup', 'logo', 'pubmat', 'poster', 'portrait', 'artifact',
+    'brand', 'banner', 'screenshot', 'ui', 'audio', 'video', 'other'
+  ];
+
+  function ensureMediaMeta() {
+    const c = workspaceStore.content || (workspaceStore.content = {});
+    if (!c.mediaMeta || typeof c.mediaMeta !== 'object') {
+      c.mediaMeta = { categories: [...DEFAULT_MEDIA_CATEGORIES], folders: [], assetFolders: {} };
+    }
+    if (!Array.isArray(c.mediaMeta.categories)) c.mediaMeta.categories = [...DEFAULT_MEDIA_CATEGORIES];
+    if (!Array.isArray(c.mediaMeta.folders)) c.mediaMeta.folders = [];
+    if (!c.mediaMeta.assetFolders || typeof c.mediaMeta.assetFolders !== 'object') c.mediaMeta.assetFolders = {};
+    return c.mediaMeta;
+  }
+
+  function getAllCategories() {
+    const mm = ensureMediaMeta();
+    const set = new Set([...DEFAULT_MEDIA_CATEGORIES, ...(mm.categories || [])]);
+    (workspaceStore.assets || []).forEach((a) => {
+      if (a?.category && String(a.category).trim()) set.add(String(a.category).trim().toLowerCase());
+    });
+    return Array.from(set);
+  }
+
+  function addCustomCategoryInteractive(onAdded) {
+    const raw = prompt('New category name (e.g. packaging, illustration, icon):');
+    const clean = String(raw || '').trim().toLowerCase().replace(/\s+/g, '-');
+    if (!clean) return;
+    mutateAndSync(() => {
+      const mm = ensureMediaMeta();
+      if (!mm.categories.includes(clean)) mm.categories.push(clean);
+    });
+    toast(`Added category "${clean}"`);
+    onAdded?.(clean);
+  }
+
+  function getFolderById(id) {
+    if (!id) return null;
+    return ensureMediaMeta().folders.find((f) => f.id === id) || null;
+  }
+
+  function getFolderPath(folderId) {
+    const path = [];
+    const seen = new Set();
+    let cur = getFolderById(folderId);
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      path.unshift(cur);
+      cur = getFolderById(cur.parentId);
+    }
+    return path;
+  }
+
+  function isDescendantFolder(possibleChildId, ancestorId) {
+    if (!possibleChildId || !ancestorId) return false;
+    if (possibleChildId === ancestorId) return true;
+    const seen = new Set();
+    let cur = getFolderById(possibleChildId);
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      if (cur.parentId === ancestorId) return true;
+      cur = getFolderById(cur.parentId);
+    }
+    return false;
+  }
+
+  function getAllFoldersWithPath(parentId = null, prefix = '') {
+    const mm = ensureMediaMeta();
+    const out = [];
+    mm.folders
+      .filter((f) => (f.parentId || null) === (parentId || null))
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')))
+      .forEach((f) => {
+        const label = prefix ? `${prefix} / ${f.name}` : f.name;
+        out.push({ id: f.id, label, folder: f });
+        out.push(...getAllFoldersWithPath(f.id, label));
+      });
+    return out;
+  }
+
+  function createFolderIn(parentId = null, name = '') {
+    const clean = String(name || '').trim();
+    if (!clean) return null;
+    const mm = ensureMediaMeta();
+    const existing = mm.folders.find(
+      (f) => (f.parentId || null) === (parentId || null) && String(f.name || '').toLowerCase() === clean.toLowerCase()
+    );
+    if (existing) return existing;
+    const f = { id: slugId('fld'), name: clean, parentId: parentId || null };
+    mutateAndSync(() => {
+      ensureMediaMeta().folders.push(f);
+    });
+    return f;
+  }
+
+  function renameFolderInteractive(folderId, onDone) {
+    const f = getFolderById(folderId);
+    if (!f) return;
+    const next = prompt('Rename folder:', f.name || '');
+    const clean = String(next || '').trim();
+    if (!clean || clean === f.name) return;
+    mutateAndSync(() => {
+      const target = ensureMediaMeta().folders.find((x) => x.id === folderId);
+      if (target) target.name = clean;
+    });
+    toast(`Renamed folder to "${clean}"`);
+    onDone?.();
+  }
+
+  function deleteFolderSafe(folderId, onDone) {
+    const f = getFolderById(folderId);
+    if (!f || !confirm(`Delete folder "${f.name}"? Items inside will move up to the parent folder.`)) return;
+    const parentId = f.parentId || null;
+    mutateAndSync(() => {
+      const mm = ensureMediaMeta();
+      mm.folders.forEach((child) => {
+        if (child.parentId === folderId) child.parentId = parentId;
+      });
+      Object.keys(mm.assetFolders).forEach((aid) => {
+        if (mm.assetFolders[aid] === folderId) {
+          if (parentId) mm.assetFolders[aid] = parentId;
+          else delete mm.assetFolders[aid];
+        }
+      });
+      mm.folders = mm.folders.filter((x) => x.id !== folderId);
+    });
+    if (state.mediaFolderId === folderId) state.mediaFolderId = parentId;
+    if (state.amFolderId === folderId) state.amFolderId = parentId;
+    toast('Folder deleted');
+    onDone?.();
+  }
+
+  function assignAssetToFolder(assetId, folderId) {
+    mutateAndSync(() => {
+      const mm = ensureMediaMeta();
+      if (folderId) mm.assetFolders[String(assetId)] = folderId;
+      else delete mm.assetFolders[String(assetId)];
+    });
+  }
+
+  function moveFolderTo(folderId, targetParentId) {
+    if (!folderId || folderId === targetParentId) return false;
+    if (targetParentId && isDescendantFolder(targetParentId, folderId)) {
+      toast('Cannot move a folder inside itself');
+      return false;
+    }
+    mutateAndSync(() => {
+      const target = ensureMediaMeta().folders.find((x) => x.id === folderId);
+      if (target) target.parentId = targetParentId || null;
+    });
+    return true;
+  }
+
+  async function renameAssetInteractive(asset, onDone) {
+    if (!asset) return;
+    const next = prompt('Rename media:', asset.title || '');
+    const clean = String(next || '').trim();
+    if (!clean || clean === asset.title) return;
+    try {
+      await workspaceStore.updateAsset(asset.id, { title: clean });
+      updateTabTitle(`media:${asset.id}`, clean);
+      toast(`Renamed to "${clean}"`);
+      onDone?.();
+    } catch (err) {
+      toast('Rename failed: ' + (err?.message || 'error'));
+    }
+  }
+
+  // Strict Image-Only Filter for Folder Uploads (PNG, JPG, JPEG, WEBP, GIF, SVG, AVIF)
+  function isImageFile(file) {
+    if (!file) return false;
+    const name = String(file.name || '');
+    if (name.startsWith('.') || name.startsWith('._') || /^thumbs\.db$/i.test(name)) return false;
+    if (file.type && file.type.startsWith('image/')) return true;
+    return /\.(png|jpe?g|webp|gif|svg|avif|bmp)$/i.test(name);
+  }
+
+  async function uploadImageFolderBatch(entriesOrFiles, baseFolderId = null, category = 'mockup') {
+    const items = Array.from(entriesOrFiles || []);
+    if (!items.length) return;
+    const valid = [];
+    let skipped = 0;
+    for (const item of items) {
+      const file = item.file || item;
+      const relPath = item.relPath ?? file.webkitRelativePath ?? file.name;
+      if (isImageFile(file)) valid.push({ file, relPath });
+      else skipped++;
+    }
+    if (!valid.length) {
+      toast(`No image files found${skipped ? ` (skipped ${skipped} non-image files)` : ''}`);
+      return;
+    }
+    toast(`Uploading ${valid.length} image(s)${skipped ? ` · skipping ${skipped} non-image` : ''}…`);
+    let uploadedCount = 0;
+    for (const { file, relPath } of valid) {
+      const parts = String(relPath || '').split('/').filter(Boolean);
+      const dirParts = parts.length > 1 ? parts.slice(0, -1) : [];
+      let targetFolderId = baseFolderId || null;
+      for (const dirName of dirParts) {
+        const fld = createFolderIn(targetFolderId, dirName);
+        if (fld) targetFolderId = fld.id;
+      }
+      try {
+        const row = await workspaceStore.uploadAsset(file, { category: category || 'other' });
+        if (row && targetFolderId) assignAssetToFolder(row.id, targetFolderId);
+        uploadedCount++;
+      } catch {}
+    }
+    renderDockMedia();
+    renderFileEditor();
+    toast(`Uploaded ${uploadedCount} image(s)${skipped ? ` · skipped ${skipped} non-image` : ''}`);
+  }
+
+  async function extractDroppedFolderItems(dataTransfer) {
+    const dtItems = Array.from(dataTransfer?.items || []);
+    const entries = dtItems.map((it) => it.webkitGetAsEntry?.()).filter(Boolean);
+    const hasDir = entries.some((en) => en.isDirectory);
+    if (!hasDir) return { hasDir: false, files: Array.from(dataTransfer?.files || []) };
+
+    const collected = [];
+    const walk = (entry, prefix = '') => new Promise((resolve) => {
+      if (entry.isFile) {
+        entry.file((file) => {
+          collected.push({ file, relPath: prefix ? `${prefix}/${file.name}` : file.name });
+          resolve();
+        }, () => resolve());
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+        const readAll = () => {
+          reader.readEntries(async (batch) => {
+            if (!batch.length) { resolve(); return; }
+            for (const child of batch) await walk(child, nextPrefix);
+            readAll();
+          }, () => resolve());
+        };
+        readAll();
+      } else {
+        resolve();
+      }
+    });
+    for (const en of entries) await walk(en, '');
+    return { hasDir: true, files: collected };
+  }
+
+  // Custom Floating Scroll Indicator (Zero Boring Native Browser Scrollbars!)
+  function wireCustomScroll(pane) {
+    if (!pane) return;
+    const body = pane.querySelector('.dock-body');
+    if (!body) return;
+    let wrap = body.closest('.dock-scroll-wrap');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.className = 'dock-scroll-wrap';
+      body.parentNode.insertBefore(wrap, body);
+      wrap.appendChild(body);
+    }
+    let track = wrap.querySelector('.st-cscroll-track');
+    if (!track) {
+      track = document.createElement('div');
+      track.className = 'st-cscroll-track';
+      track.innerHTML = '<div class="st-cscroll-thumb"></div>';
+      wrap.appendChild(track);
+    }
+    const thumb = track.querySelector('.st-cscroll-thumb');
+
+    const update = () => {
+      const sh = body.scrollHeight;
+      const ch = body.clientHeight;
+      const st = body.scrollTop;
+      const maxScroll = Math.max(0, sh - ch);
+      const needed = maxScroll > 4;
+      track.classList.toggle('is-needed', needed);
+      wrap.classList.toggle('is-can-up', needed && st > 6);
+      wrap.classList.toggle('is-can-down', needed && st < maxScroll - 6);
+      if (!needed || !thumb) return;
+      const trackH = track.clientHeight || Math.max(40, ch - 16);
+      const thumbH = Math.max(28, Math.round((ch / sh) * trackH));
+      const maxTop = Math.max(1, trackH - thumbH);
+      const top = Math.round((st / maxScroll) * maxTop);
+      thumb.style.height = `${thumbH}px`;
+      thumb.style.transform = `translateY(${top}px)`;
+    };
+
+    body.addEventListener('scroll', update, { passive: true });
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(update);
+      ro.observe(body);
+      ro.observe(wrap);
+    }
+
+    // Drag custom thumb to scroll smoothly
+    thumb?.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const startY = e.clientY;
+      const startScroll = body.scrollTop;
+      const trackH = track.clientHeight || 1;
+      const thumbH = thumb.offsetHeight || 28;
+      const maxTop = Math.max(1, trackH - thumbH);
+      const maxScroll = Math.max(1, body.scrollHeight - body.clientHeight);
+      track.classList.add('is-active');
+      const onMove = (ev) => {
+        const dy = ev.clientY - startY;
+        body.scrollTop = startScroll + (dy / maxTop) * maxScroll;
+      };
+      const onUp = () => {
+        track.classList.remove('is-active');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+
+    // Click track to jump
+    track.addEventListener('pointerdown', (e) => {
+      if (e.target === thumb) return;
+      const rect = track.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(1, rect.height)));
+      body.scrollTo({ top: ratio * (body.scrollHeight - body.clientHeight), behavior: 'smooth' });
+    });
+
+    requestAnimationFrame(update);
+    setTimeout(update, 140);
+  }
 
   try {
     const saved = JSON.parse(localStorage.getItem('atelier_ide_state_v4') || 'null');
@@ -300,24 +635,17 @@ export function createStudioIDE(ctx) {
 
     rail.innerHTML = `
       <div class="st-nav-header"><span class="st-nav-kicker">Shortcuts</span></div>
-      <div class="st-shortcut-list">
-        <button type="button" class="st-shortcut-btn ${state.showMedia ? 'is-on' : ''}" id="sc-toggle-media" title="Toggle Media Pool Panel">
-          <span class="st-nav-ico" style="--nav-c:#0e8ea8;">${ICO.image}</span>
-          <span>Media Pool</span>
-          <span class="st-shortcut-dot"></span>
+      <div class="st-shortcut-row">
+        <button type="button" class="st-shortcut-sq ${state.showMedia ? 'is-on' : ''}" id="sc-toggle-media" style="--sc-c:#0e8ea8;" title="Media Pool" aria-label="Toggle Media Pool">
+          ${ICO.image}
         </button>
-        <button type="button" class="st-shortcut-btn ${state.showItems ? 'is-on' : ''}" id="sc-toggle-items" title="Toggle Items Panel">
-          <span class="st-nav-ico" style="--nav-c:#4c6ef5;">${ICO.layers}</span>
-          <span>Items Panel</span>
-          <span class="st-shortcut-dot"></span>
+        <button type="button" class="st-shortcut-sq ${state.showItems ? 'is-on' : ''}" id="sc-toggle-items" style="--sc-c:#4c6ef5;" title="Items Panel" aria-label="Toggle Items Panel">
+          ${ICO.layers}
         </button>
-        <button type="button" class="st-shortcut-btn" id="sc-toggle-theme" title="Switch Light / Dark Theme">
-          <span class="st-nav-ico" style="--nav-c:#c48a1e;">
-            ${curTheme === 'dark'
-              ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>'
-              : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'}
-          </span>
-          <span>${curTheme === 'dark' ? 'Light Theme' : 'Dark Theme'}</span>
+        <button type="button" class="st-shortcut-sq" id="sc-toggle-theme" style="--sc-c:#c48a1e;" title="${curTheme === 'dark' ? 'Switch to Light Theme' : 'Switch to Dark Theme'}" aria-label="Switch Theme">
+          ${curTheme === 'dark'
+            ? '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>'
+            : '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'}
         </button>
       </div>
 
@@ -415,7 +743,17 @@ export function createStudioIDE(ctx) {
   function renderDockMedia() {
     const pane = document.getElementById('dock-media-pane');
     if (!pane) return;
+    const mm = ensureMediaMeta();
+    const cats = getAllCategories();
+    if (!cats.includes(state.uploadCategory)) state.uploadCategory = cats[0] || 'mockup';
     const assets = workspaceStore.assets || [];
+    const curFolderId = state.mediaFolderId || null;
+    const path = getFolderPath(curFolderId);
+    const subFolders = mm.folders
+      .filter((f) => (f.parentId || null) === curFolderId)
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+    const folderAssets = assets.filter((a) => (mm.assetFolders[String(a.id)] || null) === curFolderId);
+
     const isAudioUrl = (u = '') => /\.(mp3|wav|ogg|m4a|flac)(\?|$)/i.test(u);
     const isVideoUrl = (u = '') => /\.(mp4|webm|mov)(\?|$)/i.test(u);
 
@@ -424,18 +762,46 @@ export function createStudioIDE(ctx) {
         <div class="dock-head-title">${ICO.image}<span>Media Pool</span></div>
         <div class="dock-head-actions">
           <button type="button" class="st-icon-btn" id="mp-open-assets-mgr" title="Files & Assets Manager" aria-label="Files & Assets">${ICO.folder}</button>
-          <label class="st-icon-btn st-icon-btn--accent" title="Upload Media" style="cursor:pointer;">
+          <label class="st-icon-btn" title="Upload Image Folder" style="cursor:pointer;">
+            ${ICO.folderUp}
+            <input type="file" id="mp-dock-folder-upload" webkitdirectory directory multiple hidden />
+          </label>
+          <label class="st-icon-btn st-icon-btn--accent" title="Upload Files" style="cursor:pointer;">
             ${ICO.upload}
             <input type="file" id="mp-dock-upload" accept="image/*,video/*,audio/*" multiple hidden />
           </label>
         </div>
       </div>
+      <div class="mp-cat-bar">
+        <select class="st-select st-select--sm" id="mp-upload-cat" title="Upload Category">
+          ${cats.map((ct) => `<option value="${esc(ct)}" ${state.uploadCategory === ct ? 'selected' : ''}>${esc(ct)}</option>`).join('')}
+        </select>
+        <button type="button" class="st-icon-btn" id="mp-add-cat" style="width:32px;height:32px;" title="Add Category">${ICO.plus}</button>
+      </div>
       <div class="dock-body">
         <div class="mp-dropzone" id="mp-dock-drop">
-          ${ICO.upload}<span>Drop images, videos or audio</span>
+          ${ICO.upload}<span>Drop files or image folders</span>
         </div>
+        ${curFolderId ? `
+          <div class="am-breadcrumbs" style="padding:5px 8px;">
+            <button type="button" class="am-crumb" data-mp-crumb="">Root</button>
+            ${path.map((f, i) => `
+              <span class="am-crumb-sep">/</span>
+              <button type="button" class="am-crumb ${i === path.length - 1 ? 'is-current' : ''}" data-mp-crumb="${esc(f.id)}">${esc(f.name)}</button>
+            `).join('')}
+          </div>
+        ` : ''}
+        ${subFolders.length ? `
+          <div style="display:flex;flex-direction:column;gap:5px;">
+            ${subFolders.map((f) => `
+              <button type="button" class="am-mp-folder-pill" data-mp-folder="${esc(f.id)}">
+                ${ICO.folder}<span style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(f.name)}</span>
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
         <div class="mp-grid">
-          ${assets.length ? assets.map((a) => {
+          ${folderAssets.length ? folderAssets.map((a) => {
             const url = a.public_url || '';
             const audio = a.category === 'audio' || isAudioUrl(url);
             const video = a.category === 'video' || isVideoUrl(url);
@@ -443,12 +809,13 @@ export function createStudioIDE(ctx) {
               ? `<div class="mp-thumb-media">${ICO.music}</div>`
               : (video ? `<div class="mp-thumb-media">${ICO.video}</div>` : `<img class="mp-thumb" src="${esc(url)}" alt="" loading="lazy" />`);
             return `
-              <div class="mp-tile" draggable="true" data-mp-open="${esc(a.id)}" data-media-url="${esc(url)}" title="Click to inspect · Drag to assign">
+              <div class="mp-tile" draggable="true" data-mp-open="${esc(a.id)}" data-media-url="${esc(url)}" title="Click to inspect · Drag to assign · Double-click name to rename">
                 ${thumb}
-                <span class="mp-name">${esc(a.title || 'Media')}</span>
+                <span class="mp-name" data-mp-name="${esc(a.id)}">${esc(a.title || 'Media')}</span>
+                <button type="button" class="mp-tile-rename" data-mp-rename="${esc(a.id)}" title="Rename">${ICO.edit}</button>
               </div>
             `;
-          }).join('') : `<div class="dt-empty-inline">No files yet.</div>`}
+          }).join('') : (!subFolders.length ? `<div class="dt-empty-inline">Empty folder.</div>` : '')}
         </div>
       </div>
     `;
@@ -458,30 +825,103 @@ export function createStudioIDE(ctx) {
       if (!arr.length) return;
       toast(`Uploading ${arr.length} file(s)…`);
       for (const f of arr) {
-        const cat = f.type.startsWith('audio/') ? 'audio' : (f.type.startsWith('video/') ? 'video' : state.section);
-        try { await workspaceStore.uploadAsset(f, { category: cat }); } catch {}
+        const cat = f.type.startsWith('audio/') ? 'audio' : (f.type.startsWith('video/') ? 'video' : (state.uploadCategory || 'other'));
+        try {
+          const row = await workspaceStore.uploadAsset(f, { category: cat });
+          if (row && curFolderId) assignAssetToFolder(row.id, curFolderId);
+        } catch {}
       }
       renderDockMedia();
+      renderFileEditor();
       toast('Uploaded to Media Pool');
     };
 
     pane.querySelector('#mp-open-assets-mgr')?.addEventListener('click', () => {
+      state.amFolderId = state.mediaFolderId;
       openFileTab({ key: 'assets-manager:all', type: 'assets-manager', title: 'Files & Assets', color: '#0e8ea8' });
     });
+    pane.querySelector('#mp-upload-cat')?.addEventListener('change', (e) => {
+      state.uploadCategory = e.target.value;
+    });
+    pane.querySelector('#mp-add-cat')?.addEventListener('click', () => {
+      addCustomCategoryInteractive((nc) => {
+        state.uploadCategory = nc;
+        renderDockMedia();
+        renderFileEditor();
+      });
+    });
+
     const upInp = pane.querySelector('#mp-dock-upload');
+    const folderUpInp = pane.querySelector('#mp-dock-folder-upload');
     const dropEl = pane.querySelector('#mp-dock-drop');
     dropEl?.addEventListener('click', () => upInp?.click());
     upInp?.addEventListener('change', () => doUpload(upInp.files));
+    folderUpInp?.addEventListener('change', () => uploadImageFolderBatch(folderUpInp.files, curFolderId, state.uploadCategory));
     dropEl?.addEventListener('dragover', (e) => { e.preventDefault(); dropEl.classList.add('is-drag'); });
     dropEl?.addEventListener('dragleave', () => dropEl.classList.remove('is-drag'));
-    dropEl?.addEventListener('drop', (e) => {
+    dropEl?.addEventListener('drop', async (e) => {
       e.preventDefault(); dropEl.classList.remove('is-drag');
-      if (e.dataTransfer?.files?.length) doUpload(e.dataTransfer.files);
+      const res = await extractDroppedFolderItems(e.dataTransfer);
+      if (res.hasDir) await uploadImageFolderBatch(res.files, curFolderId, state.uploadCategory);
+      else if (res.files.length) await doUpload(res.files);
+    });
+
+    pane.querySelectorAll('[data-mp-crumb]').forEach((b) => {
+      const targetId = b.dataset.mpCrumb || null;
+      b.addEventListener('click', () => { state.mediaFolderId = targetId; renderDockMedia(); });
+      b.addEventListener('dragover', (e) => {
+        if (e.dataTransfer.types.includes('text/studio-asset-id')) { e.preventDefault(); b.classList.add('is-drag-over'); }
+      });
+      b.addEventListener('dragleave', () => b.classList.remove('is-drag-over'));
+      b.addEventListener('drop', (e) => {
+        b.classList.remove('is-drag-over');
+        const aid = e.dataTransfer.getData('text/studio-asset-id');
+        if (!aid) return;
+        e.preventDefault();
+        assignAssetToFolder(aid, targetId);
+        renderDockMedia();
+        renderFileEditor();
+        toast('Moved file');
+      });
+    });
+
+    pane.querySelectorAll('[data-mp-folder]').forEach((btn) => {
+      const fid = btn.dataset.mpFolder;
+      btn.addEventListener('click', () => { state.mediaFolderId = fid; renderDockMedia(); });
+      btn.addEventListener('dragover', (e) => {
+        if (e.dataTransfer.types.includes('text/studio-asset-id')) { e.preventDefault(); btn.classList.add('is-drag-over'); }
+      });
+      btn.addEventListener('dragleave', () => btn.classList.remove('is-drag-over'));
+      btn.addEventListener('drop', (e) => {
+        btn.classList.remove('is-drag-over');
+        const aid = e.dataTransfer.getData('text/studio-asset-id');
+        if (!aid) return;
+        e.preventDefault();
+        assignAssetToFolder(aid, fid);
+        renderDockMedia();
+        renderFileEditor();
+        toast('Moved to folder');
+      });
+    });
+
+    pane.querySelectorAll('[data-mp-rename]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const a = assets.find((x) => String(x.id) === String(btn.dataset.mpRename));
+        renameAssetInteractive(a, () => { renderDockMedia(); renderFileEditor(); });
+      });
     });
 
     pane.querySelectorAll('[data-mp-open]').forEach((tile) => {
-      tile.addEventListener('click', () => {
-        const a = (workspaceStore.assets || []).find((x) => String(x.id) === String(tile.dataset.mpOpen));
+      const aid = tile.dataset.mpOpen;
+      tile.querySelector('[data-mp-name]')?.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        const a = assets.find((x) => String(x.id) === String(aid));
+        renameAssetInteractive(a, () => { renderDockMedia(); renderFileEditor(); });
+      });
+      tile.addEventListener('click', (e) => {
+        if (e.target.closest('[data-mp-rename]')) return;
+        const a = (workspaceStore.assets || []).find((x) => String(x.id) === String(aid));
         if (!a) return;
         openFileTab({
           key: `media:${a.id}`,
@@ -493,18 +933,25 @@ export function createStudioIDE(ctx) {
       });
       tile.addEventListener('dragstart', (e) => {
         const url = tile.dataset.mediaUrl || '';
-        const id = tile.dataset.mpOpen || '';
         e.dataTransfer.setData('text/studio-media-url', url);
-        e.dataTransfer.setData('text/studio-file', JSON.stringify({ type: 'media', id, title: tile.querySelector('.mp-name')?.textContent || 'Media', color: '#0e8ea8' }));
+        e.dataTransfer.setData('text/studio-asset-id', String(aid));
+        e.dataTransfer.setData('text/studio-file', JSON.stringify({ type: 'media', id: aid, title: tile.querySelector('.mp-name')?.textContent || 'Media', color: '#0e8ea8' }));
         e.dataTransfer.setData('text/plain', url);
       });
     });
+
+    wireCustomScroll(pane);
   }
 
   // ==========================================================================
   // ITEMS PANEL (Hierarchical Tree + Drag Into/Out of Series + Order Mode)
   // ==========================================================================
   function renderDockItems() {
+    renderDockItemsBody();
+    wireCustomScroll(document.getElementById('dock-items-pane'));
+  }
+
+  function renderDockItemsBody() {
     const pane = document.getElementById('dock-items-pane');
     if (!pane) return;
     const meta = getSectionMeta();
@@ -1226,18 +1673,38 @@ export function createStudioIDE(ctx) {
       });
     }
 
-    // Tab bar HTML (draggable to rearrange + close button + Universal Expand/Collapse All icon)
+    // Fixed Left Action Bar (Close All + Expand/Collapse All — NEVER scrolled!) + Scrollable Tabs Strip
+    const hasTabs = state.openTabs.length > 0;
     tabbar.innerHTML = `
-      ${state.openTabs.map((t) => `
-        <div class="fe-tab ${t.key === state.activeTabKey ? 'is-active' : ''}" role="tab" draggable="true" data-tab-key="${esc(t.key)}" style="--tab-c:${esc(t.color || '#4c6ef5')};">
-          <span class="fe-tab-ico">${getTabIcon(t.type)}</span>
-          <span class="fe-tab-title">${esc(t.title || 'Untitled')}</span>
-          <button type="button" class="fe-tab-close" data-tab-close="${esc(t.key)}" title="Close Tab">&times;</button>
-        </div>
-      `).join('')}
-      <span class="fe-tab-spacer"></span>
-      ${state.openTabs.length ? `<button type="button" class="st-icon-btn" id="fe-expand-all" style="width:32px;height:32px;" title="Expand / Collapse All">${ICO.collapse}</button>` : ''}
+      <div class="fe-tab-fixed">
+        <button type="button" class="st-icon-btn" id="fe-close-all" style="width:32px;height:32px;" title="Close All Files" aria-label="Close All Files" ${hasTabs ? '' : 'disabled'}>${ICO.closeAll}</button>
+        <button type="button" class="st-icon-btn" id="fe-expand-all" style="width:32px;height:32px;" title="Expand / Collapse All" aria-label="Expand or Collapse All" ${hasTabs ? '' : 'disabled'}>${ICO.collapse}</button>
+      </div>
+      <div class="fe-tabs-strip" id="fe-tabs-strip">
+        ${state.openTabs.map((t) => `
+          <div class="fe-tab ${t.key === state.activeTabKey ? 'is-active' : ''}" role="tab" draggable="true" data-tab-key="${esc(t.key)}" style="--tab-c:${esc(t.color || '#4c6ef5')};">
+            <span class="fe-tab-ico">${getTabIcon(t.type)}</span>
+            <span class="fe-tab-title">${esc(t.title || 'Untitled')}</span>
+            <button type="button" class="fe-tab-close" data-tab-close="${esc(t.key)}" title="Close Tab">&times;</button>
+          </div>
+        `).join('')}
+      </div>
     `;
+
+    const strip = tabbar.querySelector('#fe-tabs-strip');
+    strip?.addEventListener('wheel', (e) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        strip.scrollLeft += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    tabbar.querySelector('#fe-close-all')?.addEventListener('click', () => {
+      state.openTabs = [];
+      state.activeTabKey = null;
+      renderDockItems();
+      renderFileEditor();
+    });
 
     let dragTabKey = null;
     tabbar.querySelectorAll('.fe-tab').forEach((el) => {
@@ -1856,17 +2323,22 @@ export function createStudioIDE(ctx) {
       return;
     }
 
-    // G. MEDIA FILE (Clicked from Media Pool!)
+    // G. MEDIA FILE (Editable Name, Category Dropdown + Add Category, Folder Assignment!)
     if (tab.type === 'media') {
       const a = (workspaceStore.assets || []).find((x) => String(x.id) === String(tab.id));
       if (!a) { closeFileTab(tab.key); return; }
       const url = a.public_url || '';
       const isAudio = a.category === 'audio' || /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(url);
       const isVideo = a.category === 'video' || /\.(mp4|webm|mov)(\?|$)/i.test(url);
+      const cats = getAllCategories();
+      const mm = ensureMediaMeta();
+      const curFolder = mm.assetFolders[String(a.id)] || '';
+      const allFolders = getAllFoldersWithPath();
+
       canvas.innerHTML = `
         <div class="fe-inner">
           <div class="dt-head">
-            <div class="dt-head-title-wrap">${ICO.image}<div class="dt-head-title">${esc(a.title || 'Media File')}</div></div>
+            <div class="dt-head-title-wrap">${ICO.image}<div class="dt-head-title" id="med-head-title">${esc(a.title || 'Media File')}</div></div>
             <div class="dt-head-actions">
               <button type="button" class="st-icon-btn" id="med-copy" title="Copy URL">${ICO.copy}</button>
               <button type="button" class="st-icon-btn st-icon-btn--danger" id="med-del" title="Delete File">${ICO.trash}</button>
@@ -1876,11 +2348,68 @@ export function createStudioIDE(ctx) {
             : (isVideo ? `<video controls src="${esc(url)}" class="fe-media-preview"></video>`
               : `<img class="fe-media-preview" src="${esc(url)}" alt="${esc(a.title || '')}" />`)}
           <div class="dt-card">
+            <div class="st-field">
+              <label>Name</label>
+              <input class="st-input" id="med-name-inp" value="${esc(a.title || '')}" placeholder="Asset name…" />
+            </div>
+            <div class="dt-grid-2">
+              <div class="st-field">
+                <label>Category</label>
+                <div class="st-cat-row">
+                  <select class="st-select" id="med-cat-sel">
+                    ${cats.map((ct) => `<option value="${esc(ct)}" ${(a.category || 'other') === ct ? 'selected' : ''}>${esc(ct)}</option>`).join('')}
+                  </select>
+                  <button type="button" class="st-icon-btn" id="med-add-cat" title="Add Category">${ICO.plus}</button>
+                </div>
+              </div>
+              <div class="st-field">
+                <label>Folder</label>
+                <select class="st-select" id="med-folder-sel">
+                  <option value="" ${!curFolder ? 'selected' : ''}>Root</option>
+                  ${allFolders.map((f) => `<option value="${esc(f.id)}" ${curFolder === f.id ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}
+                </select>
+              </div>
+            </div>
             <div class="st-field"><label>Public URL</label><input class="st-input" readonly value="${esc(url)}" /></div>
-            <div class="st-field"><label>Category</label><input class="st-input" readonly value="${esc(a.category || 'general')}" /></div>
           </div>
         </div>
       `;
+
+      const nameInp = canvas.querySelector('#med-name-inp');
+      const saveTitle = async () => {
+        const next = String(nameInp?.value || '').trim();
+        if (!next || next === a.title) return;
+        try {
+          await workspaceStore.updateAsset(a.id, { title: next });
+          const h = canvas.querySelector('#med-head-title');
+          if (h) h.textContent = next;
+          updateTabTitle(tab.key, next);
+          renderDockMedia();
+          toast('Renamed');
+        } catch (err) { toast('Rename failed: ' + err.message); }
+      };
+      nameInp?.addEventListener('change', saveTitle);
+      nameInp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nameInp.blur(); } });
+
+      canvas.querySelector('#med-cat-sel')?.addEventListener('change', async (e) => {
+        try {
+          await workspaceStore.updateAsset(a.id, { category: e.target.value });
+          renderDockMedia();
+          toast(`Category: ${e.target.value}`);
+        } catch (err) { toast(err.message); }
+      });
+      canvas.querySelector('#med-add-cat')?.addEventListener('click', () => {
+        addCustomCategoryInteractive(async (nc) => {
+          try { await workspaceStore.updateAsset(a.id, { category: nc }); } catch {}
+          renderDockMedia();
+          renderFileEditor();
+        });
+      });
+      canvas.querySelector('#med-folder-sel')?.addEventListener('change', (e) => {
+        assignAssetToFolder(a.id, e.target.value || null);
+        renderDockMedia();
+        toast('Folder updated');
+      });
       canvas.querySelector('#med-copy')?.addEventListener('click', () => { navigator.clipboard?.writeText(url); toast('URL copied'); });
       canvas.querySelector('#med-del')?.addEventListener('click', async () => {
         if (!confirm('Delete this file from storage?')) return;
@@ -1893,37 +2422,227 @@ export function createStudioIDE(ctx) {
       return;
     }
 
-    // H. FILES & ASSETS MANAGER (Opened via icon-only button inside Media Pool)
+    // H. FILES & ASSETS MANAGER (Nested Folders + Folder Upload [Images Only] + Category Dropdown + Rename)
     if (tab.type === 'assets-manager') {
+      const mm = ensureMediaMeta();
       const assets = workspaceStore.assets || [];
+      const cats = getAllCategories();
+      if (!cats.includes(state.uploadCategory)) state.uploadCategory = cats[0] || 'mockup';
+      const curFolderId = state.amFolderId || null;
+      const path = getFolderPath(curFolderId);
+      const childFolders = mm.folders
+        .filter((f) => (f.parentId || null) === curFolderId)
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+      const visibleAssets = assets.filter((a) => {
+        const inFolder = (mm.assetFolders[String(a.id)] || null) === curFolderId;
+        const catOk = state.amCategoryFilter === 'all' || (a.category || 'other') === state.amCategoryFilter;
+        return inFolder && catOk;
+      });
+      const countInFolder = (fid) => {
+        const subC = mm.folders.filter((x) => x.parentId === fid).length;
+        const fileC = assets.filter((a) => mm.assetFolders[String(a.id)] === fid).length;
+        const parts = [];
+        if (subC) parts.push(`${subC} folder${subC > 1 ? 's' : ''}`);
+        parts.push(`${fileC} file${fileC === 1 ? '' : 's'}`);
+        return parts.join(' · ');
+      };
+
       canvas.innerHTML = `
         <div class="fe-inner">
           <div class="dt-head">
-            <div class="dt-head-title-wrap">${ICO.folder}<div class="dt-head-title">Files &amp; Assets (${assets.length})</div></div>
-            <label class="st-pill-btn st-pill-btn--primary" style="cursor:pointer;">${ICO.upload}<span>Upload</span><input type="file" id="am-upload" accept="image/*,video/*,audio/*" multiple hidden /></label>
+            <div class="dt-head-title-wrap">${ICO.folder}<div class="dt-head-title">Files &amp; Assets</div></div>
+            <div class="dt-head-actions">
+              <button type="button" class="st-icon-btn" id="am-new-folder" title="New Folder">${ICO.folderPlus}</button>
+              <label class="st-icon-btn" title="Upload Folder (Images Only)" style="cursor:pointer;">
+                ${ICO.folderUp}
+                <input type="file" id="am-folder-upload" webkitdirectory directory multiple hidden />
+              </label>
+              <label class="st-pill-btn st-pill-btn--primary" style="cursor:pointer;">
+                ${ICO.upload}<span>Upload</span>
+                <input type="file" id="am-upload" accept="image/*,video/*,audio/*" multiple hidden />
+              </label>
+            </div>
           </div>
+
+          <div class="am-breadcrumbs">
+            <button type="button" class="am-crumb ${!curFolderId ? 'is-current' : ''}" data-am-crumb="">All Files</button>
+            ${path.map((f, i) => `
+              <span class="am-crumb-sep">/</span>
+              <button type="button" class="am-crumb ${i === path.length - 1 ? 'is-current' : ''}" data-am-crumb="${esc(f.id)}">${esc(f.name)}</button>
+            `).join('')}
+          </div>
+
+          <div class="dt-grid-2">
+            <div class="st-field">
+              <label>Upload Category</label>
+              <div class="st-cat-row">
+                <select class="st-select" id="am-up-cat">
+                  ${cats.map((ct) => `<option value="${esc(ct)}" ${state.uploadCategory === ct ? 'selected' : ''}>${esc(ct)}</option>`).join('')}
+                </select>
+                <button type="button" class="st-icon-btn" id="am-add-cat" title="Add Category">${ICO.plus}</button>
+              </div>
+            </div>
+            <div class="st-field">
+              <label>Filter by Category</label>
+              <select class="st-select" id="am-filter-cat">
+                <option value="all" ${state.amCategoryFilter === 'all' ? 'selected' : ''}>All Categories</option>
+                ${cats.map((ct) => `<option value="${esc(ct)}" ${state.amCategoryFilter === ct ? 'selected' : ''}>${esc(ct)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div class="mp-dropzone" id="am-dropzone">
+            ${ICO.folderUp}<span>Drop files or folders here (folders automatically filter images only)</span>
+          </div>
+
+          ${childFolders.length ? `
+            <div class="am-section-label">Folders (${childFolders.length})</div>
+            <div class="am-folder-grid">
+              ${childFolders.map((f) => `
+                <div class="am-folder-card" draggable="true" data-am-folder="${esc(f.id)}">
+                  <span class="am-folder-ico">${ICO.folder}</span>
+                  <div class="am-folder-meta">
+                    <div class="am-folder-name">${esc(f.name)}</div>
+                    <div class="am-folder-sub">${esc(countInFolder(f.id))}</div>
+                  </div>
+                  <div class="am-card-acts">
+                    <button type="button" class="am-mini-btn" data-fld-ren="${esc(f.id)}" title="Rename Folder">${ICO.edit}</button>
+                    <button type="button" class="am-mini-btn am-mini-btn--del" data-fld-del="${esc(f.id)}" title="Delete Folder">${ICO.trash}</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <div class="am-section-label">Files (${visibleAssets.length})</div>
           <div class="fe-child-grid">
-            ${assets.map((a) => `
-              <button type="button" class="fe-child-card" data-am-open="${esc(a.id)}">
+            ${visibleAssets.length ? visibleAssets.map((a) => `
+              <div class="fe-child-card" draggable="true" data-am-open="${esc(a.id)}">
                 <img class="fe-child-thumb" src="${esc(a.public_url || '')}" alt="" onerror="this.style.display='none'" />
                 <span class="fe-child-meta">
-                  <span class="fe-child-title">${esc(a.title || 'File')}</span>
-                  <span class="fe-child-sub">${esc(a.category || 'asset')}</span>
+                  <span class="fe-child-title" data-am-title="${esc(a.id)}">${esc(a.title || 'File')}</span>
+                  <span class="fe-child-sub">${esc(a.category || 'other')}</span>
                 </span>
-              </button>
-            `).join('')}
+                <div class="am-card-acts">
+                  <button type="button" class="am-mini-btn" data-am-ren="${esc(a.id)}" title="Rename">${ICO.edit}</button>
+                </div>
+              </div>
+            `).join('') : `<div class="dt-empty-inline">No files in this folder yet.</div>`}
           </div>
         </div>
       `;
-      canvas.querySelector('#am-upload')?.addEventListener('change', async (e) => {
-        const files = Array.from(e.target.files || []);
-        for (const f of files) { try { await workspaceStore.uploadAsset(f, { category: 'general' }); } catch {} }
+
+      const uploadFilesHere = async (fileList) => {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        toast(`Uploading ${files.length} file(s)…`);
+        for (const f of files) {
+          const cat = f.type.startsWith('audio/') ? 'audio' : (f.type.startsWith('video/') ? 'video' : (state.uploadCategory || 'other'));
+          try {
+            const row = await workspaceStore.uploadAsset(f, { category: cat });
+            if (row && curFolderId) assignAssetToFolder(row.id, curFolderId);
+          } catch {}
+        }
         renderDockMedia(); renderFileEditor(); toast('Uploaded');
+      };
+
+      canvas.querySelector('#am-new-folder')?.addEventListener('click', () => {
+        const name = prompt('Folder name:');
+        if (!String(name || '').trim()) return;
+        createFolderIn(curFolderId, name);
+        renderDockMedia(); renderFileEditor();
+        toast(`Created folder "${name.trim()}"`);
       });
-      canvas.querySelectorAll('[data-am-open]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const a = assets.find((x) => String(x.id) === String(btn.dataset.amOpen));
+      canvas.querySelector('#am-upload')?.addEventListener('change', (e) => uploadFilesHere(e.target.files));
+      canvas.querySelector('#am-folder-upload')?.addEventListener('change', (e) => uploadImageFolderBatch(e.target.files, curFolderId, state.uploadCategory));
+      canvas.querySelector('#am-up-cat')?.addEventListener('change', (e) => { state.uploadCategory = e.target.value; renderDockMedia(); });
+      canvas.querySelector('#am-filter-cat')?.addEventListener('change', (e) => { state.amCategoryFilter = e.target.value; renderFileEditor(); });
+      canvas.querySelector('#am-add-cat')?.addEventListener('click', () => {
+        addCustomCategoryInteractive((nc) => { state.uploadCategory = nc; renderDockMedia(); renderFileEditor(); });
+      });
+
+      const amDrop = canvas.querySelector('#am-dropzone');
+      amDrop?.addEventListener('dragover', (e) => { e.preventDefault(); amDrop.classList.add('is-drag'); });
+      amDrop?.addEventListener('dragleave', () => amDrop.classList.remove('is-drag'));
+      amDrop?.addEventListener('drop', async (e) => {
+        e.preventDefault(); amDrop.classList.remove('is-drag');
+        const res = await extractDroppedFolderItems(e.dataTransfer);
+        if (res.hasDir) await uploadImageFolderBatch(res.files, curFolderId, state.uploadCategory);
+        else if (res.files.length) await uploadFilesHere(res.files);
+      });
+
+      // Breadcrumb navigation & drop targets (move folder or file up!)
+      canvas.querySelectorAll('[data-am-crumb]').forEach((btn) => {
+        const tid = btn.dataset.amCrumb || null;
+        btn.addEventListener('click', () => { state.amFolderId = tid; renderFileEditor(); });
+        btn.addEventListener('dragover', (e) => {
+          if (e.dataTransfer.types.includes('text/studio-asset-id') || e.dataTransfer.types.includes('text/studio-folder-id')) {
+            e.preventDefault(); btn.classList.add('is-drag-over');
+          }
+        });
+        btn.addEventListener('dragleave', () => btn.classList.remove('is-drag-over'));
+        btn.addEventListener('drop', (e) => {
+          btn.classList.remove('is-drag-over');
+          const aid = e.dataTransfer.getData('text/studio-asset-id');
+          const fid = e.dataTransfer.getData('text/studio-folder-id');
+          if (aid) { e.preventDefault(); assignAssetToFolder(aid, tid); renderDockMedia(); renderFileEditor(); toast('Moved file'); }
+          else if (fid) { e.preventDefault(); if (moveFolderTo(fid, tid)) { renderDockMedia(); renderFileEditor(); toast('Moved folder'); } }
+        });
+      });
+
+      // Nested Folders: click to open, drag to nest inside another folder, rename, delete
+      canvas.querySelectorAll('[data-am-folder]').forEach((card) => {
+        const fid = card.dataset.amFolder;
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.am-card-acts')) return;
+          state.amFolderId = fid;
+          renderFileEditor();
+        });
+        card.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/studio-folder-id', fid);
+        });
+        card.addEventListener('dragover', (e) => {
+          if (e.dataTransfer.types.includes('text/studio-asset-id') || e.dataTransfer.types.includes('text/studio-folder-id')) {
+            e.preventDefault(); card.classList.add('is-drag-over');
+          }
+        });
+        card.addEventListener('dragleave', () => card.classList.remove('is-drag-over'));
+        card.addEventListener('drop', (e) => {
+          card.classList.remove('is-drag-over');
+          const aid = e.dataTransfer.getData('text/studio-asset-id');
+          const srcFld = e.dataTransfer.getData('text/studio-folder-id');
+          if (aid) { e.preventDefault(); assignAssetToFolder(aid, fid); renderDockMedia(); renderFileEditor(); toast('Moved file to folder'); }
+          else if (srcFld && srcFld !== fid) { e.preventDefault(); if (moveFolderTo(srcFld, fid)) { renderDockMedia(); renderFileEditor(); toast('Moved folder inside folder'); } }
+        });
+      });
+      canvas.querySelectorAll('[data-fld-ren]').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation(); renameFolderInteractive(b.dataset.fldRen, () => { renderDockMedia(); renderFileEditor(); });
+      }));
+      canvas.querySelectorAll('[data-fld-del]').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation(); deleteFolderSafe(b.dataset.fldDel, () => { renderDockMedia(); renderFileEditor(); });
+      }));
+
+      // Media File Cards: click to open in File Editor, drag to folder, inline rename & double-click rename
+      canvas.querySelectorAll('[data-am-ren]').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const a = assets.find((x) => String(x.id) === String(b.dataset.amRen));
+        renameAssetInteractive(a, () => { renderDockMedia(); renderFileEditor(); });
+      }));
+      canvas.querySelectorAll('[data-am-open]').forEach((card) => {
+        const aid = card.dataset.amOpen;
+        const a = assets.find((x) => String(x.id) === String(aid));
+        card.querySelector('[data-am-title]')?.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          renameAssetInteractive(a, () => { renderDockMedia(); renderFileEditor(); });
+        });
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.am-card-acts')) return;
           if (a) openFileTab({ key: `media:${a.id}`, type: 'media', id: a.id, title: a.title || 'Media', color: '#0e8ea8' });
+        });
+        card.addEventListener('dragstart', (e) => {
+          e.dataTransfer.setData('text/studio-asset-id', String(aid));
+          if (a?.public_url) e.dataTransfer.setData('text/studio-media-url', a.public_url);
+          if (a) e.dataTransfer.setData('text/studio-file', JSON.stringify({ type: 'media', id: a.id, title: a.title || 'Media', color: '#0e8ea8' }));
         });
       });
       return;

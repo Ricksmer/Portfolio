@@ -16,8 +16,8 @@ import {
 } from './modules/supabase-client.js?v=31';
 import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=61';
 import { initChromaPanels } from './modules/chroma-panels.js?v=35';
-import { initStudioGaeo } from './modules/studio-gaeo.js?v=2';
-import { createStudioIDE } from './modules/studio-ide.js?v=1';
+import { initStudioGaeo } from './modules/studio-gaeo.js?v=3';
+import { createStudioIDE } from './modules/studio-ide.js?v=2';
 
 // ============================================================================
 // Crisp Minimal SVG Icons
@@ -47,7 +47,10 @@ const ICO = {
   reset: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>',
   sparkle: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l2.1 6.4L20.5 10.5l-6.4 2.1L12 19l-2.1-6.4L3.5 10.5l6.4-2.1L12 2z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>',
   cert: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="13" rx="2"/><circle cx="12" cy="10.5" r="2.5"/><path d="M10.5 13v7l1.5-1 1.5 1v-7"/></svg>',
-  palette: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="12" cy="15" r="1"/></svg>',
+  palette: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.5-.75 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c3.31 0 6-2.69 6-6 0-4.96-4.49-9-10-9z"/><circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.5" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="8" r="1.1" fill="currentColor" stroke="none"/><circle cx="17.5" cy="11.5" r="1.1" fill="currentColor" stroke="none"/></svg>',
+  folderPlus: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>',
+  folderUp: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><polyline points="15 14 12 11 9 14"/><line x1="12" y1="11" x2="12" y2="17"/></svg>',
+  closeAll: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 6V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/><line x1="7.5" y1="10.5" x2="12.5" y2="15.5"/><line x1="12.5" y1="10.5" x2="7.5" y2="15.5"/></svg>',
   window: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="3" width="16" height="18" rx="1"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="4" y1="12" x2="20" y2="12"/></svg>',
   film: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/></svg>',
   sticky: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>',
@@ -1409,7 +1412,30 @@ async function mountStudioShell() {
   // ==========================================================================
   function openAssetPicker(category, onPick) {
     const assets = workspaceStore.assets || [];
+    const defaultCats = ['mockup', 'logo', 'pubmat', 'poster', 'portrait', 'artifact', 'brand', 'banner', 'screenshot', 'ui', 'audio', 'video', 'other'];
+    const c = workspaceStore.content || {};
+    const customCats = Array.isArray(c.mediaMeta?.categories) ? c.mediaMeta.categories : [];
+    const catSet = new Set([...defaultCats, ...customCats]);
+    assets.forEach((a) => { if (a?.category) catSet.add(String(a.category).toLowerCase()); });
+    const cats = Array.from(catSet);
+    const initCat = cats.includes(String(category || '').toLowerCase()) ? String(category).toLowerCase() : 'mockup';
+
     const html = `
+      <div class="dt-grid-2">
+        <div class="st-field">
+          <label>Name (Optional)</label>
+          <input class="st-input" id="picker-title" placeholder="Uses filename if blank…" />
+        </div>
+        <div class="st-field">
+          <label>Category</label>
+          <div class="st-cat-row">
+            <select class="st-select" id="picker-cat">
+              ${cats.map((ct) => `<option value="${esc(ct)}" ${initCat === ct ? 'selected' : ''}>${esc(ct)}</option>`).join('')}
+            </select>
+            <button type="button" class="st-icon-btn" id="picker-add-cat" title="Add Category">${ICO.plus}</button>
+          </div>
+        </div>
+      </div>
       <div class="dt-dropzone" id="picker-drop">
         ${ICO.upload}<span>Upload Image</span>
         <input type="file" id="picker-file" accept="image/*" hidden />
@@ -1420,24 +1446,48 @@ async function mountStudioShell() {
             <img class="dt-asset-thumb" src="${esc(a.public_url)}" alt="" />
             <div class="dt-asset-body" style="padding:8px;">
               <div style="font-size:0.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(a.title || 'Untitled')}</div>
-              <div style="font-family:var(--font-mono);font-size:0.58rem;color:var(--ink-muted);text-transform:uppercase;">${esc(a.category)}</div>
+              <div style="font-size:0.68rem;color:var(--nm-muted);text-transform:uppercase;">${esc(a.category || 'other')}</div>
             </div>
           </button>
-        `).join('') : '<p style="font-size:0.8rem;color:var(--ink-muted);">No uploaded files yet — upload one above.</p>'}
+        `).join('') : '<p style="font-size:0.8rem;color:var(--nm-muted);">No uploaded files yet — upload one above.</p>'}
       </div>
     `;
     openDialog('Select Image', html, (body, close) => {
       const drop = body.querySelector('#picker-drop');
       const fileInp = body.querySelector('#picker-file');
+      const catSel = body.querySelector('#picker-cat');
+      const titleInp = body.querySelector('#picker-title');
+      body.querySelector('#picker-add-cat')?.addEventListener('click', () => {
+        const raw = prompt('New category name:');
+        const clean = String(raw || '').trim().toLowerCase().replace(/\s+/g, '-');
+        if (!clean) return;
+        mutateAndSync((ct) => {
+          if (!ct.mediaMeta) ct.mediaMeta = { categories: [...defaultCats], folders: [], assetFolders: {} };
+          if (!Array.isArray(ct.mediaMeta.categories)) ct.mediaMeta.categories = [...defaultCats];
+          if (!ct.mediaMeta.categories.includes(clean)) ct.mediaMeta.categories.push(clean);
+        });
+        if (catSel && !Array.from(catSel.options).some((o) => o.value === clean)) {
+          const opt = document.createElement('option');
+          opt.value = clean;
+          opt.textContent = clean;
+          catSel.appendChild(opt);
+        }
+        if (catSel) catSel.value = clean;
+        toast(`Added category "${clean}"`);
+      });
       drop?.addEventListener('click', () => fileInp?.click());
       fileInp?.addEventListener('change', async () => {
         const file = fileInp.files?.[0];
         if (!file) return;
         toast('Uploading…');
         try {
-          const row = await workspaceStore.uploadAsset(file, { category });
+          const row = await workspaceStore.uploadAsset(file, {
+            title: String(titleInp?.value || '').trim(),
+            category: catSel?.value || initCat
+          });
           toast('Uploaded');
           onPick(row.public_url);
+          ide?.syncAll?.();
           close();
         } catch (err) {
           toast('Upload failed: ' + err.message);
