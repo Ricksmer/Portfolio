@@ -16,7 +16,7 @@
  * - Contact Orb: Centered cleanly in right 50%, diegetic "Send an email" screen right on the orb
  */
 
-import { createStudioAudio } from './studio-audio.js?v=2';
+import { createStudioAudio } from './studio-audio.js?v=3';
 
 export const ATELIER_ROOMS = [
   {
@@ -2962,7 +2962,7 @@ export function initAtelierScene({
   // =========================================================================
   // 11B. 3D SQUARE STUDIO SPEAKER (Back-Right Corner — Ambient Music + Physical Toggle Switch!)
   // =========================================================================
-  const studioAudio = !isModelMode ? createStudioAudio() : null;
+  const studioAudio = !isModelMode ? createStudioAudio(liveLayout?.audio || {}) : null;
   const speakerGroup = new THREE.Group();
   speakerGroup.position.set(3.56, 0, -1.44);
   speakerGroup.rotation.y = -0.34;
@@ -3765,6 +3765,7 @@ export function initAtelierScene({
   const applySceneLayout = (nextLayout) => {
     if (!nextLayout) return;
     liveLayout = JSON.parse(JSON.stringify(nextLayout));
+    if (studioAudio && liveLayout.audio) studioAudio.configure(liveLayout.audio);
 
     if (nextLayout.overviewCamera) {
       const ov = nextLayout.overviewCamera;

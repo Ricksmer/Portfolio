@@ -13,7 +13,7 @@ const CHORDS = [
   { root: 98.00, notes: [146.83, 196.00, 233.08, 261.63, 293.66], melody: [587.33, 523.25, 466.16] }  // Gm7/11
 ];
 
-export function createStudioAudio() {
+export function createStudioAudio(initialCfg = {}) {
   let ctx = null;
   let masterGain = null;
   let playing = false;
@@ -22,6 +22,38 @@ export function createStudioAudio() {
   let pulseLevel = 0;
   let lastBeatMs = 0;
   let unlockCleanup = null;
+  let targetVolume = typeof initialCfg.volume === 'number' ? Math.max(0, Math.min(1, initialCfg.volume)) : 0.62;
+  let customTrackUrl = (initialCfg.trackUrl && String(initialCfg.trackUrl).trim()) || '';
+  let customAudioEl = null;
+  let customSource = null;
+  let customAnalyser = null;
+  let customFreq = null;
+
+  const configure = (cfg = {}) => {
+    if (typeof cfg.volume === 'number' && !Number.isNaN(cfg.volume)) {
+      targetVolume = Math.max(0, Math.min(1, cfg.volume));
+      if (playing && ctx && masterGain) {
+        const now = ctx.currentTime;
+        masterGain.gain.cancelScheduledValues(now);
+        masterGain.gain.linearRampToValueAtTime(Math.max(0.0001, targetVolume), now + 0.18);
+      } else if (playing && customAudioEl) {
+        customAudioEl.volume = targetVolume;
+      }
+    }
+    if (cfg.trackUrl !== undefined) {
+      const nextUrl = String(cfg.trackUrl || '').trim();
+      if (nextUrl !== customTrackUrl) {
+        const wasPlaying = playing;
+        if (wasPlaying) stop();
+        customTrackUrl = nextUrl;
+        if (customAudioEl) {
+          customAudioEl.pause();
+          customAudioEl.src = customTrackUrl || '';
+        }
+        if (wasPlaying) start();
+      }
+    }
+  };
 
   const clearUnlockListeners = () => {
     if (unlockCleanup) {
@@ -41,10 +73,14 @@ export function createStudioAudio() {
         const now = ctx.currentTime;
         masterGain.gain.cancelScheduledValues(now);
         masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
-        masterGain.gain.linearRampToValueAtTime(0.62, now + 0.65);
-        triggerBar();
-        if (stepTimer) clearInterval(stepTimer);
-        stepTimer = setInterval(triggerBar, 3600);
+        masterGain.gain.linearRampToValueAtTime(Math.max(0.0001, targetVolume), now + 0.65);
+        if (customTrackUrl && customAudioEl) {
+          customAudioEl.play().catch(() => {});
+        } else {
+          triggerBar();
+          if (stepTimer) clearInterval(stepTimer);
+          stepTimer = setInterval(triggerBar, 3600);
+        }
       }).catch(() => {});
     };
     events.forEach((ev) => window.addEventListener(ev, unlock, { passive: true, capture: true }));
@@ -191,7 +227,27 @@ export function createStudioAudio() {
       const now = ctx.currentTime;
       masterGain.gain.cancelScheduledValues(now);
       masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
-      masterGain.gain.linearRampToValueAtTime(0.62, now + 0.75);
+      masterGain.gain.linearRampToValueAtTime(Math.max(0.0001, targetVolume), now + 0.75);
+      if (customTrackUrl) {
+        if (!customAudioEl) {
+          customAudioEl = new Audio(customTrackUrl);
+          customAudioEl.loop = true;
+          customAudioEl.crossOrigin = 'anonymous';
+          customAudioEl.playsInline = true;
+          try {
+            customAnalyser = ctx.createAnalyser();
+            customAnalyser.fftSize = 256;
+            customFreq = new Uint8Array(customAnalyser.frequencyBinCount);
+            customSource = ctx.createMediaElementSource(customAudioEl);
+            customSource.connect(customAnalyser);
+            customAnalyser.connect(masterGain);
+          } catch {}
+        } else if (customAudioEl.src !== customTrackUrl) {
+          customAudioEl.src = customTrackUrl;
+        }
+        customAudioEl.play().catch(() => attachUnlockFallback());
+        return;
+      }
       triggerBar();
       if (stepTimer) clearInterval(stepTimer);
       stepTimer = setInterval(triggerBar, 3600);
@@ -219,6 +275,7 @@ export function createStudioAudio() {
       clearInterval(stepTimer);
       stepTimer = null;
     }
+    if (customAudioEl) customAudioEl.pause();
     playSwitchClick(false);
     if (ctx && masterGain) {
       const now = ctx.currentTime;
@@ -236,6 +293,16 @@ export function createStudioAudio() {
       pulseLevel *= 0.86;
       return pulseLevel;
     }
+    if (customTrackUrl && customAnalyser && customFreq) {
+      customAnalyser.getByteFrequencyData(customFreq);
+      let sum = 0;
+      const bins = Math.min(12, customFreq.length);
+      for (let i = 1; i < bins; i++) sum += customFreq[i];
+      const avg = sum / Math.max(1, (bins - 1) * 255);
+      const target = Math.min(1, Math.max(0, (avg - 0.14) * 2.1));
+      pulseLevel += (target - pulseLevel) * 0.28;
+      return pulseLevel;
+    }
     const elapsed = (performance.now() - lastBeatMs) % 1800;
     const beatEnv = Math.exp(-elapsed / 320);
     pulseLevel = 0.22 + beatEnv * 0.78;
@@ -245,6 +312,7 @@ export function createStudioAudio() {
   const destroy = () => {
     clearUnlockListeners();
     if (stepTimer) { clearInterval(stepTimer); stepTimer = null; }
+    if (customAudioEl) { customAudioEl.pause(); customAudioEl.src = ''; customAudioEl = null; }
     playing = false;
     if (ctx) {
       ctx.close().catch(() => {});
@@ -253,5 +321,5 @@ export function createStudioAudio() {
     }
   };
 
-  return { start, stop, toggle, isPlaying: () => playing, getPulse, destroy };
+  return { start, stop, toggle, configure, isPlaying: () => playing, getPulse, destroy };
 }

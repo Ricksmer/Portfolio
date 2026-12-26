@@ -8,13 +8,15 @@ import {
   applyWorkspaceTheme,
   filterVisibleContent,
   getAdminSession,
+  restoreAdminSessionFromHash,
   signInAdmin,
   signOutAdmin,
   changeAdminPassword,
   createDefaultSceneLayout
-} from './modules/supabase-client.js?v=30';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=59';
+} from './modules/supabase-client.js?v=31';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=60';
 import { initChromaPanels } from './modules/chroma-panels.js?v=35';
+import { initStudioGaeo } from './modules/studio-gaeo.js?v=1';
 
 // ============================================================================
 // Crisp Minimal SVG Icons
@@ -49,7 +51,17 @@ const ICO = {
   film: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/></svg>',
   sticky: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M15.5 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>',
   check: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>',
-  close: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>'
+  close: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+  grip: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>',
+  expand: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
+  collapse: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
+  series: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="14" height="14" rx="2"/><path d="M7 7V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-2"/></svg>',
+  single: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/></svg>',
+  music: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="6,4 20,12 6,20"/></svg>',
+  stop: '<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+  video: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>',
+  all: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/></svg>'
 };
 
 const ROOM_ICONS = {
@@ -130,8 +142,8 @@ function stAcc(title, pill, bodyHtml, { open = true, accent = '' } = {}) {
       <summary class="st-acc-head">
         <span class="st-acc-title">${title}</span>
         <span class="st-acc-right">
-          ${pill ? `<span class="st-acc-pill">${pill}</span>` : ''}
-          <svg class="st-acc-chev" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+          ${pill ? `<span class="st-acc-meta">${pill}</span>` : ''}
+          <svg class="st-acc-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
         </span>
       </summary>
       <div class="st-acc-body">${bodyHtml}</div>
@@ -458,7 +470,8 @@ async function initStudio() {
     if (e.target.id === 'studio-dialog') closeDialog();
   });
 
-  const session = await getAdminSession();
+  // Single sign-in handoff from either portfolio locker (zero double login!)
+  const session = (await restoreAdminSessionFromHash()) || (await getAdminSession());
   if (session) {
     gateEl.hidden = true;
     shellEl.hidden = false;
@@ -501,6 +514,95 @@ async function mountStudioShell() {
   let adminPeerReviews = [];
   let selectedModelRoom = 'projects';
   let autoSaveTimer = null;
+
+  // Theme Toggle (Light Neumorphism Default <-> Dark Neumorphism)
+  const applyStudioTheme = (theme) => {
+    const next = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-studio-theme', next);
+    try { localStorage.setItem('atelier_studio_theme', next); } catch {}
+    return next;
+  };
+  document.getElementById('studio-theme-btn')?.addEventListener('click', () => {
+    const cur = document.documentElement.getAttribute('data-studio-theme') || 'light';
+    const next = applyStudioTheme(cur === 'dark' ? 'light' : 'dark');
+    toast(next === 'dark' ? 'Dark theme' : 'Light theme');
+  });
+
+  // Resizable Sidebar & Inspector Panels
+  document.querySelectorAll('.st-resizer').forEach((handle) => {
+    handle.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const target = handle.dataset.resize;
+      const startX = e.clientX;
+      const rootStyle = getComputedStyle(document.documentElement);
+      const varName = target === 'details-nav' ? '--nav-w' : (target === 'model-left' ? '--model-left-w' : '--model-right-w');
+      const startW = parseFloat(rootStyle.getPropertyValue(varName)) || 248;
+      const isRight = target === 'model-right';
+      handle.classList.add('is-dragging');
+      document.body.classList.add('is-resizing');
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        const raw = isRight ? (startW - dx) : (startW + dx);
+        const clamped = Math.max(185, Math.min(isRight ? 480 : 350, raw));
+        document.documentElement.style.setProperty(varName, `${Math.round(clamped)}px`);
+      };
+      const onUp = () => {
+        handle.classList.remove('is-dragging');
+        document.body.classList.remove('is-resizing');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        modelScene?.resize?.();
+        renderScene?.resize?.();
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+  });
+
+  // 12-Col Grid-Locked Movable & Resizable Modular Workspace State
+  const DEFAULT_MOD_LAYOUT = {
+    order: ['items', 'editor', 'media'],
+    cols: { items: 4, editor: 5, media: 3 },
+    showMedia: true
+  };
+  let modLayout = JSON.parse(JSON.stringify(DEFAULT_MOD_LAYOUT));
+  try {
+    const saved = JSON.parse(localStorage.getItem('atelier_studio_grid_v3') || 'null');
+    if (saved && Array.isArray(saved.order) && saved.cols) {
+      modLayout = { ...DEFAULT_MOD_LAYOUT, ...saved, cols: { ...DEFAULT_MOD_LAYOUT.cols, ...saved.cols } };
+    }
+  } catch {}
+  const saveModLayout = () => {
+    try { localStorage.setItem('atelier_studio_grid_v3', JSON.stringify(modLayout)); } catch {}
+  };
+  const mediaToggleBtn = document.getElementById('studio-media-toggle-btn');
+  const syncMediaToggleBtn = () => mediaToggleBtn?.classList.toggle('is-active', !!modLayout.showMedia);
+  syncMediaToggleBtn();
+  mediaToggleBtn?.addEventListener('click', () => {
+    modLayout.showMedia = !modLayout.showMedia;
+    syncMediaToggleBtn();
+    saveModLayout();
+    if (activeMode === 'details') renderDetailsStage();
+  });
+  document.getElementById('studio-reset-grid-btn')?.addEventListener('click', () => {
+    modLayout = JSON.parse(JSON.stringify(DEFAULT_MOD_LAYOUT));
+    document.documentElement.style.removeProperty('--nav-w');
+    document.documentElement.style.removeProperty('--model-left-w');
+    document.documentElement.style.removeProperty('--model-right-w');
+    syncMediaToggleBtn();
+    saveModLayout();
+    if (activeMode === 'details') renderDetailsStage();
+    toast('Workspace layout reset');
+  });
+
+  // Preview audio player for Model Mode Studio Audio inspector
+  let inspectorPreviewAudio = null;
+  const stopAudioPreview = () => {
+    if (inspectorPreviewAudio) {
+      inspectorPreviewAudio.pause();
+      inspectorPreviewAudio = null;
+    }
+  };
 
   // Collapsible Navigation Sidebar + Mobile Burger Drawer
   const burgerBtn = document.getElementById('studio-burger-btn');
@@ -773,6 +875,126 @@ async function mountStudioShell() {
     }
   }
 
+  function ensureAudioCfg(port) {
+    if (port === 'art') {
+      const al = ensureArtLayoutBucket(workspaceStore.sceneLayout);
+      if (!al.audio || typeof al.audio !== 'object') {
+        al.audio = { volume: 0.56, trackUrl: '', trackName: 'Circe by Zak Azoury' };
+      }
+      return al.audio;
+    }
+    if (!workspaceStore.sceneLayout.audio || typeof workspaceStore.sceneLayout.audio !== 'object') {
+      workspaceStore.sceneLayout.audio = { volume: 0.62, trackUrl: '', trackName: 'Obsidian Lo-Fi Synth' };
+    }
+    return workspaceStore.sceneLayout.audio;
+  }
+
+  function renderStudioAudioAccordion(port) {
+    const cfg = ensureAudioCfg(port);
+    const pct = Math.round((typeof cfg.volume === 'number' ? cfg.volume : (port === 'art' ? 0.56 : 0.62)) * 100);
+    const defaultLabel = port === 'art' ? 'Circe by Zak Azoury (Default)' : 'Obsidian Lo-Fi Synth (Default)';
+    return stAcc('Studio Audio', `${pct}%`, `
+      <div class="st-field">
+        <label>Volume</label>
+        <div class="st-audio-row">
+          <input class="st-range" type="range" min="0" max="100" step="1" id="insp-audio-vol" value="${pct}" />
+          <span class="st-range-val" id="insp-audio-vol-val">${pct}%</span>
+        </div>
+      </div>
+      <div class="st-field">
+        <label>Background Track</label>
+        <div class="dt-cover-row" data-media-drop="audio">
+          <input class="st-input" type="text" id="insp-audio-url" value="${esc(cfg.trackUrl || '')}" placeholder="${esc(defaultLabel)}" />
+          <label class="st-icon-btn" title="Import Song (.mp3 / .wav / .ogg)" style="cursor:pointer;">
+            ${ICO.upload}
+            <input type="file" id="insp-audio-file" accept="audio/*" hidden />
+          </label>
+          <button type="button" class="st-icon-btn" id="insp-audio-play" title="Preview Track">${ICO.play}</button>
+          <button type="button" class="st-icon-btn" id="insp-audio-reset" title="Reset Default Track">${ICO.reset}</button>
+        </div>
+      </div>
+    `, { open: true, accent: '#2a9d74' });
+  }
+
+  function bindStudioAudioInspector(insp, port, onPush) {
+    const volInp = insp.querySelector('#insp-audio-vol');
+    const volVal = insp.querySelector('#insp-audio-vol-val');
+    const urlInp = insp.querySelector('#insp-audio-url');
+    const fileInp = insp.querySelector('#insp-audio-file');
+    const playBtn = insp.querySelector('#insp-audio-play');
+    const resetBtn = insp.querySelector('#insp-audio-reset');
+
+    volInp?.addEventListener('input', () => {
+      const pct = Math.max(0, Math.min(100, parseInt(volInp.value, 10) || 0));
+      if (volVal) volVal.textContent = `${pct}%`;
+      const vol = Number((pct / 100).toFixed(2));
+      mutateAndSync(() => { ensureAudioCfg(port).volume = vol; });
+      if (inspectorPreviewAudio) inspectorPreviewAudio.volume = vol;
+      onPush?.();
+    });
+
+    urlInp?.addEventListener('input', () => {
+      const v = urlInp.value.trim();
+      mutateAndSync(() => { ensureAudioCfg(port).trackUrl = v; });
+      onPush?.();
+    });
+
+    fileInp?.addEventListener('change', async () => {
+      const file = fileInp.files?.[0];
+      if (!file) return;
+      try {
+        toast('Uploading audio…');
+        const row = await workspaceStore.uploadAsset(file, { category: 'audio' });
+        const url = row.public_url || row.url || '';
+        mutateAndSync(() => {
+          const cfg = ensureAudioCfg(port);
+          cfg.trackUrl = url;
+          cfg.trackName = file.name;
+        }, { rerenderInspector: true });
+        onPush?.();
+        toast('Song imported');
+      } catch (err) {
+        toast(err.message || 'Audio upload failed');
+      }
+    });
+
+    playBtn?.addEventListener('click', () => {
+      if (inspectorPreviewAudio) {
+        stopAudioPreview();
+        playBtn.innerHTML = ICO.play;
+        return;
+      }
+      const cfg = ensureAudioCfg(port);
+      const src = cfg.trackUrl || (port === 'art' ? 'https://cabatingan-creative.vercel.app/assets/audio/circe-zak-azoury.mp3' : '');
+      if (!src) {
+        toast('Using procedural synth — open Preview to listen');
+        return;
+      }
+      inspectorPreviewAudio = new Audio(src);
+      inspectorPreviewAudio.volume = typeof cfg.volume === 'number' ? cfg.volume : 0.6;
+      inspectorPreviewAudio.onended = () => { inspectorPreviewAudio = null; playBtn.innerHTML = ICO.play; };
+      inspectorPreviewAudio.play().then(() => {
+        playBtn.innerHTML = ICO.stop;
+      }).catch(() => {
+        stopAudioPreview();
+        toast('Could not preview track');
+      });
+    });
+
+    resetBtn?.addEventListener('click', () => {
+      stopAudioPreview();
+      mutateAndSync(() => {
+        const cfg = ensureAudioCfg(port);
+        cfg.trackUrl = '';
+        cfg.volume = port === 'art' ? 0.56 : 0.62;
+      }, { rerenderInspector: true });
+      onPush?.();
+      toast('Audio reset to default');
+    });
+
+    wireMediaDropTargets(insp);
+  }
+
   function renderModelOutliner() {
     const outliner = document.getElementById('model-outliner');
     if (!outliner) return;
@@ -780,14 +1002,13 @@ async function mountStudioShell() {
       const artLayout = ensureArtLayoutBucket(workspaceStore.sceneLayout);
       outliner.innerHTML = `
         <div class="st-nav-header">
-          <span class="st-nav-kicker">3D SCENE OBJECTS</span>
-          <span class="st-nav-ws-pill is-art">Art</span>
+          <span class="st-nav-kicker">Scene Objects</span>
         </div>
         <div class="st-outliner-list">
           ${ART_MODEL_ROOMS.map((r) => {
             const obj = artLayout.objects?.[r.id] || r;
             const label = obj.label || r.label;
-            const accent = obj.accent || r.accent || '#e05a33';
+            const accent = obj.accent || r.accent || '#d45d3a';
             return `
               <button type="button" class="st-outliner-btn ${selectedArtRoom === r.id ? 'is-active' : ''}" data-select-room="${r.id}" style="--nav-c:${esc(accent)};" title="${esc(label)}">
                 <span class="st-nav-ico">${r.icon || ICO.layers}</span>
@@ -802,14 +1023,13 @@ async function mountStudioShell() {
     }
     outliner.innerHTML = `
       <div class="st-nav-header">
-        <span class="st-nav-kicker">3D SCENE OBJECTS</span>
-        <span class="st-nav-ws-pill is-dev">Dev</span>
+        <span class="st-nav-kicker">Scene Objects</span>
       </div>
       <div class="st-outliner-list">
         ${ATELIER_ROOMS.map((r) => {
           const obj = workspaceStore.sceneLayout.objects?.[r.id] || {};
           const label = obj.label || r.label;
-          const accent = obj.accent || r.accent || '#6366f1';
+          const accent = obj.accent || r.accent || '#4c6ef5';
           const hidden = obj.visible === false;
           return `
             <button type="button" class="st-outliner-btn ${selectedModelRoom === r.id ? 'is-active' : ''} ${hidden ? 'is-muted' : ''}" data-select-room="${r.id}" style="--nav-c:${esc(accent)};" title="${esc(label)}">
@@ -869,7 +1089,8 @@ async function mountStudioShell() {
         `, { open: true, accent: '#2563eb' })}
         ${stAcc('Studio Camera', `${Number(cam.fov || 38)}°`, `
           <div class="st-field"><label>Field of View (FOV)</label><input class="st-input" type="number" min="24" max="65" step="1" id="art-insp-fov" value="${Number(cam.fov || 38)}" /></div>
-        `, { open: false, accent: '#8b5cf6' })}
+        `, { open: false, accent: '#7c5cc4' })}
+        ${renderStudioAudioAccordion('art')}
       `;
 
       const pushArtUpdate = () => {
@@ -926,6 +1147,7 @@ async function mountStudioShell() {
         mutateAndSync((_c, l) => { ensureArtLayoutBucket(l).camera.fov = fov; });
         pushArtUpdate();
       });
+      bindStudioAudioInspector(insp, 'art', pushArtUpdate);
       return;
     }
 
@@ -988,7 +1210,9 @@ async function mountStudioShell() {
           <div class="st-field"><label>Radius px</label><input class="st-input" type="number" min="0" max="20" step="1" id="insp-br" value="${Number(theme.borderRadius ?? 0)}" /></div>
           <div class="st-field"><label>Desk Tone</label><input class="st-color" type="color" id="insp-desk-tone" value="${esc(theme.deskTone || '#0a0b10')}" /></div>
         </div>
-      `, { open: false, accent: '#8b5cf6' })}
+      `, { open: false, accent: '#7c5cc4' })}
+
+      ${renderStudioAudioAccordion('dev')}
     `;
 
     insp.querySelector('#insp-toggle-vis')?.addEventListener('click', () => {
@@ -1056,6 +1280,10 @@ async function mountStudioShell() {
 
     insp.querySelector('#insp-desk-tone')?.addEventListener('input', (e) => {
       mutateAndSync((_c, l) => { l.theme.deskTone = e.target.value; });
+    });
+
+    bindStudioAudioInspector(insp, 'dev', () => {
+      renderScene?.applySceneLayout?.(workspaceStore.sceneLayout);
     });
   }
 
@@ -1277,7 +1505,7 @@ async function mountStudioShell() {
       case 'achievements': return (c.achievements || []).length;
       case 'certifications': return (c.certifications || []).length;
       case 'stack': return (c.techStack || []).length;
-      case 'assets': return (c.assets || []).length;
+      case 'assets': return (workspaceStore.assets || []).length;
       case 'reviews': return adminPeerReviews.filter((r) => (r.portfolio || 'dev') === 'dev').length;
       case 'art-reviews': return adminPeerReviews.filter((r) => r.portfolio === 'art').length;
       case 'art-pubmats': return (cs.pubmats || []).length;
@@ -1313,10 +1541,7 @@ async function mountStudioShell() {
 
     rail.innerHTML = `
       <div class="st-nav-header">
-        <span class="st-nav-kicker">NAVIGATION</span>
-        <span class="st-nav-ws-pill ${activePortfolio === 'art' ? 'is-art' : 'is-dev'}">
-          ${activePortfolio === 'art' ? 'Art Atelier' : 'Dev Atelier'}
-        </span>
+        <span class="st-nav-kicker">Navigation</span>
       </div>
       <div class="st-nav-groups">
         ${groups.map((g) => `
@@ -1327,14 +1552,13 @@ async function mountStudioShell() {
                 const pending = t.id === 'reviews' ? devPending : (t.id === 'art-reviews' ? artPending : 0);
                 const cnt = getTabCount(t.id);
                 return `
-                  <button type="button" class="rail-btn ${activeDetailsTab === t.id ? 'is-active' : ''}" data-dt-tab="${t.id}" style="--nav-c:${esc(t.color || '#6366f1')};" title="${esc(t.label)} — ${esc(t.short || '')}">
+                  <button type="button" class="rail-btn ${activeDetailsTab === t.id ? 'is-active' : ''}" data-dt-tab="${t.id}" style="--nav-c:${esc(t.color || '#4c6ef5')};" title="${esc(t.label)}">
                     <span class="st-nav-ico">${t.icon}</span>
                     <span class="st-nav-copy">
                       <span class="st-nav-label">${esc(t.label)}</span>
-                      ${t.short ? `<span class="st-nav-sub">${esc(t.short)}</span>` : ''}
                     </span>
                     ${pending > 0
-                      ? `<span class="rail-badge is-alert" title="${pending} pending review(s)">${pending}</span>`
+                      ? `<span class="rail-badge is-alert" title="${pending} pending">${pending}</span>`
                       : (cnt !== null ? `<span class="st-nav-count">${cnt}</span>` : '')}
                   </button>
                 `;
@@ -1342,10 +1566,6 @@ async function mountStudioShell() {
             </div>
           </div>
         `).join('')}
-      </div>
-      <div class="st-nav-foot">
-        <span class="st-nav-foot-dot"></span>
-        <span>Shortcuts: Ctrl+S · Ctrl+Z/Y</span>
       </div>
     `;
   }
@@ -1369,13 +1589,17 @@ async function mountStudioShell() {
     workspace: 'theme'
   };
 
-  function renderSideItemRow({ id, selected, visible = true, thumb = '', name, kicker }) {
+  function renderSideItemRow({ id, selected, visible = true, thumb = '', name, kicker, isSeries = false, pieceCount = null }) {
     const isVis = visible !== false;
     const initials = String(name || 'U').trim().slice(0, 2).toUpperCase();
+    const kindText = isSeries
+      ? `Series${pieceCount !== null ? ` · ${pieceCount} pcs` : ''}`
+      : (kicker || 'Item');
     return `
-      <div class="dt-side-row ${isVis ? '' : 'is-hidden'}" data-vis-state="${isVis ? 'shown' : 'hidden'}" data-search-text="${esc(`${name || ''} ${kicker || ''}`.toLowerCase())}">
-        <label class="dt-vis-wrap" title="${isVis ? 'Displayed on portfolio (click to hide)' : 'Hidden from portfolio (click to display)'}">
-          <input type="checkbox" class="dt-vis-chk" data-toggle-vis="${esc(id)}" ${isVis ? 'checked' : ''} aria-label="Display ${esc(name)}" />
+      <div class="dt-side-row ${isVis ? '' : 'is-hidden'} ${selected ? 'is-selected-row' : ''} ${isSeries ? 'is-series-row' : ''}" data-vis-state="${isVis ? 'shown' : 'hidden'}" data-search-text="${esc(`${name || ''} ${kicker || ''}`.toLowerCase())}">
+        <label class="st-eye-btn ${isVis ? 'is-shown' : 'is-hidden'}" title="${isVis ? 'Visible — click to hide' : 'Hidden — click to show'}">
+          <input type="checkbox" class="sr-only" data-toggle-vis="${esc(id)}" ${isVis ? 'checked' : ''} aria-label="Toggle visibility for ${esc(name)}" />
+          ${isVis ? ICO.eye : ICO.eyeOff}
         </label>
         <button type="button" class="dt-side-item ${selected ? 'is-selected' : ''}" data-pick-item="${esc(id)}">
           ${thumb
@@ -1383,9 +1607,9 @@ async function mountStudioShell() {
             : `<span class="dt-side-monogram" aria-hidden="true">${esc(initials)}</span>`}
           <div class="dt-side-meta">
             <span class="dt-side-name">${esc(name || 'Untitled')}</span>
-            <span class="dt-side-pills">
-              ${kicker ? `<span class="dt-side-kicker">${esc(kicker)}</span>` : ''}
-              <span class="dt-mini-pill ${isVis ? 'is-shown' : 'is-hidden'}">${isVis ? 'Shown' : 'Hidden'}</span>
+            <span class="dt-side-kind ${isSeries ? 'is-series' : ''}">
+              ${isSeries ? ICO.series : ICO.single}
+              <span>${esc(kindText)}</span>
             </span>
           </div>
         </button>
@@ -1396,10 +1620,9 @@ async function mountStudioShell() {
   function renderVisTogglePill(visible = true) {
     const isVis = visible !== false;
     return `
-      <label class="st-vis-pill ${isVis ? '' : 'is-off'}" title="Toggle whether this item is displayed on the live portfolio">
-        <input type="checkbox" data-item-vis-head="1" ${isVis ? 'checked' : ''} />
-        <span class="st-vis-dot"></span>
-        <span>${isVis ? 'Displayed' : 'Hidden'}</span>
+      <label class="st-eye-btn ${isVis ? 'is-shown' : 'is-hidden'}" title="${isVis ? 'Visible on portfolio — click to hide' : 'Hidden from portfolio — click to show'}">
+        <input type="checkbox" class="sr-only" data-item-vis-head="1" ${isVis ? 'checked' : ''} />
+        ${isVis ? ICO.eye : ICO.eyeOff}
       </label>
     `;
   }
@@ -1410,61 +1633,177 @@ async function mountStudioShell() {
     return shown === arr.length ? `${arr.length}` : `${shown}/${arr.length}`;
   }
 
-  function renderSideShell({ icon, title, count, actionHtml = '', subHtml = '', itemsHtml, detailHtml, enableSearch = true }) {
-    const meta = getActiveTabMeta();
-    const secColor = meta?.color || '#6366f1';
-    const hasVisRows = itemsHtml && itemsHtml.includes('data-vis-state=');
+  function renderMediaPoolHtml() {
+    const assets = workspaceStore.assets || [];
+    const isAudioUrl = (u = '') => /\.(mp3|wav|ogg|m4a|flac)(\?|$)/i.test(u);
+    const isVideoUrl = (u = '') => /\.(mp4|webm|mov)(\?|$)/i.test(u);
     return `
-      <div class="dt-split" style="--sec-color:${esc(secColor)};">
-        <aside class="dt-side">
-          <div class="dt-side-head">
-            <div class="dt-side-title">
-              <span class="dt-side-ico">${icon}</span>
-              <span class="dt-side-title-text">${title}</span>
-              ${count !== undefined ? `<span class="dt-side-count">${count}</span>` : ''}
+      <div class="mp-dropzone" id="mp-dropzone" title="Click or drop images, videos, or songs here">
+        ${ICO.upload}
+        <span>Drop or upload media</span>
+        <input type="file" id="mp-file-inp" accept="image/*,video/*,audio/*" multiple hidden />
+      </div>
+      <div class="mp-grid" id="mp-grid">
+        ${assets.length ? assets.map((a) => {
+          const url = a.public_url || '';
+          const audio = a.category === 'audio' || isAudioUrl(url);
+          const video = a.category === 'video' || isVideoUrl(url);
+          const thumbHtml = audio
+            ? `<div class="mp-thumb-media">${ICO.music}</div>`
+            : (video
+              ? `<div class="mp-thumb-media">${ICO.video}</div>`
+              : `<img class="mp-thumb" src="${esc(url)}" alt="" loading="lazy" />`);
+          return `
+            <div class="mp-tile" draggable="true" data-media-url="${esc(url)}" data-media-id="${esc(a.id)}" title="Drag onto any image or audio field · ${esc(a.title || 'Media')}">
+              ${thumbHtml}
+              <span class="mp-name">${esc(a.title || 'File')}</span>
+              <button type="button" class="mp-del" data-mp-del="${esc(a.id)}" title="Delete file">${ICO.close}</button>
             </div>
-            ${actionHtml}
-          </div>
-          ${enableSearch ? `
-            <div class="dt-side-tools">
-              <div class="dt-search-wrap">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                <input type="search" class="dt-search-input" data-side-search="1" placeholder="Search ${esc(String(title || 'items').toLowerCase())}…" />
-              </div>
-              ${hasVisRows ? `
-                <div class="dt-vis-filter-pills" role="group" aria-label="Filter visibility">
-                  <button type="button" class="dt-chip is-active" data-side-vis="all">All</button>
-                  <button type="button" class="dt-chip" data-side-vis="shown">Shown</button>
-                  <button type="button" class="dt-chip" data-side-vis="hidden">Hidden</button>
-                </div>
-              ` : ''}
-            </div>
-          ` : ''}
-          ${subHtml ? `<div class="dt-side-sub">${subHtml}</div>` : ''}
-          <div class="dt-side-list">${itemsHtml}</div>
-        </aside>
-        <div class="dt-detail">
-          <div class="dt-page-banner">
-            <div class="dt-banner-left">
-              <span class="dt-banner-ico">${icon}</span>
-              <div>
-                <div class="dt-banner-kicker">${esc(activePortfolio === 'art' ? 'ART ATELIER' : 'DEV ATELIER')} · ${esc(meta?.group || 'SECTION')}</div>
-                <div class="dt-banner-sub">${esc(meta?.short || title)}</div>
-              </div>
-            </div>
-            <div class="dt-banner-right">
-              ${count !== undefined ? `<span class="dt-banner-pill">${count} items</span>` : ''}
-              <button type="button" class="dt-chip dt-acc-toggle-all" data-acc-toggle-all="1" title="Collapse or expand all cards">Collapse All</button>
-            </div>
-          </div>
-          <div class="dt-detail-inner">${detailHtml}</div>
-        </div>
+          `;
+        }).join('') : `<div class="dt-empty-inline">Upload files above, then drag them onto any field.</div>`}
       </div>
     `;
   }
 
+  function renderSideShell({ icon, title, count, actionHtml = '', subHtml = '', itemsHtml, detailHtml, enableSearch = true }) {
+    const meta = getActiveTabMeta();
+    const secColor = meta?.color || '#4c6ef5';
+    const hasVisRows = itemsHtml && itemsHtml.includes('data-vis-state=');
+    const showMedia = !!modLayout.showMedia && activeDetailsTab !== 'assets';
+    const activeMods = modLayout.order.filter((k) => showMedia || k !== 'media');
+    const getSpan = (k) => {
+      if (!showMedia && k === 'editor') return Math.min(12, Math.max(5, 12 - (modLayout.cols.items || 4)));
+      return Math.max(3, Math.min(12, modLayout.cols[k] || DEFAULT_MOD_LAYOUT.cols[k] || 4));
+    };
+
+    const gripSvg = `<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="11" y1="3" x2="3" y2="11"/><line x1="13" y1="8" x2="8" y2="13"/></svg>`;
+
+    const modHtmlMap = {
+      items: `
+        <section class="st-mod-win" data-mod="items" style="--mod-cols:${getSpan('items')};">
+          <div class="st-mod-head">
+            <div class="st-mod-head-left">
+              <span class="st-mod-drag" draggable="true" data-drag-mod="items" title="Drag to rearrange">${ICO.grip}</span>
+              <span class="st-mod-ico">${icon}</span>
+              <span class="st-mod-title">${title}</span>
+            </div>
+            <div class="st-mod-head-actions">${actionHtml}</div>
+          </div>
+          <div class="st-mod-body">
+            ${enableSearch ? `
+              <div class="dt-side-tools">
+                <div class="dt-search-wrap">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                  <input type="search" class="dt-search-input" data-side-search="1" placeholder="Search…" />
+                </div>
+                ${hasVisRows ? `
+                  <div class="dt-vis-filter-seg" role="group" aria-label="Filter visibility">
+                    <button type="button" class="dt-vis-seg-btn is-active" data-side-vis="all" title="All">${ICO.all}</button>
+                    <button type="button" class="dt-vis-seg-btn" data-side-vis="shown" title="Visible">${ICO.eye}</button>
+                    <button type="button" class="dt-vis-seg-btn" data-side-vis="hidden" title="Hidden">${ICO.eyeOff}</button>
+                  </div>
+                ` : ''}
+              </div>
+            ` : ''}
+            ${subHtml ? `<div class="dt-side-sub">${subHtml}</div>` : ''}
+            <div class="dt-side-list">${itemsHtml}</div>
+          </div>
+          <span class="st-mod-resize-grip" data-resize-mod="items" title="Drag to resize width (grid-locked)">${gripSvg}</span>
+        </section>
+      `,
+      editor: `
+        <section class="st-mod-win" data-mod="editor" style="--mod-cols:${getSpan('editor')};">
+          <div class="st-mod-head">
+            <div class="st-mod-head-left">
+              <span class="st-mod-drag" draggable="true" data-drag-mod="editor" title="Drag to rearrange">${ICO.grip}</span>
+              <span class="st-mod-title">${esc(meta?.label || title)}</span>
+            </div>
+            <div class="st-mod-head-actions">
+              <button type="button" class="st-icon-btn" data-acc-toggle-all="1" title="Expand / Collapse All Sections & Fields">${ICO.collapse}</button>
+            </div>
+          </div>
+          <div class="st-mod-body">${detailHtml}</div>
+          <span class="st-mod-resize-grip" data-resize-mod="editor" title="Drag to resize width (grid-locked)">${gripSvg}</span>
+        </section>
+      `,
+      media: `
+        <section class="st-mod-win" data-mod="media" style="--mod-cols:${getSpan('media')};">
+          <div class="st-mod-head">
+            <div class="st-mod-head-left">
+              <span class="st-mod-drag" draggable="true" data-drag-mod="media" title="Drag to rearrange">${ICO.grip}</span>
+              <span class="st-mod-ico">${ICO.image}</span>
+              <span class="st-mod-title">Media Pool</span>
+            </div>
+            <div class="st-mod-head-actions">
+              <button type="button" class="st-icon-btn" id="mp-close-win-btn" title="Hide Media Pool">${ICO.close}</button>
+            </div>
+          </div>
+          <div class="st-mod-body">${renderMediaPoolHtml()}</div>
+          <span class="st-mod-resize-grip" data-resize-mod="media" title="Drag to resize width (grid-locked)">${gripSvg}</span>
+        </section>
+      `
+    };
+
+    return `
+      <div class="st-mod-grid" id="st-mod-grid" style="--sec-color:${esc(secColor)};">
+        ${activeMods.map((k) => modHtmlMap[k] || '').join('')}
+      </div>
+    `;
+  }
+
+  function wireMediaDropTargets(root) {
+    if (!root) return;
+    root.querySelectorAll('.dt-cover-row').forEach((row) => {
+      if (row.dataset.mediaWired) return;
+      row.dataset.mediaWired = '1';
+      row.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        row.classList.add('is-media-over');
+      });
+      row.addEventListener('dragleave', () => row.classList.remove('is-media-over'));
+      row.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        row.classList.remove('is-media-over');
+        const inp = row.querySelector('input[type="text"], input:not([type])');
+        if (!inp) return;
+        let url = e.dataTransfer?.getData('text/studio-media-url') || '';
+        const files = e.dataTransfer?.files;
+        if (!url && files && files.length) {
+          const f = files[0];
+          const cat = f.type.startsWith('audio/') ? 'audio' : (f.type.startsWith('video/') ? 'video' : activeDetailsTab);
+          try {
+            toast('Uploading…');
+            const uploaded = await workspaceStore.uploadAsset(f, { category: cat });
+            url = uploaded.public_url || '';
+            toast('Uploaded & assigned');
+          } catch (err) {
+            toast('Upload failed: ' + err.message);
+            return;
+          }
+        }
+        if (!url) return;
+        inp.value = url;
+        const img = row.querySelector('img.dt-mini-thumb');
+        if (img) img.src = url;
+        else {
+          const blank = row.querySelector('div.dt-mini-thumb');
+          if (blank && !/\.(mp3|wav|ogg|m4a)$/i.test(url)) {
+            const ni = document.createElement('img');
+            ni.className = 'dt-mini-thumb';
+            ni.src = url;
+            blank.replaceWith(ni);
+          }
+        }
+        inp.dispatchEvent(new Event('input', { bubbles: true }));
+        toast('Media assigned');
+      });
+    });
+  }
+
   function wireSideShellExtras(stage) {
     if (!stage) return;
+
+    // 1. Search & Icon Visibility Filter
     const searchInp = stage.querySelector('[data-side-search]');
     const visBtns = stage.querySelectorAll('[data-side-vis]');
     let visFilter = 'all';
@@ -1473,9 +1812,7 @@ async function mountStudioShell() {
       stage.querySelectorAll('.dt-side-list > *').forEach((row) => {
         const txt = (row.dataset.searchText || row.textContent || '').toLowerCase();
         const vs = row.dataset.visState || 'shown';
-        const matchText = !q || txt.includes(q);
-        const matchVis = visFilter === 'all' || vs === visFilter;
-        row.style.display = (matchText && matchVis) ? '' : 'none';
+        row.style.display = ((!q || txt.includes(q)) && (visFilter === 'all' || vs === visFilter)) ? '' : 'none';
       });
     };
     searchInp?.addEventListener('input', applyFilter);
@@ -1487,22 +1824,196 @@ async function mountStudioShell() {
       });
     });
 
-    const toggleAllBtn = stage.querySelector('[data-acc-toggle-all]');
-    const accs = stage.querySelectorAll('details.st-acc');
-    if (toggleAllBtn) {
-      if (!accs.length) {
-        toggleAllBtn.style.display = 'none';
+    // 2. Single '+' Add Dropdown Toggle
+    const addTrig = stage.querySelector('#st-add-drop-trigger');
+    const addMenu = stage.querySelector('#st-add-dropdown');
+    if (addTrig && addMenu) {
+      addTrig.addEventListener('click', (e) => {
+        e.stopPropagation();
+        addMenu.hidden = !addMenu.hidden;
+      });
+      document.addEventListener('click', () => { addMenu.hidden = true; }, { once: true });
+    }
+
+    // 3. Non-Scrollable Expandable Textareas (Right-Side Expand Button on Every Long Field!)
+    const syncTextareaHeight = (ta, expanded) => {
+      ta.classList.toggle('is-expanded', expanded);
+      if (expanded) {
+        ta.style.height = 'auto';
+        ta.style.height = `${Math.max(96, ta.scrollHeight + 8)}px`;
       } else {
-        toggleAllBtn.addEventListener('click', () => {
-          const anyOpen = Array.from(accs).some((d) => d.open);
-          accs.forEach((d) => { d.open = !anyOpen; });
-          toggleAllBtn.textContent = anyOpen ? 'Expand All' : 'Collapse All';
-        });
+        ta.style.height = '';
       }
+    };
+    stage.querySelectorAll('textarea.st-textarea').forEach((ta) => {
+      if (ta.closest('.st-ta-wrap')) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'st-ta-wrap';
+      ta.parentNode.insertBefore(wrap, ta);
+      wrap.appendChild(ta);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'st-expand-field-btn';
+      btn.title = 'Expand / Collapse field';
+      btn.innerHTML = ICO.expand;
+      wrap.appendChild(btn);
+      btn.addEventListener('click', () => {
+        const next = !ta.classList.contains('is-expanded');
+        syncTextareaHeight(ta, next);
+        btn.classList.toggle('is-expanded', next);
+        btn.innerHTML = next ? ICO.collapse : ICO.expand;
+      });
+      ta.addEventListener('input', () => {
+        if (ta.classList.contains('is-expanded')) syncTextareaHeight(ta, true);
+      });
+    });
+
+    // 4. Universal Expand / Collapse All (Accordions + All Long Fields!)
+    const toggleAllBtn = stage.querySelector('[data-acc-toggle-all]');
+    const setSectionExpanded = (wantOpen) => {
+      stage.querySelectorAll('details.st-acc, details.dt-work-acc').forEach((d) => { d.open = wantOpen; });
+      stage.querySelectorAll('textarea.st-textarea').forEach((ta) => {
+        syncTextareaHeight(ta, wantOpen);
+        const btn = ta.closest('.st-ta-wrap')?.querySelector('.st-expand-field-btn');
+        if (btn) {
+          btn.classList.toggle('is-expanded', wantOpen);
+          btn.innerHTML = wantOpen ? ICO.collapse : ICO.expand;
+        }
+      });
+      if (toggleAllBtn) {
+        toggleAllBtn.innerHTML = wantOpen ? ICO.collapse : ICO.expand;
+        toggleAllBtn.title = wantOpen ? 'Collapse All' : 'Expand All';
+      }
+    };
+    if (toggleAllBtn) {
+      toggleAllBtn.addEventListener('click', () => {
+        const accs = Array.from(stage.querySelectorAll('details.st-acc'));
+        const anyOpen = accs.length ? accs.some((d) => d.open) : Array.from(stage.querySelectorAll('textarea.st-textarea')).some((t) => t.classList.contains('is-expanded'));
+        setSectionExpanded(!anyOpen);
+      });
     }
     stage.querySelectorAll('.dt-work-actions button').forEach((b) => {
       b.addEventListener('click', (e) => e.stopPropagation());
     });
+
+    // 5. Modular Grid Drag-to-Rearrange (Windows Auto-Swap & Reflow!)
+    let draggingMod = null;
+    stage.querySelectorAll('[data-drag-mod]').forEach((handle) => {
+      handle.addEventListener('dragstart', (e) => {
+        draggingMod = handle.dataset.dragMod;
+        e.dataTransfer.setData('text/studio-mod', draggingMod);
+        handle.closest('.st-mod-win')?.classList.add('is-dragging-mod');
+      });
+      handle.addEventListener('dragend', () => {
+        draggingMod = null;
+        stage.querySelectorAll('.st-mod-win').forEach((w) => w.classList.remove('is-dragging-mod', 'is-drop-target'));
+      });
+    });
+    stage.querySelectorAll('.st-mod-win').forEach((win) => {
+      win.addEventListener('dragover', (e) => {
+        if (!draggingMod || draggingMod === win.dataset.mod) return;
+        e.preventDefault();
+        win.classList.add('is-drop-target');
+      });
+      win.addEventListener('dragleave', () => win.classList.remove('is-drop-target'));
+      win.addEventListener('drop', (e) => {
+        const fromMod = draggingMod || e.dataTransfer?.getData('text/studio-mod');
+        const toMod = win.dataset.mod;
+        win.classList.remove('is-drop-target');
+        if (!fromMod || !toMod || fromMod === toMod) return;
+        e.preventDefault();
+        const a = modLayout.order.indexOf(fromMod);
+        const b = modLayout.order.indexOf(toMod);
+        if (a >= 0 && b >= 0) {
+          [modLayout.order[a], modLayout.order[b]] = [modLayout.order[b], modLayout.order[a]];
+          saveModLayout();
+          renderDetailsStage();
+        }
+      });
+    });
+
+    // 6. Grid-Locked Resize Grip (Snaps Smoothly to 12-Col Grid!)
+    const gridEl = stage.querySelector('#st-mod-grid');
+    stage.querySelectorAll('[data-resize-mod]').forEach((grip) => {
+      grip.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const modKey = grip.dataset.resizeMod;
+        const win = grip.closest('.st-mod-win');
+        if (!win || !gridEl) return;
+        const startX = e.clientX;
+        const startCols = parseInt(getComputedStyle(win).getPropertyValue('--mod-cols'), 10) || 4;
+        const colPx = Math.max(40, gridEl.clientWidth / 12);
+        const onMove = (ev) => {
+          const deltaCols = Math.round((ev.clientX - startX) / colPx);
+          const nextCols = Math.max(3, Math.min(12, startCols + deltaCols));
+          modLayout.cols[modKey] = nextCols;
+          win.style.setProperty('--mod-cols', String(nextCols));
+        };
+        const onUp = () => {
+          saveModLayout();
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+    });
+
+    // 7. Built-In Media Pool Window (Upload, Drag-to-Assign, Delete, Close)
+    stage.querySelector('#mp-close-win-btn')?.addEventListener('click', () => {
+      modLayout.showMedia = false;
+      syncMediaToggleBtn();
+      saveModLayout();
+      renderDetailsStage();
+    });
+    const mpDrop = stage.querySelector('#mp-dropzone');
+    const mpFile = stage.querySelector('#mp-file-inp');
+    const uploadPoolFiles = async (fileList) => {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      toast(`Uploading ${files.length} file(s)…`);
+      for (const f of files) {
+        const cat = f.type.startsWith('audio/') ? 'audio' : (f.type.startsWith('video/') ? 'video' : activeDetailsTab);
+        try { await workspaceStore.uploadAsset(f, { category: cat }); } catch {}
+      }
+      renderDetailsRail();
+      renderDetailsStage();
+      toast('Added to Media Pool');
+    };
+    mpDrop?.addEventListener('click', () => mpFile?.click());
+    mpFile?.addEventListener('change', () => uploadPoolFiles(mpFile.files));
+    mpDrop?.addEventListener('dragover', (e) => { e.preventDefault(); mpDrop.classList.add('is-drag'); });
+    mpDrop?.addEventListener('dragleave', () => mpDrop.classList.remove('is-drag'));
+    mpDrop?.addEventListener('drop', (e) => {
+      e.preventDefault();
+      mpDrop.classList.remove('is-drag');
+      if (e.dataTransfer?.files?.length) uploadPoolFiles(e.dataTransfer.files);
+    });
+    stage.querySelectorAll('.mp-tile[draggable="true"]').forEach((tile) => {
+      tile.addEventListener('dragstart', (e) => {
+        const url = tile.dataset.mediaUrl || '';
+        e.dataTransfer.setData('text/studio-media-url', url);
+        e.dataTransfer.setData('text/plain', url);
+      });
+    });
+    stage.querySelectorAll('[data-mp-del]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.mpDel;
+        const asset = (workspaceStore.assets || []).find((a) => String(a.id) === String(id));
+        if (!asset || !confirm('Delete this media file?')) return;
+        try {
+          await workspaceStore.deleteAsset(asset);
+          renderDetailsRail();
+          renderDetailsStage();
+          toast('Removed from Media Pool');
+        } catch (err) {
+          toast('Delete failed: ' + err.message);
+        }
+      });
+    });
+
+    wireMediaDropTargets(stage);
   }
 
   function renderDetailsStage() {
@@ -1520,11 +2031,11 @@ async function mountStudioShell() {
     // ART ATELIER UNIFIED TABS (Pubmats, Flippable Canvas, Brand Systems, Motion, Artifact Cards, Window)
     // =========================================================================
     const artCollections = {
-      'art-pubmats': { key: 'pubmats', title: 'Corkboard Pubmats', icon: ICO.clipboard, label: 'Pubmat', supportsSeries: true },
-      'art-editorial': { key: 'editorial', title: 'Flippable Canvas', icon: ICO.image, label: 'Poster Proof', supportsSeries: true },
-      'art-branding': { key: 'branding', title: 'Brand Systems', icon: ICO.palette, label: 'Brand System', isBrand: true },
-      'art-motion': { key: 'motion', title: 'Motion & Visuals', icon: ICO.film, label: 'Motion Work', supportsSeries: false },
-      'art-artifacts': { key: 'artifacts', title: 'Artifact Cards', icon: ICO.layers, label: 'Artifact', supportsSeries: true }
+      'art-pubmats': { key: 'pubmats', title: 'Pubmats', icon: ICO.clipboard, label: 'Pubmat', supportsSeries: true },
+      'art-editorial': { key: 'editorial', title: 'Editorial', icon: ICO.image, label: 'Print', supportsSeries: true },
+      'art-branding': { key: 'branding', title: 'Brands', icon: ICO.palette, label: 'Brand', isBrand: true },
+      'art-motion': { key: 'motion', title: 'Motion', icon: ICO.film, label: 'Reel', supportsSeries: false },
+      'art-artifacts': { key: 'artifacts', title: 'Artifacts', icon: ICO.layers, label: 'Artifact', supportsSeries: true }
     };
     if (artCollections[activeDetailsTab]) {
       const cfg = artCollections[activeDetailsTab];
@@ -1538,9 +2049,12 @@ async function mountStudioShell() {
 
       const sideActionsHtml = cfg.supportsSeries
         ? `
-          <div class="dt-add-split">
-            <button type="button" class="st-mini-add-btn" id="add-art-raw-btn" title="Add Raw Single ${cfg.label}">${ICO.plus}<span>Item</span></button>
-            <button type="button" class="st-mini-add-btn st-mini-add-btn--accent" id="add-art-series-btn" title="Add New ${cfg.title} Series">${ICO.plus}<span>Series</span></button>
+          <div class="st-add-menu-wrap">
+            <button type="button" class="st-icon-btn st-icon-btn--accent" id="st-add-drop-trigger" title="Add New Item or Series" aria-label="Add">${ICO.plus}</button>
+            <div class="st-add-dropdown" id="st-add-dropdown" hidden>
+              <button type="button" class="st-add-opt" id="add-art-raw-btn">${ICO.single}<span>New Item</span></button>
+              <button type="button" class="st-add-opt" id="add-art-series-btn">${ICO.series}<span>New Series</span></button>
+            </div>
           </div>
         `
         : `<button type="button" class="st-icon-btn st-icon-btn--accent" id="add-art-raw-btn" title="Add ${cfg.label}">${ICO.plus}</button>`;
@@ -1552,23 +2066,27 @@ async function mountStudioShell() {
         actionHtml: sideActionsHtml,
         itemsHtml: list.map((it) => {
           const itSeries = it.itemType === 'series' || (Array.isArray(it.works) && it.works.length > 0);
-          const countTag = itSeries ? `SERIES (${(it.works || []).length})` : 'ITEM';
           return renderSideItemRow({
             id: it.id,
             selected: item?.id === it.id,
             visible: it.visible !== false,
             thumb: it.coverImage || '',
             name: it.title || 'Untitled',
-            kicker: `${countTag} · ${it.year || '2026'}`
+            kicker: it.year || '2026',
+            isSeries: itSeries,
+            pieceCount: itSeries ? (it.works || []).length : null
           });
         }).join(''),
         detailHtml: item ? `
-          <div class="dt-head dt-head-card">
-            <div class="dt-head-title" id="dt-active-heading">${esc(item.title || 'Untitled')}</div>
+          <div class="dt-head">
+            <div class="dt-head-title-wrap">
+              <div class="dt-head-title" id="dt-active-heading">${esc(item.title || 'Untitled')}</div>
+            </div>
             <div class="dt-head-actions">
               ${cfg.supportsSeries ? `
-                <button type="button" class="st-type-pill ${isSeriesItem ? 'is-series' : ''}" id="toggle-art-type-btn" title="Switch between Raw Single Item and Series Container">
-                  ${isSeriesItem ? 'Series' : 'Raw Item'}
+                <button type="button" class="st-kind-btn ${isSeriesItem ? 'is-series' : ''}" id="toggle-art-type-btn" title="Switch between Series and Single Item">
+                  ${isSeriesItem ? ICO.series : ICO.single}
+                  <span>${isSeriesItem ? 'Series' : 'Item'}</span>
                 </button>
               ` : ''}
               ${renderVisTogglePill(item.visible !== false)}
@@ -1577,47 +2095,47 @@ async function mountStudioShell() {
               <button type="button" class="st-icon-btn st-icon-btn--danger" data-art-del="1" title="Delete">${ICO.trash}</button>
             </div>
           </div>
-          ${stAcc('Cover & Identity', `${item.year || '2026'}`, `
+          ${stAcc('Basics', `${item.year || '2026'}`, `
             <div class="dt-cover-row">
               ${item.coverImage ? `<img class="dt-mini-thumb" src="${esc(item.coverImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
-              <input class="st-input" data-af="coverImage" value="${esc(item.coverImage || '')}" placeholder="${cfg.isBrand ? 'Brand Logo Image URL (Top Strip)' : 'Cover / Artwork Image URL'}" />
+              <input class="st-input" data-af="coverImage" value="${esc(item.coverImage || '')}" placeholder="${cfg.isBrand ? 'Drop or paste brand logo URL' : 'Drop from Media Pool or paste artwork URL'}" />
               <button type="button" class="st-icon-btn" data-pick-art-cover="1" title="Pick or Upload Image">${ICO.image}</button>
             </div>
-            <div class="dt-grid-3">
+            <div class="dt-grid-2">
               <div class="st-field"><label>Title</label><input class="st-input" data-af="title" value="${esc(item.title || '')}" /></div>
-              <div class="st-field"><label>${cfg.key === 'pubmats' ? 'Corkboard Subtitle' : 'Series Code'}</label><input class="st-input" data-af="${cfg.key === 'pubmats' ? 'subtitle' : 'seriesCode'}" value="${esc(cfg.key === 'pubmats' ? (item.subtitle || '') : (item.seriesCode || ''))}" placeholder="${cfg.key === 'pubmats' ? 'e.g. 2026 Social Campaigns' : 'e.g. SERIES 01'}" /></div>
-              <div class="st-field"><label>Year</label><input class="st-input" data-af="year" value="${esc(item.year || '2026')}" /></div>
+              <div class="st-field"><label>${cfg.key === 'pubmats' ? 'Subtitle' : 'Year'}</label><input class="st-input" data-af="${cfg.key === 'pubmats' ? 'subtitle' : 'year'}" value="${esc(cfg.key === 'pubmats' ? (item.subtitle || '') : (item.year || '2026'))}" /></div>
             </div>
-            <div class="dt-grid-3">
-              <div class="st-field"><label>Client / Context</label><input class="st-input" data-af="client" value="${esc(item.client || '')}" /></div>
-              <div class="st-field"><label>Kicker</label><input class="st-input" data-af="kicker" value="${esc(item.kicker || '')}" /></div>
+            <div class="dt-grid-2">
+              <div class="st-field"><label>Client</label><input class="st-input" data-af="client" value="${esc(item.client || '')}" /></div>
               <div class="st-field">
-                <label>Palette Hex <span class="dt-swatch-dots">${(item.palette || ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928']).slice(0, 5).map((hex) => `<i style="background:${esc(hex)}"></i>`).join('')}</span></label>
+                <label>Palette <span class="dt-swatch-dots">${(item.palette || ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928']).slice(0, 5).map((hex) => `<i style="background:${esc(hex)}"></i>`).join('')}</span></label>
                 <input class="st-input" data-art-pal="1" value="${esc((item.palette || ['#2563eb', '#d9532f', '#1f8a5b', '#e5a928']).join(', '))}" />
               </div>
             </div>
           `, { open: true })}
-          ${cfg.isBrand ? stAcc('Brand Swatch Fan Strips', 'Logo · 2 Fonts · Pattern · Moodboard', `
-            <div class="dt-grid-3">
-              <div class="st-field"><label>Logo Mark (Pattern Strip)</label><input class="st-input" data-af="logoMark" value="${esc(item.logoMark || '')}" placeholder="e.g. GDGoC / CSS" /></div>
-              <div class="st-field"><label>Display Font (Font 1)</label><input class="st-input" data-art-font="display" value="${esc(item.fonts?.display || '')}" placeholder="e.g. Instrument Serif" /></div>
-              <div class="st-field"><label>Body Font (Font 2)</label><input class="st-input" data-art-font="body" value="${esc(item.fonts?.body || '')}" placeholder="e.g. Plus Jakarta Sans" /></div>
+          ${cfg.isBrand ? stAcc('Brand Visuals', 'Identity', `
+            <div class="dt-grid-2">
+              <div class="st-field"><label>Logo Mark</label><input class="st-input" data-af="logoMark" value="${esc(item.logoMark || '')}" placeholder="e.g. GDGoC" /></div>
+              <div class="st-field"><label>Display Font</label><input class="st-input" data-art-font="display" value="${esc(item.fonts?.display || '')}" placeholder="e.g. Poppins Bold" /></div>
+            </div>
+            <div class="dt-grid-2">
+              <div class="st-field"><label>Body Font</label><input class="st-input" data-art-font="body" value="${esc(item.fonts?.body || '')}" placeholder="e.g. Inter" /></div>
+              <div class="st-field"><label>Year</label><input class="st-input" data-af="year" value="${esc(item.year || '2026')}" /></div>
             </div>
             <div class="dt-cover-row">
               ${item.moodImage ? `<img class="dt-mini-thumb" src="${esc(item.moodImage)}" alt="" />` : `<div class="dt-mini-thumb"></div>`}
-              <input class="st-input" data-af="moodImage" value="${esc(item.moodImage || '')}" placeholder="Moodboard Photo URL (Moodboard Strip)" />
-              <button type="button" class="st-icon-btn" data-pick-art-mood="1" title="Pick or Upload Moodboard Photo">${ICO.image}</button>
+              <input class="st-input" data-af="moodImage" value="${esc(item.moodImage || '')}" placeholder="Drop mood photo from Media Pool" />
+              <button type="button" class="st-icon-btn" data-pick-art-mood="1" title="Pick Mood Photo">${ICO.image}</button>
             </div>
-          `, { open: true, accent: '#10b981' }) : ''}
-          ${stAcc('Deliverables & Case Study', 'Editorial Copy', `
-            <div class="st-field"><label>Deliverables</label><input class="st-input" data-af="deliverables" value="${esc(item.deliverables || '')}" /></div>
+          `, { open: true, accent: '#2a9d74' }) : ''}
+          ${stAcc('Creative Notes', '', `
             <div class="st-field">${aiFieldHead('Summary', 'ach-body')}<textarea class="st-textarea" data-af="summary">${esc(item.summary || '')}</textarea></div>
-            <div class="st-field"><label>Case Study Paragraphs (blank line = new paragraph)</label><textarea class="st-textarea" style="min-height:90px;" data-art-body="1">${esc((item.body || []).join('\n\n'))}</textarea></div>
+            <div class="st-field"><label>Notes</label><textarea class="st-textarea" data-art-body="1">${esc((item.body || []).join('\n\n'))}</textarea></div>
           `, { open: !isSeriesItem })}
-          ${(cfg.supportsSeries && isSeriesItem) ? stAcc(`Series Works Collection`, `${(item.works || []).length} pieces`, `
+          ${(cfg.supportsSeries && isSeriesItem) ? stAcc('Pieces', `${(item.works || []).length}`, `
             <div class="dt-series-works-head">
-              <span class="dt-sub-hint">Click any piece card below to expand and edit its artwork, title, or caption.</span>
-              <button type="button" class="st-mini-add-btn st-mini-add-btn--accent" id="add-series-piece-btn">${ICO.plus}<span>Add Piece</span></button>
+              <span class="dt-sub-hint">Drop images from Media Pool onto any piece below.</span>
+              <button type="button" class="st-pill-btn st-pill-btn--primary" id="add-series-piece-btn">${ICO.plus}<span>Add Piece</span></button>
             </div>
             <div class="dt-series-works-list">
               ${(item.works || []).length ? (item.works || []).map((w, wi) => `
@@ -1625,7 +2143,7 @@ async function mountStudioShell() {
                   <summary class="dt-work-row-head">
                     <div class="dt-work-sum-left">
                       ${w.image ? `<img class="dt-work-mini-thumb" src="${esc(w.image)}" alt="" />` : `<span class="dt-work-mini-thumb is-blank"></span>`}
-                      <span class="dt-work-badge">PIECE ${String(wi + 1).padStart(2, '0')}</span>
+                      <span class="dt-work-badge">${String(wi + 1).padStart(2, '0')}</span>
                       <span class="dt-work-sum-title">${esc(w.title || 'Untitled Piece')}</span>
                     </div>
                     <div class="dt-work-actions">
@@ -2062,9 +2580,9 @@ async function mountStudioShell() {
               <div class="st-field"><label>Live URL</label><input class="st-input" data-f="liveUrl" value="${esc(p.liveUrl || '')}" /></div>
             </div>
           `, { open: true })}
-          ${stAcc('Story & Architecture', 'Case Study', `
-            <div class="st-field">${aiFieldHead('Description', 'project-body')}<textarea class="st-textarea" style="min-height:110px;" data-body="1">${esc((p.body || []).join('\n\n'))}</textarea></div>
-            <div class="st-field">${aiFieldHead('Architecture Takeaway', 'project-takeaway')}<textarea class="st-textarea" style="min-height:68px;" data-takeaway="1">${esc(p.takeaway?.body || '')}</textarea></div>
+          ${stAcc('Notes & Architecture', '', `
+            <div class="st-field">${aiFieldHead('Description', 'project-body')}<textarea class="st-textarea" data-body="1">${esc((p.body || []).join('\n\n'))}</textarea></div>
+            <div class="st-field">${aiFieldHead('Key Takeaway', 'project-takeaway')}<textarea class="st-textarea" data-takeaway="1">${esc(p.takeaway?.body || '')}</textarea></div>
           `, { open: true })}
         ` : `<div class="dt-empty">${ICO.laptop}<span>Click + to add a project</span></div>`
       });
@@ -3425,6 +3943,116 @@ async function mountStudioShell() {
   document.getElementById('studio-logout-btn')?.addEventListener('click', async () => {
     await signOutAdmin();
     window.location.href = 'index.html';
+  });
+
+  // Mount Studio-Gaeo Navigation & Action Helper
+  initStudioGaeo({
+    getStats: () => {
+      const hidden = [];
+      const c = workspaceStore.content || {};
+      const cs = c.creativeStudio || {};
+      ['projects', 'experience', 'achievements', 'certifications', 'techStack'].forEach((k) => {
+        (c[k] || []).forEach((x) => { if (x && x.visible === false) hidden.push(x); });
+      });
+      ['pubmats', 'editorial', 'artifacts', 'branding', 'motion'].forEach((k) => {
+        (cs[k] || []).forEach((x) => { if (x && x.visible === false) hidden.push(x); });
+      });
+      return { hiddenCount: hidden.length };
+    },
+    switchPortfolio: (port) => {
+      activePortfolio = port === 'art' ? 'art' : 'dev';
+      applyPortfolioSwitchUI();
+      if (activeMode === 'details') { renderDetailsRail(); renderDetailsStage(); }
+      else if (activeMode === 'model') { renderModelOutliner(); renderModelInspector(); }
+    },
+    switchMode: (m) => switchMode(m),
+    goTo: (port, tab, itemId = null) => {
+      activePortfolio = port === 'art' ? 'art' : 'dev';
+      activeDetailsTab = tab;
+      if (itemId) selectedByTab[tab] = itemId;
+      applyPortfolioSwitchUI();
+      switchMode('details');
+    },
+    toggleMediaPool: (force) => {
+      modLayout.showMedia = typeof force === 'boolean' ? force : !modLayout.showMedia;
+      syncMediaToggleBtn();
+      saveModLayout();
+      if (activeMode !== 'details') switchMode('details');
+      else renderDetailsStage();
+    },
+    openAudioSettings: () => {
+      switchMode('model');
+      setTimeout(() => {
+        const insp = document.getElementById('model-inspector');
+        const vol = insp?.querySelector('#insp-audio-vol');
+        vol?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 120);
+    },
+    setTheme: (t) => {
+      const cur = document.documentElement.getAttribute('data-studio-theme') || 'light';
+      return applyStudioTheme(t || (cur === 'dark' ? 'light' : 'dark'));
+    },
+    resetGrid: () => document.getElementById('studio-reset-grid-btn')?.click(),
+    saveNow: () => persistToSupabase('Gaeo Save'),
+    setAllExpanded: (open) => {
+      const stage = document.getElementById('details-stage');
+      if (!stage) return;
+      stage.querySelectorAll('details.st-acc, details.dt-work-acc').forEach((d) => { d.open = open; });
+      stage.querySelectorAll('.st-expand-field-btn').forEach((b) => {
+        const isExp = b.classList.contains('is-expanded');
+        if (isExp !== open) b.click();
+      });
+    },
+    triggerAdd: (kind) => {
+      if (activeMode !== 'details') switchMode('details');
+      if (kind === 'series') document.getElementById('add-art-series-btn')?.click();
+      else (document.getElementById('add-art-raw-btn') || document.getElementById('add-rec-btn'))?.click();
+    },
+    findSection: (ql) => {
+      const all = [
+        ...DETAILS_TABS.map((t) => ({ portfolio: 'dev', tab: t.id, label: t.label })),
+        ...ART_DETAILS_TABS.map((t) => ({ portfolio: 'art', tab: t.id, label: t.label }))
+      ];
+      return all.find((s) => ql.includes(s.label.toLowerCase()) || ql.includes(s.tab.replace('art-', '')));
+    },
+    findHiddenItems: () => {
+      const out = [];
+      const c = workspaceStore.content || {};
+      const cs = c.creativeStudio || {};
+      const scan = (port, tab, arr, nameKey) => (arr || []).forEach((x) => {
+        if (x && x.visible === false) out.push({ portfolio: port, tab, id: x.id, title: x[nameKey] || x.title || 'Untitled' });
+      });
+      scan('dev', 'projects', c.projects, 'name');
+      scan('dev', 'experience', c.experience, 'org');
+      scan('dev', 'achievements', c.achievements, 'title');
+      scan('dev', 'certifications', c.certifications, 'title');
+      scan('art', 'art-pubmats', cs.pubmats, 'title');
+      scan('art', 'art-editorial', cs.editorial, 'title');
+      scan('art', 'art-artifacts', cs.artifacts, 'title');
+      scan('art', 'art-branding', cs.branding, 'title');
+      scan('art', 'art-motion', cs.motion, 'title');
+      return out;
+    },
+    searchRecords: (ql) => {
+      const out = [];
+      const c = workspaceStore.content || {};
+      const cs = c.creativeStudio || {};
+      const scan = (port, tab, badge, arr, nameKey) => (arr || []).forEach((x) => {
+        if (!x) return;
+        const hay = `${x[nameKey] || ''} ${x.title || ''} ${x.subtitle || ''} ${x.client || ''} ${x.role || ''}`.toLowerCase();
+        if (hay.includes(ql)) out.push({ portfolio: port, tab, badge, id: x.id, title: x[nameKey] || x.title || 'Untitled' });
+      });
+      scan('dev', 'projects', 'Project', c.projects, 'name');
+      scan('dev', 'experience', 'Exp', c.experience, 'org');
+      scan('dev', 'achievements', 'Honor', c.achievements, 'title');
+      scan('dev', 'certifications', 'Cert', c.certifications, 'title');
+      scan('art', 'art-pubmats', 'Pubmat', cs.pubmats, 'title');
+      scan('art', 'art-editorial', 'Print', cs.editorial, 'title');
+      scan('art', 'art-artifacts', 'Artifact', cs.artifacts, 'title');
+      scan('art', 'art-branding', 'Brand', cs.branding, 'title');
+      scan('art', 'art-motion', 'Motion', cs.motion, 'title');
+      return out;
+    }
   });
 
   // Boot directly into Details Mode (or ?mode=model|render) for instant zero-lag editing!

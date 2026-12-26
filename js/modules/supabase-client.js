@@ -134,6 +134,25 @@ export async function signInAdmin(password) {
   return data.session;
 }
 
+export async function restoreAdminSessionFromHash() {
+  try {
+    const raw = window.location.hash || '';
+    if (!raw.includes('sb_at=') || !raw.includes('sb_rt=')) return null;
+    const params = new URLSearchParams(raw.replace(/^#/, ''));
+    const access_token = params.get('sb_at');
+    const refresh_token = params.get('sb_rt');
+    // Immediately scrub tokens from URL bar before anything else
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    if (!access_token || !refresh_token) return null;
+    const sb = getSupabase();
+    const { data, error } = await sb.auth.setSession({ access_token, refresh_token });
+    if (error || !data?.session || data.session.user?.email !== ADMIN_EMAIL) return null;
+    return data.session;
+  } catch {
+    return null;
+  }
+}
+
 export async function signOutAdmin() {
   const sb = getSupabase();
   await sb.auth.signOut();

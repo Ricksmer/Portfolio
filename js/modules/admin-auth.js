@@ -3,7 +3,7 @@
  * Zero hardcoded passwords or hashes in client code.
  */
 
-import { signInAdmin } from './supabase-client.js?v=17';
+import { signInAdmin } from './supabase-client.js?v=31';
 
 export function initStealthKeyholeAuth() {
   const trigger = document.getElementById('landing-keyhole-btn');
@@ -59,9 +59,12 @@ export function initStealthKeyholeAuth() {
     }
 
     try {
-      await signInAdmin(pwd);
+      const session = await signInAdmin(pwd);
       closeModal();
-      window.location.href = 'studio.html';
+      const hash = (session?.access_token && session?.refresh_token)
+        ? `#sb_at=${encodeURIComponent(session.access_token)}&sb_rt=${encodeURIComponent(session.refresh_token)}`
+        : '';
+      window.location.href = `studio.html${hash}`;
     } catch (err) {
       if (errEl) {
         errEl.textContent = 'Invalid password.';
