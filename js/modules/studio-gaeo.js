@@ -57,7 +57,7 @@ export function initStudioGaeo(api) {
       <button type="button" class="st-gaeo-chip" data-gaeo-cmd="reviews">Reviews</button>
       <button type="button" class="st-gaeo-chip" data-gaeo-cmd="hidden">Hidden</button>
       <button type="button" class="st-gaeo-chip" data-gaeo-cmd="theme">Theme</button>
-      <button type="button" class="st-gaeo-chip" data-gaeo-cmd="reset-grid">Reset Grid</button>
+      <button type="button" class="st-gaeo-chip" data-gaeo-cmd="reset-grid">Reset Panels</button>
     </div>
 
     <div class="st-gaeo-feed" id="st-gaeo-feed"></div>
@@ -121,9 +121,9 @@ export function initStudioGaeo(api) {
       pushMsg(`Switched Studio to ${next} theme.`);
       return;
     }
-    if (ql.includes('reset grid') || ql.includes('reset layout')) {
+    if (ql.includes('reset grid') || ql.includes('reset layout') || ql.includes('reset panel')) {
       api.resetGrid();
-      pushMsg('Reset modular workspace windows to default grid layout.');
+      pushMsg('Reset panel widths to default layout.');
       return;
     }
     if (ql.includes('save') || ql.includes('publish')) {
@@ -153,12 +153,12 @@ export function initStudioGaeo(api) {
     }
     if (ql.includes('dev') && (ql.includes('switch') || ql.includes('open') || ql.includes('go'))) {
       api.switchPortfolio('dev');
-      pushMsg('Switched to Dev workspace.');
+      pushMsg('Switched to Developer Studio.');
       return;
     }
     if (ql.includes('art') && (ql.includes('switch') || ql.includes('open') || ql.includes('go'))) {
       api.switchPortfolio('art');
-      pushMsg('Switched to Art workspace.');
+      pushMsg('Switched to Creative Atelier.');
       return;
     }
     if (ql.includes('review')) {
@@ -177,7 +177,7 @@ export function initStudioGaeo(api) {
       }
       pushMsg(`Found ${hidden.length} hidden item(s):`, hidden.slice(0, 8).map((h) => ({
         label: `${h.portfolio.toUpperCase()} · ${h.title}`,
-        run: () => api.goTo(h.portfolio, h.tab, h.id)
+        run: () => api.goTo(h.portfolio, h.tab, h.id, h.title)
       })));
       return;
     }
@@ -205,7 +205,7 @@ export function initStudioGaeo(api) {
     if (matches.length) {
       pushMsg(`Found ${matches.length} matching record(s):`, matches.slice(0, 7).map((m) => ({
         label: `${m.badge} · ${m.title}`,
-        run: () => api.goTo(m.portfolio, m.tab, m.id)
+        run: () => api.goTo(m.portfolio, m.tab, m.id, m.title)
       })));
       return;
     }

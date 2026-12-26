@@ -14,9 +14,10 @@ import {
   changeAdminPassword,
   createDefaultSceneLayout
 } from './modules/supabase-client.js?v=31';
-import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=60';
+import { initAtelierScene, ATELIER_ROOMS } from './modules/atelier-scene.js?v=61';
 import { initChromaPanels } from './modules/chroma-panels.js?v=35';
-import { initStudioGaeo } from './modules/studio-gaeo.js?v=1';
+import { initStudioGaeo } from './modules/studio-gaeo.js?v=2';
+import { createStudioIDE } from './modules/studio-ide.js?v=1';
 
 // ============================================================================
 // Crisp Minimal SVG Icons
@@ -507,13 +508,15 @@ async function mountStudioShell() {
   const urlParams = new URLSearchParams(window.location.search);
   const initialModeParam = urlParams.get('mode');
   const initialTabParam = urlParams.get('tab');
+  let activePortfolio = urlParams.get('portfolio') === 'art' ? 'art' : 'dev';
   let activeMode = ['details', 'model', 'render'].includes(initialModeParam) ? initialModeParam : 'details';
-  let activeDetailsTab = initialTabParam || (urlParams.get('portfolio') === 'art' ? 'art-pubmats' : 'projects');
+  let activeDetailsTab = initialTabParam || (activePortfolio === 'art' ? 'art-pubmats' : 'projects');
   let activeAssetFilter = 'all';
   let activeReviewFilter = 'pending';
   let adminPeerReviews = [];
   let selectedModelRoom = 'projects';
   let autoSaveTimer = null;
+  let ide = null;
 
   // Theme Toggle (Light Neumorphism Default <-> Dark Neumorphism)
   const applyStudioTheme = (theme) => {
@@ -522,29 +525,30 @@ async function mountStudioShell() {
     try { localStorage.setItem('atelier_studio_theme', next); } catch {}
     return next;
   };
-  document.getElementById('studio-theme-btn')?.addEventListener('click', () => {
-    const cur = document.documentElement.getAttribute('data-studio-theme') || 'light';
-    const next = applyStudioTheme(cur === 'dark' ? 'light' : 'dark');
-    toast(next === 'dark' ? 'Dark theme' : 'Light theme');
-  });
 
-  // Resizable Sidebar & Inspector Panels
+  // Resizable Sidebar, Shared Dock & Model Inspector Panels
   document.querySelectorAll('.st-resizer').forEach((handle) => {
     handle.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       const target = handle.dataset.resize;
       const startX = e.clientX;
       const rootStyle = getComputedStyle(document.documentElement);
-      const varName = target === 'details-nav' ? '--nav-w' : (target === 'model-left' ? '--model-left-w' : '--model-right-w');
-      const startW = parseFloat(rootStyle.getPropertyValue(varName)) || 248;
+      const varMap = {
+        'details-nav': { v: '--nav-w', min: 180, max: 380, def: 244 },
+        'details-dock': { v: '--dock-w', min: 220, max: 520, def: 310 },
+        'model-left': { v: '--model-left-w', min: 185, max: 360, def: 248 },
+        'model-right': { v: '--model-right-w', min: 240, max: 480, def: 320 }
+      };
+      const cfg = varMap[target] || varMap['details-nav'];
+      const startW = parseFloat(rootStyle.getPropertyValue(cfg.v)) || cfg.def;
       const isRight = target === 'model-right';
       handle.classList.add('is-dragging');
       document.body.classList.add('is-resizing');
       const onMove = (ev) => {
         const dx = ev.clientX - startX;
         const raw = isRight ? (startW - dx) : (startW + dx);
-        const clamped = Math.max(185, Math.min(isRight ? 480 : 350, raw));
-        document.documentElement.style.setProperty(varName, `${Math.round(clamped)}px`);
+        const clamped = Math.max(cfg.min, Math.min(cfg.max, raw));
+        document.documentElement.style.setProperty(cfg.v, `${Math.round(clamped)}px`);
       };
       const onUp = () => {
         handle.classList.remove('is-dragging');
@@ -557,42 +561,6 @@ async function mountStudioShell() {
       window.addEventListener('pointermove', onMove);
       window.addEventListener('pointerup', onUp);
     });
-  });
-
-  // 12-Col Grid-Locked Movable & Resizable Modular Workspace State
-  const DEFAULT_MOD_LAYOUT = {
-    order: ['items', 'editor', 'media'],
-    cols: { items: 4, editor: 5, media: 3 },
-    showMedia: true
-  };
-  let modLayout = JSON.parse(JSON.stringify(DEFAULT_MOD_LAYOUT));
-  try {
-    const saved = JSON.parse(localStorage.getItem('atelier_studio_grid_v3') || 'null');
-    if (saved && Array.isArray(saved.order) && saved.cols) {
-      modLayout = { ...DEFAULT_MOD_LAYOUT, ...saved, cols: { ...DEFAULT_MOD_LAYOUT.cols, ...saved.cols } };
-    }
-  } catch {}
-  const saveModLayout = () => {
-    try { localStorage.setItem('atelier_studio_grid_v3', JSON.stringify(modLayout)); } catch {}
-  };
-  const mediaToggleBtn = document.getElementById('studio-media-toggle-btn');
-  const syncMediaToggleBtn = () => mediaToggleBtn?.classList.toggle('is-active', !!modLayout.showMedia);
-  syncMediaToggleBtn();
-  mediaToggleBtn?.addEventListener('click', () => {
-    modLayout.showMedia = !modLayout.showMedia;
-    syncMediaToggleBtn();
-    saveModLayout();
-    if (activeMode === 'details') renderDetailsStage();
-  });
-  document.getElementById('studio-reset-grid-btn')?.addEventListener('click', () => {
-    modLayout = JSON.parse(JSON.stringify(DEFAULT_MOD_LAYOUT));
-    document.documentElement.style.removeProperty('--nav-w');
-    document.documentElement.style.removeProperty('--model-left-w');
-    document.documentElement.style.removeProperty('--model-right-w');
-    syncMediaToggleBtn();
-    saveModLayout();
-    if (activeMode === 'details') renderDetailsStage();
-    toast('Workspace layout reset');
   });
 
   // Preview audio player for Model Mode Studio Audio inspector
@@ -1100,7 +1068,9 @@ async function mountStudioShell() {
       };
 
       insp.querySelector('#art-insp-jump-details')?.addEventListener('click', () => {
-        activeDetailsTab = room?.tab || 'art-pubmats';
+        const targetTab = room?.tab === 'identity' ? 'summary' : (room?.tab || 'art-pubmats');
+        activeDetailsTab = targetTab;
+        ide?.setSection(targetTab, 'art');
         switchMode('details');
       });
       insp.querySelector('#art-insp-reset-obj')?.addEventListener('click', () => {
@@ -1222,7 +1192,10 @@ async function mountStudioShell() {
     });
 
     insp.querySelector('#insp-jump-details')?.addEventListener('click', () => {
-      activeDetailsTab = ROOM_TO_DETAILS_TAB[rid] || 'workspace';
+      const mapped = ROOM_TO_DETAILS_TAB[rid] || 'workspace';
+      const targetTab = mapped === 'identity' ? 'summary' : mapped;
+      activeDetailsTab = targetTab;
+      ide?.setSection(targetTab, 'dev');
       switchMode('details');
     });
 
@@ -1478,11 +1451,8 @@ async function mountStudioShell() {
   }
 
   // ==========================================================================
-  // MODE 3: DETAILS MODE (Minimal Icon-Driven 2D Organizer — Zero 3D)
+  // MODE 3: DETAILS MODE (Studio IDE — Shortcuts + Shared Dock + File Editor)
   // ==========================================================================
-  const initialPortParam = new URLSearchParams(window.location.search).get('portfolio');
-  let activePortfolio = initialPortParam === 'art' ? 'art' : 'dev';
-
   function getCreativePreviewUrl() {
     const host = window.location.hostname;
     if (host === 'localhost' || host === '127.0.0.1') return `http://${host}:4174/?portal=door`;
@@ -1491,83 +1461,25 @@ async function mountStudioShell() {
     return 'https://cabatingan-creative.vercel.app/?portal=door';
   }
 
-  function getActiveTabMeta() {
-    const tabs = activePortfolio === 'art' ? ART_DETAILS_TABS : DETAILS_TABS;
-    return tabs.find((t) => t.id === activeDetailsTab) || tabs[0];
-  }
-
-  function getTabCount(tabId) {
-    const c = workspaceStore.content || {};
-    const cs = c.creativeStudio || {};
-    switch (tabId) {
-      case 'projects': return (c.projects || []).length;
-      case 'experience': return (c.experience || []).length;
-      case 'achievements': return (c.achievements || []).length;
-      case 'certifications': return (c.certifications || []).length;
-      case 'stack': return (c.techStack || []).length;
-      case 'assets': return (workspaceStore.assets || []).length;
-      case 'reviews': return adminPeerReviews.filter((r) => (r.portfolio || 'dev') === 'dev').length;
-      case 'art-reviews': return adminPeerReviews.filter((r) => r.portfolio === 'art').length;
-      case 'art-pubmats': return (cs.pubmats || []).length;
-      case 'art-editorial': return (cs.editorial || []).length;
-      case 'art-artifacts': return (cs.artifacts || []).length;
-      case 'art-branding': return (cs.branding || []).length;
-      case 'art-motion': return (cs.motion || []).length;
-      default: return null;
-    }
-  }
+  ide = createStudioIDE({
+    ICO,
+    workspaceStore,
+    ensureCreativeStudioBucket,
+    getTechLogoUrl,
+    getAdminPeerReviews: () => adminPeerReviews,
+    refreshAdminPeerReviews,
+    mutateAndSync,
+    applyStudioTheme,
+    openAssetPicker,
+    toast,
+    wireMediaDropTargets: (root) => wireMediaDropTargets(root),
+    closeNavDrawer,
+    isCompactViewport
+  });
+  ide.setSection(activeDetailsTab, activePortfolio);
 
   function renderDetailsRail() {
-    const rail = document.getElementById('details-rail');
-    if (!rail) return;
-    const tabs = activePortfolio === 'art' ? ART_DETAILS_TABS : DETAILS_TABS;
-    if (!tabs.some((t) => t.id === activeDetailsTab)) activeDetailsTab = tabs[0].id;
-    const devPending = adminPeerReviews.filter((r) => (r.portfolio || 'dev') === 'dev' && r.status === 'pending').length;
-    const artPending = adminPeerReviews.filter((r) => r.portfolio === 'art' && r.status === 'pending').length;
-
-    // Group tabs by labeled section category
-    const groups = [];
-    tabs.forEach((t) => {
-      let g = groups.find((x) => x.name === t.group);
-      if (!g) { g = { name: t.group || 'Sections', items: [] }; groups.push(g); }
-      g.items.push(t);
-    });
-
-    const activeMeta = getActiveTabMeta();
-    const viewDetails = document.getElementById('view-details');
-    if (viewDetails && activeMeta?.color) {
-      viewDetails.style.setProperty('--sec-color', activeMeta.color);
-    }
-
-    rail.innerHTML = `
-      <div class="st-nav-header">
-        <span class="st-nav-kicker">Navigation</span>
-      </div>
-      <div class="st-nav-groups">
-        ${groups.map((g) => `
-          <div class="st-nav-group">
-            <div class="st-nav-group-label">${esc(g.name)}</div>
-            <div class="st-nav-list">
-              ${g.items.map((t) => {
-                const pending = t.id === 'reviews' ? devPending : (t.id === 'art-reviews' ? artPending : 0);
-                const cnt = getTabCount(t.id);
-                return `
-                  <button type="button" class="rail-btn ${activeDetailsTab === t.id ? 'is-active' : ''}" data-dt-tab="${t.id}" style="--nav-c:${esc(t.color || '#4c6ef5')};" title="${esc(t.label)}">
-                    <span class="st-nav-ico">${t.icon}</span>
-                    <span class="st-nav-copy">
-                      <span class="st-nav-label">${esc(t.label)}</span>
-                    </span>
-                    ${pending > 0
-                      ? `<span class="rail-badge is-alert" title="${pending} pending">${pending}</span>`
-                      : (cnt !== null ? `<span class="st-nav-count">${cnt}</span>` : '')}
-                  </button>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    `;
+    ide?.syncAll();
   }
 
   const selectedByTab = {
@@ -2017,10 +1929,7 @@ async function mountStudioShell() {
   }
 
   function renderDetailsStage() {
-    const stage = document.getElementById('details-stage');
-    if (!stage) return;
-    renderDetailsStageBody(stage);
-    wireSideShellExtras(stage);
+    ide?.syncAll();
   }
 
   function renderDetailsStageBody(stage) {
@@ -3713,10 +3622,8 @@ async function mountStudioShell() {
     btn.addEventListener('click', () => {
       activePortfolio = btn.dataset.portfolio === 'art' ? 'art' : 'dev';
       applyPortfolioSwitchUI();
-      if (activeMode === 'details') {
-        renderDetailsRail();
-        renderDetailsStage();
-      } else if (activeMode === 'model') {
+      ide?.setPortfolio(activePortfolio);
+      if (activeMode === 'model') {
         if (activePortfolio === 'dev') {
           ensureModelMode();
           modelScene?.applySceneLayout(workspaceStore.sceneLayout);
@@ -3730,7 +3637,7 @@ async function mountStudioShell() {
           setTimeout(() => { renderScene?.resize(); renderScene?.resume(); }, 40);
         }
       }
-      toast(activePortfolio === 'art' ? 'Switched to Art Atelier' : 'Switched to Dev Atelier');
+      toast(activePortfolio === 'art' ? 'Creative Atelier' : 'Developer Studio');
     });
   });
 
@@ -3962,23 +3869,43 @@ async function mountStudioShell() {
     switchPortfolio: (port) => {
       activePortfolio = port === 'art' ? 'art' : 'dev';
       applyPortfolioSwitchUI();
-      if (activeMode === 'details') { renderDetailsRail(); renderDetailsStage(); }
-      else if (activeMode === 'model') { renderModelOutliner(); renderModelInspector(); }
+      ide?.setPortfolio(activePortfolio);
+      if (activeMode === 'model') { renderModelOutliner(); renderModelInspector(); }
     },
     switchMode: (m) => switchMode(m),
-    goTo: (port, tab, itemId = null) => {
+    goTo: (port, tab, itemId = null, itemTitle = null) => {
       activePortfolio = port === 'art' ? 'art' : 'dev';
-      activeDetailsTab = tab;
-      if (itemId) selectedByTab[tab] = itemId;
+      const normTab = tab === 'identity' ? 'summary' : tab;
+      activeDetailsTab = normTab;
       applyPortfolioSwitchUI();
-      switchMode('details');
+      ide?.setSection(normTab, activePortfolio);
+      if (itemId) {
+        if (activePortfolio === 'art') {
+          const cs = ensureCreativeStudioBucket(workspaceStore.content);
+          const keyMap = { 'art-pubmats': 'pubmats', 'art-editorial': 'editorial', 'art-artifacts': 'artifacts', 'art-branding': 'branding', 'art-motion': 'motion' };
+          if (normTab === 'art-branding') {
+            const b = (cs.branding || []).find((x) => x.id === itemId);
+            ide?.openFileTab({ type: 'brand-section', portfolio: 'art', section: normTab, id: itemId, title: itemTitle || b?.title || 'Brand System' });
+          } else if (normTab === 'art-reviews') {
+            ide?.openFileTab({ type: 'review', portfolio: 'art', section: normTab, id: itemId, title: itemTitle || 'Review' });
+          } else if (keyMap[normTab]) {
+            const obj = (cs[keyMap[normTab]] || []).find((x) => x.id === itemId);
+            const isSer = obj && (obj.itemType === 'series' || (Array.isArray(obj.works) && obj.works.length > 0));
+            ide?.openFileTab({ type: isSer ? 'series' : 'item', portfolio: 'art', section: normTab, id: itemId, title: itemTitle || obj?.title || 'Item' });
+          }
+        } else {
+          if (normTab === 'reviews') {
+            ide?.openFileTab({ type: 'review', portfolio: 'dev', section: normTab, id: itemId, title: itemTitle || 'Review' });
+          } else {
+            ide?.openFileTab({ type: 'dev-item', portfolio: 'dev', section: normTab, id: itemId, title: itemTitle || 'Item' });
+          }
+        }
+      }
+      if (activeMode !== 'details') switchMode('details');
     },
     toggleMediaPool: (force) => {
-      modLayout.showMedia = typeof force === 'boolean' ? force : !modLayout.showMedia;
-      syncMediaToggleBtn();
-      saveModLayout();
+      ide?.toggleMediaPool(force);
       if (activeMode !== 'details') switchMode('details');
-      else renderDetailsStage();
     },
     openAudioSettings: () => {
       switchMode('model');
@@ -3990,28 +3917,49 @@ async function mountStudioShell() {
     },
     setTheme: (t) => {
       const cur = document.documentElement.getAttribute('data-studio-theme') || 'light';
-      return applyStudioTheme(t || (cur === 'dark' ? 'light' : 'dark'));
+      const next = applyStudioTheme(t || (cur === 'dark' ? 'light' : 'dark'));
+      ide?.syncAll();
+      return next;
     },
-    resetGrid: () => document.getElementById('studio-reset-grid-btn')?.click(),
+    resetGrid: () => {
+      document.documentElement.style.removeProperty('--nav-w');
+      document.documentElement.style.removeProperty('--dock-w');
+      document.documentElement.style.removeProperty('--dock-top-pct');
+      document.documentElement.style.removeProperty('--model-left-w');
+      document.documentElement.style.removeProperty('--model-right-w');
+      toast('Panels reset');
+    },
     saveNow: () => persistToSupabase('Gaeo Save'),
     setAllExpanded: (open) => {
-      const stage = document.getElementById('details-stage');
-      if (!stage) return;
-      stage.querySelectorAll('details.st-acc, details.dt-work-acc').forEach((d) => { d.open = open; });
-      stage.querySelectorAll('.st-expand-field-btn').forEach((b) => {
+      const canvas = document.getElementById('fe-canvas');
+      if (!canvas) return;
+      canvas.querySelectorAll('details.st-acc').forEach((d) => { d.open = open; });
+      canvas.querySelectorAll('.st-expand-field-btn').forEach((b) => {
         const isExp = b.classList.contains('is-expanded');
         if (isExp !== open) b.click();
       });
     },
     triggerAdd: (kind) => {
       if (activeMode !== 'details') switchMode('details');
-      if (kind === 'series') document.getElementById('add-art-series-btn')?.click();
-      else (document.getElementById('add-art-raw-btn') || document.getElementById('add-rec-btn'))?.click();
+      if (kind === 'series') document.getElementById('ide-add-series')?.click();
+      else (document.getElementById('ide-add-item') || document.getElementById('ide-add-brand') || document.getElementById('dev-add-btn'))?.click();
     },
     findSection: (ql) => {
       const all = [
-        ...DETAILS_TABS.map((t) => ({ portfolio: 'dev', tab: t.id, label: t.label })),
-        ...ART_DETAILS_TABS.map((t) => ({ portfolio: 'art', tab: t.id, label: t.label }))
+        { portfolio: 'dev', tab: 'projects', label: 'Projects' },
+        { portfolio: 'dev', tab: 'experience', label: 'Experience' },
+        { portfolio: 'dev', tab: 'achievements', label: 'Honors & Awards' },
+        { portfolio: 'dev', tab: 'certifications', label: 'Certifications' },
+        { portfolio: 'dev', tab: 'stack', label: 'Tech Stack' },
+        { portfolio: 'dev', tab: 'summary', label: 'Summary' },
+        { portfolio: 'dev', tab: 'reviews', label: 'Peer Reviews' },
+        { portfolio: 'dev', tab: 'workspace', label: 'Theme & Desk' },
+        { portfolio: 'art', tab: 'art-pubmats', label: 'Pubmats & Campaigns' },
+        { portfolio: 'art', tab: 'art-editorial', label: 'Editorial & Prints' },
+        { portfolio: 'art', tab: 'art-artifacts', label: 'Visual Artifacts' },
+        { portfolio: 'art', tab: 'art-branding', label: 'Brand Systems' },
+        { portfolio: 'art', tab: 'art-motion', label: 'Motion & Reels' },
+        { portfolio: 'art', tab: 'art-reviews', label: 'Creative Reviews' }
       ];
       return all.find((s) => ql.includes(s.label.toLowerCase()) || ql.includes(s.tab.replace('art-', '')));
     },
